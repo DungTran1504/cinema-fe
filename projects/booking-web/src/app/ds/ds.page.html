@@ -1,0 +1,176 @@
+<main class="cbd-col" style="padding: var(--space-6); gap: var(--space-8)">
+  <header class="cbd-row">
+    <h1 style="margin: 0">Hệ thống thiết kế</h1>
+    <cb-tabs label="Theme" [items]="themes" [(value)]="theme" />
+  </header>
+
+  <section class="cbd-col">
+    <h2 class="cbd-label">Icon · {{ icons.length }}</h2>
+    <div class="cbd-row">
+      @for (n of icons; track n) {
+        <span class="cbd-col" style="align-items: center; width: 88px; gap: var(--space-1)">
+          <svg cbIcon [name]="n" [size]="24"></svg><span class="cbd-note">{{ n }}</span>
+        </span>
+      }
+    </div>
+  </section>
+
+  <section class="cbd-col">
+    <h2 class="cbd-label">Button</h2>
+    @for (v of variants; track v) {
+      <div class="cbd-row">
+        @for (s of sizes; track s) {
+          <button cbButton [variant]="v" [size]="s" icon="ticket">Đặt vé</button>
+        }
+        <button cbButton [variant]="v" [loading]="true">Đang gửi</button>
+        <button cbButton [variant]="v" [disabled]="true">Đã khoá</button>
+      </div>
+    }
+    <div class="cbd-row">
+      <button cbButton variant="primary" size="xl" shortcut="Enter">Xác nhận &amp; In vé</button>
+      <button cbButton shortcut="F2" icon="search">Tìm suất</button>
+      <button cbButton icon="x" [iconOnly]="true" aria-label="Đóng"></button>
+      <button cbButton variant="primary" iconRight="arrow-right" [block]="true">Tiếp tục</button>
+      <a cbButton href="/tra-cuu" variant="ghost">Tra cứu vé</a>
+    </div>
+  </section>
+
+  <section class="cbd-col">
+    <h2 class="cbd-label">TextField · Select</h2>
+    <div class="cbd-grid" style="grid-template-columns: repeat(auto-fill, minmax(min(260px, 100%), 1fr))">
+      <cb-text-field label="Họ tên" [required]="true"><input cbInput autocomplete="name" value="Nguyễn Văn A" /></cb-text-field>
+      <cb-text-field label="Số điện thoại" hint="Dùng để tra cứu vé"><input cbInput inputmode="tel" autocomplete="tel" /></cb-text-field>
+      <cb-text-field label="Email" error="Email chưa đúng định dạng"><input cbInput inputmode="email" value="a@example" /></cb-text-field>
+      <cb-text-field label="Mã đơn" prefixIcon="search"><input cbInput [mono]="true" value="MX7K2Q9P" /></cb-text-field>
+      <cb-text-field label="Khách đưa" size="lg"><input cbInput inputmode="numeric" value="200.000" /><span cbSuffix>₫</span></cb-text-field>
+      <cb-text-field label="Không sửa được"><input cbInput disabled value="Mây Xanh" /></cb-text-field>
+      <cb-text-field label="Ghi chú"><textarea cbInput></textarea></cb-text-field>
+      <cb-select label="Cụm rạp"><select cbInput><option>Mây Xanh Quận 1</option><option>Mây Xanh Thủ Đức</option></select></cb-select>
+    </div>
+  </section>
+
+  <section class="cbd-col">
+    <h2 class="cbd-label">Switch · Tabs</h2>
+    <div class="cbd-row">
+      <button cbSwitch [(checked)]="online" label="Bán vé online" description="Tắt thì chỉ bán tại quầy"></button>
+      <button cbSwitch [(checked)]="vibrate" label="Rung khi soát vé"></button>
+      <button cbSwitch [checked]="true" disabled label="Đã khoá"></button>
+    </div>
+    <div class="cbd-row">
+      <cb-tabs label="Danh sách phim" [items]="tabItems" [(value)]="tab" />
+      <cb-tabs label="Thanh toán" size="lg" [items]="payItems" [(value)]="pay" />
+    </div>
+  </section>
+
+  <section class="cbd-col">
+    <h2 class="cbd-label">StatusBadge · AgeRating</h2>
+    <div class="cbd-row">
+      @for (s of statuses; track s) {
+        <cb-status-badge [status]="s" />
+      }
+      <cb-status-badge status="paid" size="lg" />
+    </div>
+    <div class="cbd-row">
+      @for (r of ratings; track r) {
+        <cb-age-rating [rating]="r" />
+      }
+      <cb-age-rating rating="T16" size="lg" [showText]="true" />
+    </div>
+  </section>
+
+  <section class="cbd-col">
+    <h2 class="cbd-label">Skeleton · EmptyState · ErrorState</h2>
+    <div class="cbd-row" style="align-items: flex-start">
+      <div style="width: 240px"><cb-skeleton [lines]="3" /></div>
+      <cb-skeleton shape="rect" width="160px" height="96px" />
+      <cb-skeleton shape="circle" width="48px" height="48px" />
+    </div>
+    <div class="cbd-grid" style="grid-template-columns: repeat(auto-fill, minmax(min(320px, 100%), 1fr))">
+      <cb-empty-state title="Ngày này chưa có suất chiếu" description="Bạn chọn ngày khác nhé." [compact]="true">
+        <button cbActions cbButton variant="primary">Xem ngày mai</button>
+      </cb-empty-state>
+      @for (k of errorKinds; track k) {
+        <cb-error-state [kind]="k" [compact]="true" [showRetry]="k === 'error' || k === 'offline'" />
+      }
+    </div>
+  </section>
+
+  <section class="cbd-col">
+    <h2 class="cbd-label">Toast</h2>
+    <div class="cbd-col" style="max-width: 420px">
+      @for (t of tones; track t) {
+        <cb-toast [tone]="t" title="Đã cập nhật sơ đồ ghế" message="Sơ đồ vừa được làm mới." [action]="t === 'info' ? 'Xem' : undefined" />
+      }
+    </div>
+    <div class="cbd-row">
+      @for (t of tones; track t) {
+        <button cbButton size="sm" (click)="showToast(t)">Hiện toast {{ t }}</button>
+      }
+    </div>
+  </section>
+
+  <section class="cbd-col">
+    <h2 class="cbd-label">Dialog · Drawer · BottomSheet</h2>
+    <div class="cbd-grid" style="grid-template-columns: repeat(auto-fill, minmax(min(380px, 100%), 1fr))">
+      @for (t of dialogTones; track t) {
+        <div class="cbd-stage" style="height: 360px">
+          <cb-dialog [tone]="t" title="Hết thời gian giữ ghế" description="Ghế bạn chọn đã được nhả để người khác đặt." [contained]="true">
+            <button cbActions cbButton>Để sau</button>
+            <button cbActions cbButton variant="primary">Chọn lại</button>
+          </cb-dialog>
+        </div>
+      }
+      <div class="cbd-stage" style="height: 360px">
+        <cb-dialog title="Phiên đăng nhập đã hết hạn" description="Vì an toàn, bạn cần đăng nhập lại để tiếp tục." icon="log-out" [dismissible]="false" [contained]="true">
+          <button cbActions cbButton variant="primary">Đăng nhập lại</button>
+        </cb-dialog>
+      </div>
+      <div class="cbd-stage" style="height: 420px">
+        <cb-drawer title="Đơn MX7K2Q9P" subtitle="Hành Tinh Cuối Cùng · 19:30" [contained]="true">
+          <cb-status-badge status="paid" />
+          <p class="cbd-note">Ghế F7, F8 · 190.000 ₫</p>
+          <button cbFooter cbButton variant="danger">Hoàn tiền</button>
+        </cb-drawer>
+      </div>
+      <div class="cbd-stage" style="height: 420px">
+        <cb-bottom-sheet title="Nhập mã tay" [contained]="true">
+          <cb-text-field label="Mã vé"><input cbInput [mono]="true" /></cb-text-field>
+          <button cbFooter cbButton variant="primary" [block]="true">Kiểm tra</button>
+        </cb-bottom-sheet>
+      </div>
+    </div>
+    <div class="cbd-row">
+      <button cbButton (click)="dialogOpen.set(true)">Mở Dialog</button>
+      <button cbButton (click)="drawerOpen.set(true)">Mở Drawer</button>
+      <button cbButton (click)="sheetOpen.set(true)">Mở BottomSheet</button>
+    </div>
+    @if (dialogOpen()) {
+      <cb-dialog [tone]="dialogTone()" title="Hết thời gian giữ ghế" description="Ghế bạn chọn đã được nhả." (dismiss)="dialogOpen.set(false)">
+        <button cbActions cbButton (click)="dialogOpen.set(false)">Để sau</button>
+        <button cbActions cbButton variant="primary" (click)="dialogOpen.set(false)">Chọn lại</button>
+      </cb-dialog>
+    }
+    @if (drawerOpen()) {
+      <cb-drawer title="Đơn MX7K2Q9P" (dismiss)="drawerOpen.set(false)"><p class="cbd-note">Chi tiết đơn</p></cb-drawer>
+    }
+    @if (sheetOpen()) {
+      <cb-bottom-sheet title="Đổi suất" (dismiss)="sheetOpen.set(false)"><p class="cbd-note">Chọn suất khác</p></cb-bottom-sheet>
+    }
+  </section>
+
+  <section class="cbd-col">
+    <h2 class="cbd-label">BrandScope</h2>
+    <div class="cbd-row">
+      <div cbBrandScope="#2f80ed" class="cbd-col" style="padding: var(--space-4); border: 1px solid var(--line); border-radius: var(--radius-md)">
+        <strong>Mây Xanh</strong>
+        <button cbButton variant="primary">Đặt vé</button>
+        <cb-status-badge status="online" />
+      </div>
+      <div cbBrandScope="#f2542d" class="cbd-col" style="padding: var(--space-4); border: 1px solid var(--line); border-radius: var(--radius-md)">
+        <strong>Hải Đăng</strong>
+        <button cbButton variant="primary">Đặt vé</button>
+        <cb-status-badge status="online" />
+      </div>
+    </div>
+  </section>
+</main>

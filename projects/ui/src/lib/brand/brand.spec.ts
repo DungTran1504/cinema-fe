@@ -1,4 +1,4 @@
-import { applyBrand, BrandTheme, BrandTokens, deriveBrand } from './brand';
+import { applyBrand, BrandTheme, BrandTokens, clearBrand, deriveBrand, themeMode } from './brand';
 import { contrast } from './color';
 
 // Giá trị lấy từ tokens.css (đã đối chiếu với color.js gốc).
@@ -67,5 +67,22 @@ describe('deriveBrand với màu sát đen/trắng', () => {
       }
     }
     expect(bad).toEqual([]);
+  });
+});
+
+describe('clearBrand và themeMode', () => {
+  it('clearBrand gỡ hết biến', () => {
+    const el = document.createElement('div');
+    applyBrand('#2f80ed', 'dark', el);
+    clearBrand(el);
+    expect(el.getAttribute('style') ?? '').toBe('');
+  });
+
+  it('themeMode đọc data-theme của html', () => {
+    document.documentElement.setAttribute('data-theme', 'light-haidang');
+    expect(themeMode()).toBe('light');
+    document.documentElement.setAttribute('data-theme', 'dark');
+    expect(themeMode()).toBe('dark');
+    document.documentElement.removeAttribute('data-theme');
   });
 });

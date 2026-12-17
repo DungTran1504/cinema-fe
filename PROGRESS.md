@@ -16,10 +16,18 @@
   - Khác `color.js` gốc: màu sát đen/trắng (`#000000`, `#ffffff`, vàng rất nhạt…) bản gốc trả `undefined`/`#NaNNaNNaN`; bản TS dò độ sáng từ mép khoảng 0.08–0.97 nên luôn ra màu đạt AA. Có test lưới 216 màu × 2 theme. 2 rạp mẫu vẫn khớp `tokens.css`.
 
 ## Bước 2 — Component nền tảng (lib ui)
-- [ ] Icon, Button, TextField, Select, Switch, Tabs
-- [ ] StatusBadge, AgeRating, Skeleton, EmptyState, ErrorState
-- [ ] Toast, Dialog, Drawer, BottomSheet, BrandScope
-- [ ] Trang `/_ds` hiển thị mọi biến thể (dark + light)
+- [x] Icon, Button, TextField, Select, Switch, Tabs
+- [x] StatusBadge, AgeRating, Skeleton, EmptyState, ErrorState
+- [x] Toast, Dialog, Drawer, BottomSheet, BrandScope
+- [x] Trang `/_ds` hiển thị mọi biến thể (dark + light)
+  - API khác bản React (DOM và class `cb-*` giữ nguyên): TextField/Select là một khung (`cb-text-field`, `cb-select`) chiếu ô gốc `input|textarea|select[cbInput]`, nên `formControlName`, `autocomplete`, `inputmode` dùng như thường; nút chỉ có icon khai `iconOnly`; ErrorState hiện nút Thử lại bằng `showRetry`; Toast gọi qua `ToastService` (vùng `cb-toast-region` đặt sẵn ở 3 app); output đóng của lớp phủ và toast tên `dismiss` (tên `close` trùng sự kiện DOM).
+  - Dialog ẩn khối thân khi không có nội dung (`.cb-dialog__body` có margin-top).
+  - `BrandScope` gỡ màu cũ trước khi áp màu mới (`clearBrand`), tự suy lại khi đổi theme.
+  - Kiểm bằng Playwright ở 1440×900 và 390×844, theme tối và sáng:
+    - Tương phản: 122 phần tử chữ mỗi theme, không phần tử nào dưới 4,5:1 (3:1 với chữ lớn).
+    - Bàn phím: 15 lần Tab đều có vòng focus. Dialog mở bằng Enter thì focus vào nút Đóng, Tab xoay vòng trong hộp, Esc trả focus về nút mở.
+    - Không tràn ngang ở 390px.
+  - Chưa so được với ảnh thiết kế vì bộ bàn giao không có ảnh riêng cho component, chỉ có ảnh màn hình (so ở bước 3–4).
 
 ## Bước 3 — Sơ đồ ghế (lib seat-map)
 - [ ] Seat, SeatLegend

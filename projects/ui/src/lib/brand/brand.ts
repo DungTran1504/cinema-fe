@@ -84,3 +84,16 @@ export function applyBrand(input: string, theme: BrandTheme = 'dark', el?: HTMLE
   }
   return t;
 }
+
+const BRAND_VARS = ['brand', 'brand-hover', 'on-brand', 'brand-soft', 'brand-ink', 'focus-ring', 'seat-mine', 'on-seat-mine', 'screen'];
+
+/** Gỡ bộ màu đã áp, trả về màu mặc định của token. */
+export function clearBrand(el?: HTMLElement): void {
+  const target = el ?? document.documentElement;
+  BRAND_VARS.forEach((k) => target.style.removeProperty('--' + k));
+}
+
+/** Chế độ của trang theo data-theme trên <html> (có chữ "light" là sáng). */
+export function themeMode(): BrandTheme {
+  return (document.documentElement.getAttribute('data-theme') ?? '').includes('light') ? 'light' : 'dark';
+}
