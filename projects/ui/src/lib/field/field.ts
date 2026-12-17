@@ -1,4 +1,4 @@
-import { Component, contentChild, Directive, ElementRef, inject, input } from '@angular/core';
+import { Component, computed, contentChild, Directive, ElementRef, inject, input } from '@angular/core';
 import { IconDirective } from '../icon/icon';
 import { IconName } from '../icon/icons-data';
 
@@ -66,8 +66,8 @@ export class FieldComponent {
     '[class.cb-select]': 'kind === "select"',
     '[attr.id]': 'id',
     '[attr.aria-invalid]': 'field?.error() ? "true" : null',
-    '[attr.aria-describedby]': 'field && (field.error() || field.hint()) ? id + "-h" : null',
-    '[attr.required]': 'field?.required() ? "" : null',
+    '[attr.aria-describedby]': 'describedBy()',
+    '[attr.required]': 'ownRequired || field?.required() ? "" : null',
   },
 })
 export class FieldInputDirective {
@@ -77,6 +77,13 @@ export class FieldInputDirective {
   private readonly el = inject<ElementRef<HTMLInputElement | HTMLTextAreaElement | HTMLSelectElement>>(ElementRef).nativeElement;
   readonly kind = this.el.tagName.toLowerCase() as 'input' | 'textarea' | 'select';
   readonly id = this.el.id || `cb-f${++uid}`;
+  // Giữ thuộc tính người dùng tự viết trên ô, không để binding ghi đè.
+  protected readonly ownRequired = this.el.hasAttribute('required');
+  private readonly ownDescribedBy = this.el.getAttribute('aria-describedby');
+  protected readonly describedBy = computed(() => {
+    const ids = [this.ownDescribedBy, this.field && (this.field.error() || this.field.hint()) ? this.id + '-h' : null].filter(Boolean);
+    return ids.length ? ids.join(' ') : null;
+  });
 
   get disabled(): boolean {
     return this.el.disabled;

@@ -108,7 +108,9 @@ describe('Dialog', () => {
     openWith((h) => h.two.set(true));
     await f.whenStable();
     const second = [...f.nativeElement.querySelectorAll('.cb-dialog')][1] as HTMLElement;
-    expect((second.querySelector('.cb-dialog__body') as HTMLElement | null)?.style.display ?? 'none').toBe('none');
+    const body = second.querySelector('.cb-dialog__body') as HTMLElement;
+    expect(body).not.toBeNull();
+    expect(body.style.display).toBe('none');
     expect(second.querySelector('.cb-dialog__actions')).toBeNull();
   });
 

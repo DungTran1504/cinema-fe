@@ -1,4 +1,4 @@
-import { afterRenderEffect, Component, computed, contentChild, ElementRef, input, output, signal, viewChild } from '@angular/core';
+import { Component, computed, contentChild, effect, ElementRef, input, output, signal, viewChild } from '@angular/core';
 import { IconDirective } from '../icon/icon';
 import { IconName } from '../icon/icons-data';
 import { ActionsSlotDirective } from '../slots';
@@ -57,10 +57,15 @@ export class DialogComponent {
   private readonly body = viewChild<ElementRef<HTMLElement>>('body');
 
   constructor() {
-    // .cb-dialog__body có margin-top: không có nội dung thì ẩn để khỏi dư khoảng trống.
-    afterRenderEffect(() => {
+    // .cb-dialog__body có margin-top: không có nội dung thì ẩn; theo dõi để nội dung hiện muộn vẫn thấy.
+    effect((onCleanup) => {
       const el = this.body()?.nativeElement;
-      this.hasBody.set(!!el && [...el.childNodes].some((n) => n.nodeType === 1 || (n.nodeType === 3 && !!n.textContent?.trim())));
+      if (!el) return;
+      const check = () => this.hasBody.set([...el.childNodes].some((n) => n.nodeType === 1 || (n.nodeType === 3 && !!n.textContent?.trim())));
+      check();
+      const watch = new MutationObserver(check);
+      watch.observe(el, { childList: true, subtree: true, characterData: true });
+      onCleanup(() => watch.disconnect());
     });
   }
 }

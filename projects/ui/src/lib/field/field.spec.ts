@@ -12,6 +12,7 @@ import { FieldComponent, FieldInputDirective } from './field';
     <cb-select id="f3" label="Cụm rạp"><select cbInput><option>Mây Xanh Quận 1</option></select></cb-select>
     <cb-text-field id="f4" label="Ghi chú"><textarea cbInput></textarea></cb-text-field>
     <cb-text-field id="f5" label="Email" [required]="true"><input cbInput /></cb-text-field>
+    <cb-text-field id="f6" label="Mã giảm giá" hint="Không bắt buộc"><input cbInput required aria-describedby="ngoai" /></cb-text-field>
   `,
 })
 class Host {
@@ -71,5 +72,12 @@ describe('FieldComponent', () => {
     expect(q('#f5 .cb-field__req')).not.toBeNull();
     expect(q('#f5 label').textContent).toBe('Email*');
     expect((q('#f5 input') as HTMLInputElement).required).toBe(true);
+  });
+
+  it('giữ required và aria-describedby người dùng tự viết', () => {
+    const { q } = render();
+    const input = q('#f6 input') as HTMLInputElement;
+    expect(input.required).toBe(true);
+    expect(input.getAttribute('aria-describedby')?.split(' ')).toEqual(['ngoai', input.id + '-h']);
   });
 });
