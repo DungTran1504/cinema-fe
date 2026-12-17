@@ -60,10 +60,21 @@
               "buildTarget": "booking-web:build:development"
             }
           },
-          "defaultConfiguration": "development"
+          "defaultConfiguration": "development",
+          "options": {
+            "port": 4200,
+            "proxyConfig": "proxy.conf.json"
+          }
         },
         "test": {
           "builder": "@angular/build:unit-test"
+        },
+        "lint": {
+          "builder": "@angular-eslint/builder:lint",
+          "options": {
+            "lintFilePatterns": ["projects/booking-web/**/*.ts", "projects/booking-web/**/*.html"],
+            "eslintConfig": "projects/booking-web/eslint.config.js"
+          }
         }
       }
     },
@@ -121,10 +132,24 @@
               "buildTarget": "cinema-admin:build:development"
             }
           },
-          "defaultConfiguration": "development"
+          "defaultConfiguration": "development",
+          "options": {
+            "port": 4201,
+            "proxyConfig": "proxy.conf.json"
+          }
         },
         "test": {
           "builder": "@angular/build:unit-test"
+        },
+        "lint": {
+          "builder": "@angular-eslint/builder:lint",
+          "options": {
+            "lintFilePatterns": [
+              "projects/cinema-admin/**/*.ts",
+              "projects/cinema-admin/**/*.html"
+            ],
+            "eslintConfig": "projects/cinema-admin/eslint.config.js"
+          }
         }
       }
     },
@@ -182,10 +207,24 @@
               "buildTarget": "platform-admin:build:development"
             }
           },
-          "defaultConfiguration": "development"
+          "defaultConfiguration": "development",
+          "options": {
+            "port": 4202,
+            "proxyConfig": "proxy.conf.json"
+          }
         },
         "test": {
           "builder": "@angular/build:unit-test"
+        },
+        "lint": {
+          "builder": "@angular-eslint/builder:lint",
+          "options": {
+            "lintFilePatterns": [
+              "projects/platform-admin/**/*.ts",
+              "projects/platform-admin/**/*.html"
+            ],
+            "eslintConfig": "projects/platform-admin/eslint.config.js"
+          }
         }
       }
     },
@@ -211,6 +250,13 @@
           "builder": "@angular/build:unit-test",
           "options": {
             "tsConfig": "projects/ui/tsconfig.spec.json"
+          }
+        },
+        "lint": {
+          "builder": "@angular-eslint/builder:lint",
+          "options": {
+            "lintFilePatterns": ["projects/ui/**/*.ts", "projects/ui/**/*.html"],
+            "eslintConfig": "projects/ui/eslint.config.js"
           }
         }
       }
@@ -238,6 +284,13 @@
           "options": {
             "tsConfig": "projects/seat-map/tsconfig.spec.json"
           }
+        },
+        "lint": {
+          "builder": "@angular-eslint/builder:lint",
+          "options": {
+            "lintFilePatterns": ["projects/seat-map/**/*.ts", "projects/seat-map/**/*.html"],
+            "eslintConfig": "projects/seat-map/eslint.config.js"
+          }
         }
       }
     },
@@ -264,6 +317,13 @@
           "options": {
             "tsConfig": "projects/api-client/tsconfig.spec.json"
           }
+        },
+        "lint": {
+          "builder": "@angular-eslint/builder:lint",
+          "options": {
+            "lintFilePatterns": ["projects/api-client/**/*.ts", "projects/api-client/**/*.html"],
+            "eslintConfig": "projects/api-client/eslint.config.js"
+          }
         }
       }
     },
@@ -289,6 +349,13 @@
           "builder": "@angular/build:unit-test",
           "options": {
             "tsConfig": "projects/realtime/tsconfig.spec.json"
+          }
+        },
+        "lint": {
+          "builder": "@angular-eslint/builder:lint",
+          "options": {
+            "lintFilePatterns": ["projects/realtime/**/*.ts", "projects/realtime/**/*.html"],
+            "eslintConfig": "projects/realtime/eslint.config.js"
           }
         }
       }

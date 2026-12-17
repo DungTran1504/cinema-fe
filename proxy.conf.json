@@ -1,0 +1,5 @@
+{
+  "/api/v1/core": { "target": "http://localhost:18081", "secure": false },
+  "/api/v1/booking": { "target": "http://localhost:18082", "secure": false },
+  "/ws": { "target": "http://localhost:18083", "ws": true, "secure": false }
+}
