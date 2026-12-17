@@ -8,6 +8,7 @@
     "start:platform": "ng serve platform-admin",
     "build": "ng build booking-web && ng build cinema-admin && ng build platform-admin",
     "test": "ng test booking-web --watch=false && ng test ui --watch=false",
+    "test:tz": "TZ=America/Los_Angeles ng test ui --watch=false",
     "lint": "ng lint"
   },
   "private": true,
