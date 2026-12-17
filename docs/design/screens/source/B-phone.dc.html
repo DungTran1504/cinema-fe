@@ -1,0 +1,95 @@
+<!doctype html>
+<html lang="vi">
+<head>
+<meta charset="utf-8">
+<title>Chọn ghế — Hướng B, điện thoại</title>
+<script src="./support.js"></script>
+<link rel="stylesheet" href="cinema-tokens.css">
+<link rel="stylesheet" href="ds/cinema/components/bundle.css">
+<script src="ds/cinema/components/bundle.js"></script>
+<link rel="stylesheet" href="dir-b.css">
+</head>
+<body>
+<x-dc>
+<helmet>
+<style>
+body{margin:0}
+</style>
+</helmet>
+<div class="dirB" data-theme="{{ theme }}" style="width: 390px; height: 844px; box-sizing: border-box; position: relative; overflow: hidden; display: flex; flex-direction: column; background: var(--surface); color: var(--ink); font-family: var(--font-sans);">
+  <section style="position: relative; height: 196px; flex: none; overflow: hidden;">
+    <div class="dirB-backdrop" aria-hidden="true">
+      <x-import component-from-global-scope="Cinema.Poster" title="Hành Tinh Cuối Cùng" hue="{{ hue }}" art="{{ art }}"></x-import>
+    </div>
+    <div class="dirB-fade" aria-hidden="true"></div>
+    <div style="position: absolute; inset: 0; display: flex; flex-direction: column; padding: 8px 16px 10px;">
+      <a href="{{ back }}" aria-label="Quay lại chọn suất" style="display: grid; place-items: center; width: 44px; height: 44px; flex: none; margin-left: -4px; border-radius: 50%; background: var(--scrim); color: var(--ink);">
+        <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m15 18-6-6 6-6"></path></svg>
+      </a>
+      <div style="display: flex; align-items: flex-end; gap: 14px; margin-top: auto;">
+        <div class="dirB-thumb" style="width: 68px; flex: none;">
+          <x-import component-from-global-scope="Cinema.Poster" title="Hành Tinh Cuối Cùng" hue="{{ hue }}" art="{{ art }}"></x-import>
+        </div>
+        <div style="display: flex; flex-direction: column; gap: 6px; min-width: 0;">
+          <span style="font-size: 11px; line-height: 14px; font-weight: 700; letter-spacing: 0.12em; text-transform: uppercase; color: var(--ink-muted);">{{ cluster }} · Phòng 3</span>
+          <h1 style="margin: 0; font-size: 26px; line-height: 30px; font-weight: 800; letter-spacing: -0.02em; text-wrap: balance;">Hành Tinh Cuối Cùng</h1>
+          <div style="display: flex; align-items: center; gap: 8px; font-size: 13px; line-height: 18px; color: var(--ink-muted);">
+            <x-import component-from-global-scope="Cinema.AgeRating" rating="T13"></x-import>
+            <span>128 phút · 2D Phụ đề</span>
+          </div>
+        </div>
+      </div>
+    </div>
+  </section>
+  <div role="group" aria-label="Đổi suất trong ngày" style="display: flex; align-items: center; gap: 8px; padding: 2px 16px 10px; flex: none;">
+    <span style="font-size: 13px; line-height: 18px; font-weight: 700; margin-right: 4px; white-space: nowrap;">T7 · 12/12</span>
+    <x-import component-from-global-scope="Cinema.ShowtimeChip" time="16:30" status="soldout" size="sm"></x-import>
+    <x-import component-from-global-scope="Cinema.ShowtimeChip" time="19:30" seats-left="{{ left }}" capacity="{{ cap }}" selected="{{ yes }}" size="sm"></x-import>
+    <x-import component-from-global-scope="Cinema.ShowtimeChip" time="21:45" seats-left="{{ late }}" capacity="{{ cap }}" size="sm"></x-import>
+  </div>
+  <main style="flex: 1; min-height: 0; display: flex; flex-direction: column; gap: 12px; padding: 0 16px 12px;">
+    <x-import component-from-global-scope="Cinema.SeatMap" room="{{ room }}" state="{{ seats }}" prices="{{ prices }}" connection="{{ connection }}" legend="{{ no }}" height="{{ mapH }}" on-toggle="{{ toggle }}" hint-size="100%,320px"></x-import>
+    <x-import component-from-global-scope="Cinema.SeatLegend" prices="{{ prices }}" hint-size="100%,146px"></x-import>
+  </main>
+  <x-import component-from-global-scope="Cinema.SummaryBar" seats="{{ mine }}" total="{{ total }}" timer="{{ timer }}" action-href="{{ next }}" action-label="Tiếp tục" hint-size="100%,120px"></x-import>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"connection":{"editor":"enum","options":["live","reconnecting","offline"],"default":"live"},"rap":{"editor":"enum","options":["mayxanh","haidang"],"default":"mayxanh"},"$preview":{"width":390,"height":844}}'>
+class Component extends DCLogic {
+  renderVals() {
+    const C = window.Cinema, R = window.React;
+    if (!this.room) this.room = C.makeRoom({ name: 'Phòng 3', rows: 12, seatsPerRow: 18, aisleAfter: [4, 14], vip: { rows: ['E', 'F', 'G', 'H'], from: 5, to: 14 }, coupleRows: ['L'] });
+    if (!this.initial) this.initial = C.sampleState(this.room);
+    const seats = (this.state && this.state.seats) || this.initial;
+    const flat = this.room.rows.flatMap((r) => r.cells);
+    const mine = flat.filter((c) => seats[c.id] && seats[c.id].status === 'mine');
+    const free = flat.filter((c) => !seats[c.id] || seats[c.id].status === 'available').length;
+    const movie = C.demo.movies[0];
+    const hd = (this.props.rap ?? 'mayxanh') === 'haidang';
+    return {
+      room: this.room,
+      seats,
+      mine,
+      total: mine.reduce((s, c) => s + C.demo.prices[c.type], 0),
+      prices: C.demo.prices,
+      left: free,
+      late: 180,
+      cap: flat.length,
+      hue: movie.hue,
+      art: movie.art,
+      theme: hd ? 'dark-haidang' : 'dark',
+      cluster: hd ? 'Hải Đăng Nha Trang' : 'Mây Xanh Quận 1',
+      connection: this.props.connection ?? 'live',
+      timer: R.createElement(C.HoldTimer, { seconds: 462 }),
+      toggle: (s, on) => this.setState({ seats: Object.assign({}, seats, { [s.id]: { status: on ? 'mine' : 'available' } }) }),
+      back: this.props.back ?? '#',
+      next: this.props.next,
+      yes: true,
+      no: false,
+      mapH: 320,
+    };
+  }
+}
+</script>
+</body>
+</html>

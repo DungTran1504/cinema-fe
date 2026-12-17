@@ -1,0 +1,150 @@
+<!doctype html>
+<html lang="vi">
+<head>
+<meta charset="utf-8">
+<title>Soát vé</title>
+<script src="./support.js"></script>
+<link rel="stylesheet" href="cinema-tokens.css">
+<link rel="stylesheet" href="ds/cinema/components/bundle.css">
+<script src="ds/cinema/components/bundle.js"></script>
+<link rel="stylesheet" href="admin.css">
+<link rel="stylesheet" href="gate.css">
+</head>
+<body>
+<x-dc>
+<helmet>
+<style>
+body{margin:0}
+</style>
+</helmet>
+<div class="gt" data-theme="dark" style="--gt-h: {{ h }};">
+  <header class="gt-head">
+    <div class="gt-bar">
+      <a class="gt-back" href="d4-Overview.dc.html" aria-label="Về trang quản trị">
+        <x-import component-from-global-scope="Cinema.Icon" name="chevron-left" size="{{ i22 }}"></x-import>
+      </a>
+      <h1>Soát vé · Cửa 1</h1>
+      <span class="ad-spacer"></span>
+      <span class="ad-avatar" aria-hidden="true">TH</span>
+    </div>
+    <x-import component-from-global-scope="Cinema.Select" aria-label="Suất đang soát" size="lg" options="{{ shows }}" default-value="s1"></x-import>
+    <div class="gt-count" role="status" aria-label="Đã vào 86 trên 120 khách">
+      <div class="gt-count__nums"><span style="font-size: 15px; font-weight: 600; color: var(--ink-muted);">Đã vào</span><b>{{ inCount }}</b><span>/ 120</span><span class="ad-spacer"></span><span style="font-size: 14px; color: var(--ink-muted);">còn {{ left }} khách</span></div>
+      <div class="gt-track"><span style="width: {{ pct }};"></span></div>
+    </div>
+  </header>
+  <button type="button" class="gt-cam" onClick="{{ scan }}" aria-label="Khung camera quét mã QR. Đưa mã QR vào khung, máy tự quét.">
+    <span class="gt-cam__live">Camera đang bật</span>
+    <span class="gt-cam__frame" aria-hidden="true"><i></i><i></i><i></i><i></i><span class="gt-cam__line"></span></span>
+    <span class="gt-cam__hint">Đưa mã QR vào khung<span>Máy tự quét, không cần bấm</span></span>
+  </button>
+  <div class="ad-row">
+    <x-import component-from-global-scope="Cinema.Button" variant="secondary" size="lg" icon="keyboard" block="{{ yes }}" onClick="{{ openManual }}">Nhập mã tay</x-import>
+  </div>
+  <section class="gt-recent" aria-labelledby="gt-recent">
+    <h2 id="gt-recent">10 lượt quét gần nhất</h2>
+    <ul class="gt-list">
+      <sc-for list="{{ recent }}" as="r" hint-placeholder-count="6">
+        <li class="gt-item">
+          <span class="{{ r.icCls }}"><x-import component-from-global-scope="Cinema.Icon" name="{{ r.icon }}" size="{{ i16 }}" stroke-width="{{ sw3 }}" label="{{ r.iconLabel }}"></x-import></span>
+          <span class="gt-item__time">{{ r.time }}</span>
+          <span class="gt-item__text">{{ r.text }}</span>
+        </li>
+      </sc-for>
+    </ul>
+  </section>
+
+  <sc-if value="{{ isOk }}" hint-placeholder-val="{{ false }}">
+    <div class="gt-result gt-result--ok" role="alert">
+      <span class="gt-result__mark"><x-import component-from-global-scope="Cinema.Icon" name="check" size="{{ i96 }}" stroke-width="{{ sw3 }}"></x-import></span>
+      <p class="gt-result__title">Hợp lệ</p>
+      <p class="gt-result__main">Phòng 3 · 19:30</p>
+      <p class="gt-result__seat">Ghế F7, F8</p>
+      <p class="gt-result__sub">Hành Tinh Cuối Cùng · 2 khách</p>
+      <div class="gt-result__foot">
+        <span><x-import component-from-global-scope="Cinema.Icon" name="volume-2" size="{{ i18 }}"></x-import>Đã phát âm báo và rung</span>
+        <div class="gt-drain" aria-hidden="true"><span></span></div>
+        <span>Tự quay lại quét sau 1,5 giây</span>
+      </div>
+    </div>
+  </sc-if>
+  <sc-if value="{{ isBad }}" hint-placeholder-val="{{ false }}">
+    <div class="gt-result gt-result--bad" role="alert">
+      <span class="gt-result__mark"><x-import component-from-global-scope="Cinema.Icon" name="x" size="{{ i96 }}" stroke-width="{{ sw3 }}"></x-import></span>
+      <p class="gt-result__title">Không hợp lệ</p>
+      <p class="gt-result__main">{{ bad.main }}</p>
+      <p class="gt-result__sub">{{ bad.sub }}</p>
+      <div class="gt-result__foot">
+        <span><x-import component-from-global-scope="Cinema.Icon" name="volume-2" size="{{ i18 }}"></x-import>Đã phát âm báo lỗi và rung 2 lần</span>
+        <div class="gt-drain" aria-hidden="true"><span></span></div>
+        <span>Tự quay lại quét sau 1,5 giây</span>
+      </div>
+    </div>
+  </sc-if>
+  <sc-if value="{{ manual }}" hint-placeholder-val="{{ false }}">
+    <x-import component-from-global-scope="Cinema.BottomSheet" title="Nhập mã vé" contained="{{ yes }}" on-close="{{ closeManual }}" footer="{{ sheetFooter }}">
+      <div style="display: flex; flex-direction: column; gap: 12px;">
+        <p style="margin: 0; color: var(--ink-muted);">Dùng khi mã QR bị mờ, rách hoặc màn hình điện thoại khách quá tối.</p>
+        <x-import component-from-global-scope="Cinema.TextField" label="Mã vé" hint="In ngay dưới mã QR, ví dụ Q2-0418-1" size="lg" mono="{{ yes }}" default-value="MX-7K3Q9P" auto-complete="off" auto-capitalize="characters"></x-import>
+      </div>
+    </x-import>
+  </sc-if>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"result":{"editor":"enum","options":["none","valid","used","wrongshow","othercinema","cancelled"],"default":"none"},"manual":{"editor":"boolean","default":false},"height":{"editor":"int","default":1240},"$preview":{"width":390,"height":1240}}'>
+class Component extends DCLogic {
+  componentWillUnmount() { clearTimeout(this.t); }
+  renderVals() {
+    const C = window.Cinema, R = window.React;
+    const st = this.state || {};
+    const result = st.result ?? (this.props.result ?? 'none');
+    const manual = st.manual ?? (this.props.manual ?? false);
+    const BAD = {
+      used: { main: 'Vé đã dùng lúc 19:12', sub: 'Ghế H4 · Phòng 3 · suất 19:30 · đã quét ở Cửa 1' },
+      wrongshow: { main: 'Sai suất chiếu — vé suất 21:45', sub: 'Hành Tinh Cuối Cùng · Phòng 3 · Ghế C5, C6. Mời khách quay lại lúc 21:30.' },
+      othercinema: { main: 'Vé không thuộc rạp này', sub: 'Mã vé không có trong hệ thống của Rạp Mây Xanh.' },
+      cancelled: { main: 'Vé đã bị hủy', sub: 'Đơn MX-7Q1T8 đã hoàn tiền lúc 18:40.' },
+    };
+    const order = ['valid', 'used', 'valid', 'wrongshow', 'valid', 'othercinema', 'cancelled'];
+    const scan = () => {
+      const i = ((st.i ?? -1) + 1) % order.length;
+      clearTimeout(this.t);
+      this.setState(Object.assign({}, st, { i, result: order[i], manual: false }));
+      this.t = setTimeout(() => this.setState((s) => Object.assign({}, s, { result: 'none' })), 1500);
+    };
+    const rows = [
+      ['ok', '19:24', 'Ghế F7, F8 · Phòng 3 · 2 khách'],
+      ['ok', '19:23', 'Ghế E12 · Phòng 3'],
+      ['bad', '19:23', 'Vé đã dùng lúc 19:12 · Ghế H4'],
+      ['ok', '19:22', 'Ghế đôi L5 · Phòng 3 · 2 khách'],
+      ['ok', '19:21', 'Ghế D1, D2, D3 · Phòng 3'],
+      ['bad', '19:20', 'Sai suất chiếu — vé suất 21:45'],
+      ['ok', '19:19', 'Ghế G6, G7 · Phòng 3'],
+      ['ok', '19:18', 'Ghế B4 · Phòng 3'],
+      ['ok', '19:17', 'Ghế K12, K13 · Phòng 3'],
+      ['ok', '19:15', 'Ghế A9 · Phòng 3'],
+    ];
+    const inCount = 86;
+    return {
+      h: (this.props.height ?? 1240) + 'px',
+      shows: [
+        { value: 's1', label: '19:30 · Hành Tinh Cuối Cùng · Phòng 3' },
+        { value: 's2', label: '19:45 · Mùa Hè Ở Phố Cũ · Phòng 1' },
+        { value: 's3', label: '20:00 · Bóng Đêm Thứ Bảy · Phòng 2' },
+        { value: 'all', label: 'Tất cả suất hôm nay' },
+      ],
+      inCount, left: 120 - inCount, pct: Math.round((inCount / 120) * 100) + '%',
+      recent: rows.map(([k, time, text]) => ({ time, text, icCls: 'gt-item__ic gt-item__ic--' + k, icon: k === 'ok' ? 'check' : 'x', iconLabel: k === 'ok' ? 'Hợp lệ' : 'Không hợp lệ' })),
+      isOk: result === 'valid', isBad: !!BAD[result], bad: BAD[result] || BAD.used,
+      scan, dismiss: () => { clearTimeout(this.t); this.setState(Object.assign({}, st, { result: 'none' })); },
+      manual,
+      openManual: () => this.setState(Object.assign({}, st, { manual: true })),
+      closeManual: () => this.setState(Object.assign({}, st, { manual: false })),
+      sheetFooter: R.createElement(C.Button, { variant: 'primary', size: 'lg', block: true, icon: 'search', onClick: () => { clearTimeout(this.t); this.setState(Object.assign({}, st, { manual: false, result: 'valid' })); this.t = setTimeout(() => this.setState((s) => Object.assign({}, s, { result: 'none' })), 1500); } }, 'Kiểm tra vé'),
+      yes: true, i16: 16, i18: 18, i22: 22, i96: 96, sw3: 3,
+    };
+  }
+}
+</script>
+</body>
+</html>

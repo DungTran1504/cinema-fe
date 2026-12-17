@@ -1,0 +1,143 @@
+<!doctype html>
+<html lang="vi">
+<head>
+<meta charset="utf-8">
+<title>Trạng thái chung trang quản trị</title>
+<script src="./support.js"></script>
+<link rel="stylesheet" href="cinema-tokens.css">
+<link rel="stylesheet" href="ds/cinema/components/bundle.css">
+<script src="ds/cinema/components/bundle.js"></script>
+<link rel="stylesheet" href="admin.css">
+</head>
+<body>
+<x-dc>
+<helmet>
+<style>
+body{margin:0}
+</style>
+</helmet>
+<div class="ad" data-theme="light" style="--ad-h: 900px;">
+  <dc-import name="d4-Nav" active="{{ nav }}" hint-size="240px,900px"></dc-import>
+  <div class="ad-main" style="position: relative;">
+    <dc-import name="d4-Top" hint-size="100%,64px"></dc-import>
+    <sc-if value="{{ is.offline }}" hint-placeholder-val="{{ false }}">
+      <div class="ad-banner" role="alert" style="border-radius: 0; border-width: 0 0 1px;">
+        <x-import component-from-global-scope="Cinema.Icon" name="wifi-off" size="{{ i20 }}"></x-import>
+        <span style="flex: 1;"><b>Mất kết nối mạng.</b> Số liệu bên dưới là bản lúc 19:12 và chưa tự cập nhật. Thao tác lưu tạm khóa cho đến khi có mạng.</span>
+        <x-import component-from-global-scope="Cinema.Button" variant="secondary" size="sm" icon="refresh-cw">Thử lại</x-import>
+      </div>
+    </sc-if>
+    <main class="ad-page">
+      <div class="ad-head">
+        <div class="ad-col" style="gap: 2px;">
+          <h1 class="ad-h1">{{ title }}</h1>
+          <p class="ad-sub">{{ sub }}</p>
+        </div>
+        <span class="ad-spacer"></span>
+        <sc-if value="{{ is.reconnecting }}" hint-placeholder-val="{{ false }}">
+          <x-import component-from-global-scope="Cinema.LiveIndicator" status="reconnecting"></x-import>
+        </sc-if>
+      </div>
+      <sc-if value="{{ is.loading }}" hint-placeholder-val="{{ false }}">
+        <section class="ad-card" style="overflow: hidden;" aria-busy="true" aria-label="Đang tải đơn hàng">
+          <div class="ad-row" style="padding: 12px 16px; gap: 8px; border-bottom: 1px solid var(--line);">
+            <x-import component-from-global-scope="Cinema.Skeleton" shape="rect" width="{{ w280 }}" height="{{ h32 }}" radius="var(--radius-md)"></x-import>
+            <x-import component-from-global-scope="Cinema.Skeleton" shape="rect" width="{{ w120 }}" height="{{ h32 }}" radius="var(--radius-full)"></x-import>
+            <x-import component-from-global-scope="Cinema.Skeleton" shape="rect" width="{{ w120 }}" height="{{ h32 }}" radius="var(--radius-full)"></x-import>
+          </div>
+          <x-import component-from-global-scope="Cinema.DataTable" columns="{{ cols }}" rows="{{ none }}" loading="{{ yes }}" caption="Đang tải"></x-import>
+        </section>
+      </sc-if>
+      <sc-if value="{{ is.empty }}" hint-placeholder-val="{{ false }}">
+        <section class="ad-card" style="padding: 40px 24px;">
+          <x-import component-from-global-scope="Cinema.EmptyState" icon="receipt" title="Chưa có đơn nào" description="Đơn sẽ hiện ở đây ngay khi khách đặt vé online hoặc quầy bán vé. Để có đơn đầu tiên, hãy mở bán một suất chiếu." actions="{{ emptyActions }}"></x-import>
+          <ol class="ad-row" style="justify-content: center; gap: 28px; margin: 24px 0 0; padding: 0; list-style: none;">
+            <sc-for list="{{ steps }}" as="s" hint-placeholder-count="3">
+              <li class="ad-row" style="gap: 8px;"><span class="{{ s.dot }}" style="width: 24px; height: 24px; font-size: 12px; font-weight: 700;">{{ s.n }}</span><span>{{ s.t }}</span></li>
+            </sc-for>
+          </ol>
+        </section>
+      </sc-if>
+      <sc-if value="{{ is.error }}" hint-placeholder-val="{{ false }}">
+        <section class="ad-card" style="padding: 40px 24px;"><x-import component-from-global-scope="Cinema.ErrorState" kind="error" description="Máy chủ không phản hồi khi tải đơn hàng (mã lỗi 503). Dữ liệu của bạn không bị ảnh hưởng." actions="{{ retry }}"></x-import></section>
+      </sc-if>
+      <sc-if value="{{ is.offline }}" hint-placeholder-val="{{ false }}">
+        <section class="ad-card" style="overflow: hidden; opacity: 0.6;" aria-label="Dữ liệu cũ">
+          <x-import component-from-global-scope="Cinema.DataTable" columns="{{ cols }}" rows="{{ rows }}" caption="Đơn hàng, bản lúc 19:12"></x-import>
+        </section>
+      </sc-if>
+      <sc-if value="{{ is.forbidden }}" hint-placeholder-val="{{ false }}">
+        <section class="ad-card" style="padding: 40px 24px;"><x-import component-from-global-scope="Cinema.ErrorState" kind="forbidden" description="Tài khoản của bạn chưa được cấp quyền xem báo cáo doanh thu của cụm này. Liên hệ chủ rạp nếu bạn cần quyền này." actions="{{ backMine }}"></x-import></section>
+      </sc-if>
+      <sc-if value="{{ is.session }}" hint-placeholder-val="{{ false }}">
+        <section class="ad-card" style="overflow: hidden; filter: blur(2px);" aria-hidden="true">
+          <x-import component-from-global-scope="Cinema.DataTable" columns="{{ cols }}" rows="{{ rows }}"></x-import>
+        </section>
+      </sc-if>
+      <sc-if value="{{ is.reconnecting }}" hint-placeholder-val="{{ false }}">
+        <section class="ad-card" style="overflow: hidden;" aria-labelledby="rc-h">
+          <div class="ad-cardhead"><h2 id="rc-h" class="ad-h2">Suất chiếu hôm nay</h2></div>
+          <x-import component-from-global-scope="Cinema.LiveIndicator" status="reconnecting" variant="banner" message="Đang kết nối lại… thanh lấp đầy có thể chưa mới nhất"></x-import>
+          <x-import component-from-global-scope="Cinema.DataTable" columns="{{ showCols }}" rows="{{ shows }}" caption="Suất chiếu hôm nay"></x-import>
+        </section>
+      </sc-if>
+    </main>
+    <sc-if value="{{ is.session }}" hint-placeholder-val="{{ false }}">
+      <x-import component-from-global-scope="Cinema.Dialog" contained="{{ yes }}" icon="log-out" title="Phiên đăng nhập đã hết hạn" description="Vì an toàn, bạn cần đăng nhập lại. Bộ lọc và trang đang xem được giữ nguyên." dismissible="{{ no }}" actions="{{ relogin }}"></x-import>
+    </sc-if>
+  </div>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"kind":{"editor":"enum","options":["loading","empty","error","offline","forbidden","session","reconnecting"],"default":"loading"},"$preview":{"width":1440,"height":900}}'>
+class Component extends DCLogic {
+  renderVals() {
+    const C = window.Cinema, R = window.React, h = R.createElement;
+    const kind = this.props.kind ?? 'loading';
+    const is = Object.fromEntries(['loading', 'empty', 'error', 'offline', 'forbidden', 'session', 'reconnecting'].map((k) => [k, k === kind]));
+    const cols = [
+      { key: 'id', header: 'Mã đơn', width: 140, render: (r) => h('span', { className: 'ad-mono', style: { fontSize: 13 } }, r.id) },
+      { key: 'cust', header: 'Khách', width: 200 },
+      { key: 'show', header: 'Suất' },
+      { key: 'seats', header: 'Ghế', width: 110 },
+      { key: 'st', header: 'Trạng thái', width: 200, render: (r) => h(C.StatusBadge, { status: r.st }) },
+      { key: 'total', header: 'Tổng', align: 'right', width: 120, render: (r) => C.formatVND(r.total) },
+    ];
+    const rows = [
+      { id: 'MX-7K3Q9P', cust: 'Nguyễn Minh Anh', show: '19:30 Hành Tinh Cuối Cùng', seats: 'F7, F8', st: 'paid', total: 190000 },
+      { id: 'MX-9TR2LM', cust: 'Trần Bảo Ngọc', show: '20:00 Bóng Đêm Thứ Bảy', seats: 'D5', st: 'pending_payment', total: 75000 },
+      { id: 'MX-5WQ7XA', cust: 'Phạm Thảo Vy', show: '19:45 Mùa Hè Ở Phố Cũ', seats: 'C3, C4, C5', st: 'paid', total: 225000 },
+      { id: 'MX-2HN8VB', cust: 'Đỗ Gia Khang', show: '21:00 Hành Tinh Cuối Cùng', seats: 'H10', st: 'expired', total: 95000 },
+      { id: 'MX-6YL4SE', cust: 'Ngô Tuấn Kiệt', show: '19:45 Mùa Hè Ở Phố Cũ', seats: 'F1, F2', st: 'paid', total: 150000 },
+    ];
+    const M = C.demo.movies;
+    const shows = [['19:30', 0, 'Phòng 3', 99, 8, 207], ['19:45', 1, 'Phòng 1', 61, 4, 90], ['20:00', 2, 'Phòng 2', 88, 3, 120], ['21:00', 0, 'Phòng 5', 140, 12, 384]].map(([t, mi, room, s, hd, cap]) => ({ id: t, t, m: M[mi], room, s, hd, cap }));
+    const showCols = [
+      { key: 't', header: 'Giờ', width: 80, render: (r) => h('b', null, r.t) },
+      { key: 'm', header: 'Phim', render: (r) => r.m.title },
+      { key: 'room', header: 'Phòng', width: 110 },
+      { key: 'occ', header: 'Lấp đầy', width: 280, render: (r) => h(C.OccupancyBar, { sold: r.s, held: r.hd, capacity: r.cap }) },
+    ];
+    const T = {
+      loading: ['Đơn hàng', 'Đang tải đơn hàng hôm nay…', 'orders'],
+      empty: ['Đơn hàng', 'Mây Xanh Thủ Đức · cụm mới, chưa bán vé nào', 'orders'],
+      error: ['Đơn hàng', 'Mây Xanh Quận 1 · hôm nay', 'orders'],
+      offline: ['Đơn hàng', 'Mây Xanh Quận 1 · hôm nay', 'orders'],
+      forbidden: ['Báo cáo doanh thu', 'Mây Xanh Quận 1', 'overview'],
+      session: ['Đơn hàng', 'Mây Xanh Quận 1 · hôm nay', 'orders'],
+      reconnecting: ['Tổng quan', 'Mây Xanh Quận 1 · Thứ Bảy, 12/12/2026', 'overview'],
+    }[kind];
+    return {
+      is, title: T[0], sub: T[1], nav: T[2],
+      cols, rows, none: [], shows, showCols,
+      emptyActions: h(R.Fragment, null, h(C.Button, { variant: 'primary', icon: 'calendar-clock', href: 'd4-Schedule.dc.html' }, 'Mở lịch chiếu'), h(C.Button, { variant: 'secondary', icon: 'store', href: 'd3-Pos.dc.html' }, 'Bán thử tại quầy')),
+      steps: [{ n: '1', t: 'Vẽ phòng chiếu', dot: 'ad-steps__dot is-ok' }, { n: '2', t: 'Thêm phim, đặt giá', dot: 'ad-steps__dot is-ok' }, { n: '3', t: 'Mở bán suất đầu tiên', dot: 'ad-steps__dot is-brand' }],
+      retry: h(C.Button, { variant: 'primary', icon: 'refresh-cw' }, 'Thử lại'),
+      backMine: h(C.Button, { variant: 'secondary', icon: 'arrow-left', href: 'd4-Overview.dc.html' }, 'Về Tổng quan'),
+      relogin: h(C.Button, { variant: 'primary', icon: 'arrow-right', href: 'd4-Login.dc.html' }, 'Đăng nhập lại'),
+      yes: true, no: false, i20: 20, w280: 280, w120: 120, h32: 32,
+    };
+  }
+}
+</script>
+</body>
+</html>

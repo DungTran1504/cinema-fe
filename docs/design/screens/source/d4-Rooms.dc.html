@@ -1,0 +1,116 @@
+<!doctype html>
+<html lang="vi">
+<head>
+<meta charset="utf-8">
+<title>Cụm rạp và phòng chiếu</title>
+<script src="./support.js"></script>
+<link rel="stylesheet" href="cinema-tokens.css">
+<link rel="stylesheet" href="ds/cinema/components/bundle.css">
+<script src="ds/cinema/components/bundle.js"></script>
+<link rel="stylesheet" href="admin.css">
+</head>
+<body>
+<x-dc>
+<helmet>
+<style>
+body{margin:0}
+</style>
+</helmet>
+<div class="ad" data-theme="light" style="--ad-h: 960px;">
+  <dc-import name="d4-Nav" active="rooms" hint-size="240px,900px"></dc-import>
+  <div class="ad-main">
+    <dc-import name="d4-Top" hint-size="100%,64px"></dc-import>
+    <main class="ad-page">
+      <div class="ad-head">
+        <div class="ad-col" style="gap: 2px;">
+          <h1 class="ad-h1">Cụm rạp &amp; Phòng chiếu</h1>
+          <p class="ad-sub">Chọn một cụm để xem phòng, rồi mở trình vẽ để sửa sơ đồ ghế.</p>
+        </div>
+        <span class="ad-spacer"></span>
+        <x-import component-from-global-scope="Cinema.Button" variant="secondary" icon="plus">Thêm cụm rạp</x-import>
+      </div>
+      <div class="ad-split ad-split--l">
+        <nav class="ad-col" aria-label="Cụm rạp" style="gap: 10px;">
+          <sc-for list="{{ clusters }}" as="c" hint-placeholder-count="2">
+            <button type="button" class="ad-pick" aria-pressed="{{ c.on }}" onClick="{{ c.pick }}" style="gap: 6px; padding: 16px;">
+              <b style="font-size: 16px; line-height: 22px;">{{ c.name }}</b>
+              <span class="ad-cap">{{ c.addr }}</span>
+              <span class="ad-row ad-cap" style="gap: 12px; color: var(--ink);"><span class="ad-row" style="gap: 4px;"><x-import component-from-global-scope="Cinema.Icon" name="clock" size="{{ i14 }}"></x-import>{{ c.hours }}</span><span class="ad-row" style="gap: 4px;"><x-import component-from-global-scope="Cinema.Icon" name="monitor" size="{{ i14 }}"></x-import>{{ c.rooms }}</span></span>
+            </button>
+          </sc-for>
+        </nav>
+        <section class="ad-col" aria-labelledby="rooms-h" style="gap: 16px;">
+          <div class="ad-card ad-pad ad-row">
+            <div class="ad-col" style="gap: 2px; flex: 1;">
+              <h2 id="rooms-h" class="ad-h2">{{ cur.name }}</h2>
+              <span class="ad-cap">{{ cur.addr }} · mở cửa {{ cur.hours }}</span>
+            </div>
+            <x-import component-from-global-scope="Cinema.Button" variant="ghost" icon="pencil" size="sm">Sửa thông tin cụm</x-import>
+            <x-import component-from-global-scope="Cinema.Button" variant="primary" icon="plus" size="sm" href="d4-Editor-new.dc.html">Thêm phòng</x-import>
+          </div>
+          <div class="ad-grid3">
+            <sc-for list="{{ rooms }}" as="r" hint-placeholder-count="3">
+              <article class="ad-card" style="display: flex; flex-direction: column; gap: 12px; padding: 16px;">
+                <div class="ad-row">
+                  <b style="font-size: 16px; flex: 1;">{{ r.name }}</b>
+                  <x-import component-from-global-scope="Cinema.StatusBadge" tone="{{ r.tone }}" icon="{{ r.icon }}">{{ r.badge }}</x-import>
+                </div>
+                <div style="padding: 12px 10px; border-radius: var(--radius-md); background: var(--surface-sunken); min-height: 132px; display: flex; flex-direction: column; justify-content: center;" aria-hidden="true">
+                  <div class="ad-mini__screen"></div>
+                  <div class="ad-mini" style="grid-template-columns: repeat({{ r.cols }}, minmax(0, 1fr));">
+                    <sc-for list="{{ r.cells }}" as="x" hint-placeholder-count="40"><i class="{{ x.cls }}" style="grid-column: {{ x.gc }}; grid-row: {{ x.gr }};"></i></sc-for>
+                  </div>
+                </div>
+                <span class="ad-cap" style="color: var(--ink);"><b>{{ r.total }} ghế</b> · {{ r.mix }}</span>
+                <div class="ad-row" style="gap: 8px;">
+                  <x-import component-from-global-scope="Cinema.Button" variant="secondary" size="sm" icon="pencil" href="d4-Editor.dc.html">Mở trình vẽ</x-import>
+                  <span class="ad-spacer"></span>
+                  <span class="ad-cap">{{ r.fmt }}</span>
+                </div>
+              </article>
+            </sc-for>
+          </div>
+        </section>
+      </div>
+    </main>
+  </div>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":1440,"height":960}}'>
+class Component extends DCLogic {
+  renderVals() {
+    const C = window.Cinema, st = this.state || {};
+    const cl = st.cl || 'q1';
+    const mk = (name, o, fmt, blocked) => {
+      const r = C.makeRoom(Object.assign({ name }, o));
+      const cells = []; let std = 0, vip = 0, cp = 0;
+      r.rows.forEach((row, ri) => row.cells.forEach((c) => {
+        if (c.type === 'vip') vip++; else if (c.type === 'couple') cp++; else std++;
+        cells.push({ gc: (c.col + 1) + ' / span ' + c.span, gr: String(ri + 1), cls: (blocked || []).includes(c.id) ? 'is-blocked' : c.type === 'standard' ? '' : 'is-' + c.type });
+      }));
+      const mix = [std && std + ' thường', vip && vip + ' VIP', cp && cp + ' đôi'].filter(Boolean).join(' · ');
+      return { name, cols: r.cols, cells, total: std + vip + cp, mix, fmt };
+    };
+    const live = (r, n) => Object.assign(r, { tone: 'success', icon: 'ticket', badge: n + ' suất đang bán' });
+    const q1 = [
+      live(mk('Phòng 1', { rows: 8, seatsPerRow: 12, coupleRows: ['H'] }, '2D'), 9),
+      live(mk('Phòng 2', { rows: 10, seatsPerRow: 12, aisleAfter: [6] }, '2D'), 11),
+      live(mk('Phòng 3', { rows: 12, seatsPerRow: 18, aisleAfter: [4, 14], vip: { rows: ['E', 'F', 'G', 'H'], from: 5, to: 14 }, coupleRows: ['L'] }, '2D', ['F1', 'H18']), 14),
+      live(mk('Phòng 4', { rows: 10, seatsPerRow: 12, aisleAfter: [3, 9], vip: { rows: ['E', 'F'], from: 4, to: 9 } }, '2D'), 10),
+      live(mk('Phòng 5', { rows: 16, seatsPerRow: 24, aisleAfter: [6, 18], vip: { rows: ['G', 'H', 'I', 'J'], from: 7, to: 18 } }, '2D · 3D'), 8),
+    ];
+    const td = [
+      live(mk('Phòng 1', { rows: 10, seatsPerRow: 14, aisleAfter: [7], coupleRows: ['J'] }, '2D'), 7),
+      live(mk('Phòng 2', { rows: 12, seatsPerRow: 16, aisleAfter: [4, 12], vip: { rows: ['F', 'G'], from: 5, to: 12 } }, '2D · 3D'), 9),
+      Object.assign(mk('Phòng 3', { rows: 8, seatsPerRow: 12 }, '2D'), { tone: 'info', icon: 'pencil', badge: 'Chưa có suất' }),
+    ];
+    const clusters = [
+      { id: 'q1', name: 'Mây Xanh Quận 1', addr: 'Tầng 5, 88 đường Mây Xanh, Quận 1, TP Hồ Chí Minh', hours: '08:00 – 24:00', rooms: '5 phòng' },
+      { id: 'td', name: 'Mây Xanh Thủ Đức', addr: 'Tầng 3, 12 đường Sao Mai, TP Thủ Đức, TP Hồ Chí Minh', hours: '09:00 – 23:30', rooms: '3 phòng' },
+    ].map((c) => Object.assign(c, { on: c.id === cl, pick: () => this.setState({ cl: c.id }) }));
+    return { clusters, cur: clusters.find((c) => c.on), rooms: cl === 'q1' ? q1 : td, i14: 14 };
+  }
+}
+</script>
+</body>
+</html>

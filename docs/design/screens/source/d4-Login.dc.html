@@ -1,0 +1,78 @@
+<!doctype html>
+<html lang="vi">
+<head>
+<meta charset="utf-8">
+<title>Đăng nhập quản trị</title>
+<script src="./support.js"></script>
+<link rel="stylesheet" href="cinema-tokens.css">
+<link rel="stylesheet" href="ds/cinema/components/bundle.css">
+<script src="ds/cinema/components/bundle.js"></script>
+<link rel="stylesheet" href="admin.css">
+</head>
+<body>
+<x-dc>
+<helmet>
+<style>
+body{margin:0}
+</style>
+</helmet>
+<div data-theme="light" style="display: grid; grid-template-columns: 1fr 1fr; width: 100%; min-height: 900px; background: var(--surface-raised); color: var(--ink); font-family: var(--font-sans); font-size: 15px; line-height: 22px;">
+  <section data-theme="dark" aria-hidden="true" style="position: relative; overflow: hidden; display: flex; flex-direction: column; justify-content: space-between; padding: 48px 56px; background: var(--surface); color: var(--ink);">
+    <div class="ad-row" style="gap: 12px;">
+      <span style="display: grid; place-items: center; width: 40px; height: 40px; border-radius: 10px; background: var(--ink); color: var(--surface); font-weight: 800;">«»</span>
+      <b style="font-size: 18px;">«Tên nền tảng»</b>
+    </div>
+    <div style="position: absolute; left: 56px; right: 56px; top: 50%; transform: translateY(-58%); display: grid; grid-template-columns: repeat(14, 1fr); gap: 8px; opacity: 0.9;">
+      <sc-for list="{{ seats }}" as="s" hint-placeholder-count="84"><i style="display: block; aspect-ratio: 1; border-radius: 6px; {{ s }}"></i></sc-for>
+    </div>
+    <div class="ad-col" style="gap: 10px; max-width: 460px;">
+      <p style="margin: 0; font-size: 34px; line-height: 40px; font-weight: 800; letter-spacing: -0.02em;">Lịch chiếu, quầy vé và cửa phòng chiếu trên cùng một sơ đồ ghế.</p>
+      <p style="margin: 0; color: var(--ink-muted);">Trang quản trị dùng chung cho mọi rạp trên «Tên nền tảng».</p>
+    </div>
+  </section>
+  <main style="display: flex; align-items: center; justify-content: center; padding: 48px;">
+    <form style="width: 100%; max-width: 400px; display: flex; flex-direction: column; gap: 18px;" aria-labelledby="lg-h">
+      <div class="ad-col" style="gap: 6px;">
+        <h1 id="lg-h" class="ad-h1" style="font-size: 30px; line-height: 36px;">Đăng nhập</h1>
+        <p class="ad-sub">Một tài khoản cho chủ rạp, quản lý, thu ngân và soát vé.</p>
+      </div>
+      <x-import component-from-global-scope="Cinema.TextField" label="Email" type="email" size="lg" auto-complete="username" default-value="ngocanh@example.com"></x-import>
+      <x-import component-from-global-scope="Cinema.TextField" label="Mật khẩu" type="password" size="lg" auto-complete="current-password" default-value="matkhau-mau" suffix="{{ eye }}"></x-import>
+      <div class="ad-row">
+        <x-import component-from-global-scope="Cinema.Switch" default-checked="{{ yes }}" label="Ghi nhớ trên máy này"></x-import>
+        <span class="ad-spacer"></span>
+        <a class="ad-link" href="#">Quên mật khẩu?</a>
+      </div>
+      <x-import component-from-global-scope="Cinema.Button" variant="primary" size="lg" block="{{ yes }}" type="submit" href="d3-Pos.dc.html">Đăng nhập</x-import>
+      <div class="ad-card" style="padding: 14px 16px; background: var(--surface-sunken); border-color: transparent;">
+        <span class="ad-cap" style="color: var(--ink);">Sau khi đăng nhập, bạn vào thẳng màn của vai trò mình:</span>
+        <ul class="ad-list" style="margin-top: 6px;">
+          <li style="padding: 6px 0; border: 0;"><x-import component-from-global-scope="Cinema.Icon" name="layout-dashboard" size="{{ i16 }}"></x-import><span style="flex: 1;">Chủ rạp, Quản lý cụm</span><a class="ad-link" href="d4-Overview.dc.html">Tổng quan</a></li>
+          <li style="padding: 6px 0; border: 0;"><x-import component-from-global-scope="Cinema.Icon" name="store" size="{{ i16 }}"></x-import><span style="flex: 1;">Thu ngân</span><a class="ad-link" href="d3-Pos.dc.html">Bán tại quầy</a></li>
+          <li style="padding: 6px 0; border: 0;"><x-import component-from-global-scope="Cinema.Icon" name="scan-line" size="{{ i16 }}"></x-import><span style="flex: 1;">Soát vé</span><a class="ad-link" href="d3-Gate.dc.html">Soát vé</a></li>
+        </ul>
+      </div>
+    </form>
+  </main>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":1440,"height":900}}'>
+class Component extends DCLogic {
+  renderVals() {
+    const C = window.Cinema, R = window.React;
+    const seats = [];
+    for (let r = 0; r < 6; r++) for (let c = 0; c < 14; c++) {
+      const k = (r * 7 + c * 3) % 11;
+      const aisle = c === 3 || c === 10;
+      seats.push(aisle ? 'background: transparent;' : r === 2 && c > 4 && c < 7 ? 'background: var(--brand);' : k === 1 ? 'background: var(--seat-held); background-image: repeating-linear-gradient(135deg, var(--seat-held-stripe) 0 3px, transparent 3px 7px);' : k % 3 === 0 ? 'background: var(--seat-sold);' : 'border: 1.5px solid var(--seat-available-line);');
+    }
+    return {
+      seats,
+      eye: R.createElement('button', { type: 'button', className: 'ad-iconbtn', style: { width: 32, height: 32, border: 0 }, 'aria-label': 'Hiện mật khẩu' }, R.createElement(C.Icon, { name: 'eye', size: 18 })),
+      yes: true, i16: 16,
+    };
+  }
+}
+</script>
+</body>
+</html>

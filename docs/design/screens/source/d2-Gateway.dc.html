@@ -1,0 +1,66 @@
+<!doctype html>
+<html lang="vi">
+<head>
+<meta charset="utf-8">
+<title>Cổng thanh toán thử nghiệm</title>
+<script src="./support.js"></script>
+<link rel="stylesheet" href="cinema-tokens.css">
+<link rel="stylesheet" href="ds/cinema/components/bundle.css">
+<script src="ds/cinema/components/bundle.js"></script>
+<link rel="stylesheet" href="flow.css">
+</head>
+<body>
+<x-dc>
+<helmet>
+<style>
+body{margin:0}
+</style>
+</helmet>
+<div class="fl" data-theme="light" style="--fl-min-h: {{ minH }}; --brand: var(--ink); --brand-hover: var(--ink-muted); --on-brand: var(--surface-raised); --brand-soft: var(--surface-sunken); --brand-ink: var(--ink); --focus-ring: 0 0 0 2px var(--surface), 0 0 0 4px var(--ink); background: var(--surface-sunken);">
+  <div role="status" style="display: flex; align-items: center; justify-content: center; gap: 8px; padding: 10px 16px; background: var(--warning-soft); border-bottom: 1px solid var(--warning); font-size: 14px; line-height: 20px; font-weight: 600; text-align: center;">
+    <span style="color: var(--warning); display: flex;"><x-import component-from-global-scope="Cinema.Icon" name="triangle-alert" size="{{ i18 }}"></x-import></span>
+    Môi trường thử nghiệm — không trừ tiền thật
+  </div>
+  <div class="fl-wrap">
+    <header class="fl-head" style="justify-content: space-between;">
+      <span style="font-size: 15px; line-height: 20px; font-weight: 800; letter-spacing: -0.01em;">«Tên nền tảng» Pay</span>
+      <span class="fl-cap">pay.«tên-miền»</span>
+    </header>
+  </div>
+  <main class="fl-wrap" style="padding-top: 8px; padding-bottom: 40px;">
+    <section class="fl-card" style="max-width: 440px; margin: 0 auto; display: flex; flex-direction: column; gap: 20px; padding: 24px 20px;" aria-labelledby="gw">
+      <div style="display: flex; flex-direction: column; gap: 4px;">
+        <h1 id="gw" class="fl-micro" style="margin: 0;">Cổng thanh toán thử nghiệm</h1>
+        <span style="font-size: 14px; line-height: 20px; color: var(--ink-muted);">Thanh toán cho <strong style="color: var(--ink);">Rạp Mây Xanh</strong></span>
+        <span style="font-size: 36px; line-height: 44px; font-weight: 800; letter-spacing: -0.02em; font-variant-numeric: tabular-nums; margin-top: 4px;">190.000 ₫</span>
+      </div>
+      <dl class="fl-dl">
+        <dt>Mã đơn</dt><dd style="font-family: var(--font-mono); font-weight: 500;">MX-7K3Q9P</dd>
+        <dt>Nội dung</dt><dd>Vé xem phim · 2 ghế</dd>
+        <dt>Giao dịch hết hạn sau</dt><dd><x-import component-from-global-scope="Cinema.HoldTimer" seconds="{{ left }}" label=""></x-import></dd>
+      </dl>
+      <div style="display: flex; flex-direction: column; gap: 10px;">
+        <x-import component-from-global-scope="Cinema.Button" variant="primary" size="lg" block="{{ yes }}" icon="check" href="{{ ok }}">Thanh toán thành công</x-import>
+        <x-import component-from-global-scope="Cinema.Button" variant="secondary" size="lg" block="{{ yes }}" icon="x" href="{{ fail }}">Thanh toán thất bại</x-import>
+        <x-import component-from-global-scope="Cinema.Button" variant="ghost" size="lg" block="{{ yes }}" href="{{ cancel }}">Hủy và quay về rạp</x-import>
+      </div>
+      <p class="fl-cap" style="margin: 0; text-align: center;">Cổng giả lập để thử luồng đặt vé. Chọn một kết quả, bạn sẽ được đưa về trang của rạp.</p>
+    </section>
+  </main>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"device":{"editor":"enum","options":["phone","desktop"],"default":"phone"},"$preview":{"width":390,"height":844}}'>
+class Component extends DCLogic {
+  renderVals() {
+    const desk = this.props.device === 'desktop';
+    const L = (n) => 'd2-' + n + (desk ? '-desktop' : '') + '.dc.html';
+    return {
+      minH: desk ? '900px' : '844px',
+      i18: 18, yes: true, left: 872,
+      ok: L('Confirming'), fail: L('PayFailed'), cancel: desk ? L('PayFailed') : 'd2-PayFailed-cancel.dc.html',
+    };
+  }
+}
+</script>
+</body>
+</html>

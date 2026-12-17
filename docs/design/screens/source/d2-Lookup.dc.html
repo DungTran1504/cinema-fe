@@ -1,0 +1,92 @@
+<!doctype html>
+<html lang="vi">
+<head>
+<meta charset="utf-8">
+<title>Tra cứu vé</title>
+<script src="./support.js"></script>
+<link rel="stylesheet" href="cinema-tokens.css">
+<link rel="stylesheet" href="ds/cinema/components/bundle.css">
+<script src="ds/cinema/components/bundle.js"></script>
+<link rel="stylesheet" href="flow.css">
+</head>
+<body>
+<x-dc>
+<helmet>
+<style>
+body{margin:0}
+</style>
+</helmet>
+<div class="fl" data-theme="dark" style="--fl-min-h: {{ minH }};">
+  <div class="fl-wrap">
+    <header class="fl-head">
+      <a class="fl-iconlink" href="{{ home }}" aria-label="Về trang chủ rạp">
+        <x-import component-from-global-scope="Cinema.Icon" name="chevron-left" size="{{ i22 }}"></x-import>
+      </a>
+      <x-import component-from-global-scope="Cinema.CinemaLogo" name="Rạp Mây Xanh" size="sm"></x-import>
+    </header>
+  </div>
+  <main class="fl-wrap" style="padding-top: 12px; padding-bottom: 40px;">
+    <div class="fl-cols fl-cols--side">
+      <form style="display: flex; flex-direction: column; gap: 16px;" aria-labelledby="tcv">
+        <div style="display: flex; flex-direction: column; gap: 6px;">
+          <h1 id="tcv" class="fl-display" style="font-size: 26px; line-height: 32px;">Tra cứu vé</h1>
+          <p class="fl-p">Nhập mã đơn và số điện thoại bạn dùng khi đặt vé.</p>
+        </div>
+        <x-import component-from-global-scope="Cinema.TextField" label="Mã đơn" size="lg" mono="{{ yes }}" prefix="icon:ticket" default-value="MX-7K3Q9P" auto-complete="off"></x-import>
+        <x-import component-from-global-scope="Cinema.TextField" label="Số điện thoại" size="lg" input-mode="tel" auto-complete="tel" prefix="icon:smartphone" default-value="0912 345 678"></x-import>
+        <x-import component-from-global-scope="Cinema.Button" variant="primary" size="lg" block="{{ yes }}" icon="search" type="submit">Tra cứu</x-import>
+      </form>
+      <section aria-labelledby="kq" style="display: flex; flex-direction: column; gap: 12px;">
+        <h2 id="kq" class="fl-micro" style="margin: 0;">Kết quả · 1 đơn, 2 vé</h2>
+        <article class="fl-card" style="display: flex; flex-direction: column; gap: 14px; padding: 16px;">
+          <div style="display: flex; gap: 14px; align-items: flex-start;">
+            <div style="width: 56px; flex: none;">
+              <x-import component-from-global-scope="Cinema.Poster" title="Hành Tinh Cuối Cùng" hue="{{ hue }}" art="{{ art }}"></x-import>
+            </div>
+            <div style="display: flex; flex-direction: column; gap: 6px; min-width: 0; flex: 1;">
+              <div style="display: flex; align-items: center; gap: 8px; flex-wrap: wrap;">
+                <h3 style="margin: 0; font-size: 16px; line-height: 22px; font-weight: 700;">Hành Tinh Cuối Cùng</h3>
+                <x-import component-from-global-scope="Cinema.AgeRating" rating="T13"></x-import>
+              </div>
+              <span class="fl-cap">Mây Xanh Quận 1 · Phòng 3 · 2D Phụ đề</span>
+              <span style="font-size: 14px; line-height: 20px; font-weight: 600; font-variant-numeric: tabular-nums;">19:30 · T7 · 12/12/2026</span>
+              <div><x-import component-from-global-scope="Cinema.StatusBadge" status="paid"></x-import></div>
+            </div>
+          </div>
+          <ul style="list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; border-top: 1px solid var(--line);">
+            <li style="display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 12px 0; border-bottom: 1px solid var(--line);">
+              <span style="font-size: 15px; line-height: 20px; font-weight: 600;">Ghế F7 <span class="fl-cap">· VIP · 95.000 ₫</span></span>
+              <x-import component-from-global-scope="Cinema.StatusBadge" status="not_checked"></x-import>
+            </li>
+            <li style="display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 12px 0; border-bottom: 1px solid var(--line);">
+              <span style="font-size: 15px; line-height: 20px; font-weight: 600;">Ghế F8 <span class="fl-cap">· VIP · 95.000 ₫</span></span>
+              <x-import component-from-global-scope="Cinema.StatusBadge" status="not_checked"></x-import>
+            </li>
+          </ul>
+          <div style="display: flex; align-items: center; justify-content: space-between; gap: 12px;">
+            <span style="font-family: var(--font-mono); font-size: 13px; line-height: 20px; color: var(--ink-muted);">MX-7K3Q9P</span>
+            <x-import component-from-global-scope="Cinema.Button" variant="secondary" icon="qr-code" href="{{ ticket }}">Mở vé</x-import>
+          </div>
+        </article>
+      </section>
+    </div>
+  </main>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"device":{"editor":"enum","options":["phone","desktop"],"default":"phone"},"$preview":{"width":390,"height":1040}}'>
+class Component extends DCLogic {
+  renderVals() {
+    const C = window.Cinema;
+    const desk = this.props.device === 'desktop';
+    const L = (n) => 'd2-' + n + (desk ? '-desktop' : '') + '.dc.html';
+    const m = C.demo.movies[0];
+    return {
+      minH: desk ? '900px' : '844px',
+      hue: m.hue, art: m.art, i22: 22, yes: true,
+      home: L('Home'), ticket: L('Ticket'),
+    };
+  }
+}
+</script>
+</body>
+</html>

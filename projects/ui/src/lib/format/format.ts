@@ -1,0 +1,61 @@
+// Định dạng tiền, thời lượng, ngày giờ. Theo docs/design/reference/react/util.js,
+// riêng ngày giờ luôn tính theo giờ Việt Nam (UTC+7) thay vì múi giờ của máy.
+
+export const VN_OFFSET_MIN = 420;
+const OFFSET_MS = VN_OFFSET_MIN * 60_000;
+const DAY_MS = 86_400_000;
+const DOW = ['CN', 'T2', 'T3', 'T4', 'T5', 'T6', 'T7'];
+const pad = (n: number) => String(n).padStart(2, '0');
+
+function vnParts(date: Date) {
+  const t = new Date(date.getTime() + OFFSET_MS);
+  return { day: t.getUTCDate(), month: t.getUTCMonth() + 1, dow: t.getUTCDay(), hour: t.getUTCHours(), minute: t.getUTCMinutes() };
+}
+
+const vnDayIndex = (date: Date) => Math.floor((date.getTime() + OFFSET_MS) / DAY_MS);
+
+/** 75000 → "75.000 ₫" (khoảng trắng không ngắt trước ₫) */
+export function formatVND(n: number, opts: { unit?: boolean } = {}): string {
+  const s = Math.round(n).toString().replace(/\B(?=(\d{3})+(?!\d))/g, '.');
+  return opts.unit === false ? s : s + ' ₫';
+}
+
+/** Cho trình đọc màn hình: 95000 → "95.000 đồng" */
+export function speakVND(n: number): string {
+  return formatVND(n, { unit: false }) + ' đồng';
+}
+
+/** 128 → "128 phút" (short) hoặc "2 giờ 8 phút" (long) */
+export function formatDuration(min: number, style: 'short' | 'long' = 'short'): string {
+  if (style === 'short') return `${min} phút`;
+  const h = Math.floor(min / 60);
+  const m = min % 60;
+  return [h ? `${h} giờ` : '', m ? `${m} phút` : ''].filter(Boolean).join(' ');
+}
+
+/** Nhãn ngày: dow "Hôm nay" / "Ngày mai" / "T7", day "12/12", full "T7 · 12/12" */
+export function formatDayLabel(date: Date, today: Date = new Date()): { dow: string; day: string; full: string } {
+  const p = vnParts(date);
+  const diff = vnDayIndex(date) - vnDayIndex(today);
+  const day = `${pad(p.day)}/${pad(p.month)}`;
+  const dow = diff === 0 ? 'Hôm nay' : diff === 1 ? 'Ngày mai' : DOW[p.dow];
+  return { dow, day, full: `${DOW[p.dow]} · ${day}` };
+}
+
+/** n ngày liên tiếp, mỗi phần tử là 00:00 giờ Việt Nam */
+export function nextDays(n = 7, from: Date = new Date()): Date[] {
+  const start = vnDayIndex(from) * DAY_MS - OFFSET_MS;
+  return Array.from({ length: n }, (_, i) => new Date(start + i * DAY_MS));
+}
+
+/** Đồng hồ giữ ghế: 462 → "07:42"; làm tròn lên, âm thì "00:00" */
+export function formatClock(sec: number): string {
+  const s = Math.max(0, Math.ceil(sec));
+  return `${pad(Math.floor(s / 60))}:${pad(s % 60)}`;
+}
+
+/** Giờ suất chiếu: "19:30" */
+export function formatTime(date: Date): string {
+  const p = vnParts(date);
+  return `${pad(p.hour)}:${pad(p.minute)}`;
+}

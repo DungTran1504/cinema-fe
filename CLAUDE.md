@@ -1,0 +1,61 @@
+# CLAUDE.md
+
+Frontend của hệ thống đặt vé xem phim đa rạp: workspace Angular 21 gồm 3 app và 4 thư viện dùng chung. Backend nằm ở repo `cinema-be` (Spring Boot); hạ tầng ở `cinema-infra`.
+
+- Bản thiết kế FE (đã duyệt 17/12/2026): `../cinema-be/docs/superpowers/specs/2026-12-17-cinema-fe-design.md`
+- Kế hoạch từng bước: `../cinema-be/docs/superpowers/plans/2026-12-17-cinema-fe-*.md`
+- Tiến độ màn hình: `PROGRESS.md` (tích sau mỗi màn, ghi chênh lệch còn lại so với ảnh)
+
+## Lệnh thường dùng
+
+Node **20.19.0** (`.nvmrc`). Luôn gọi CLI bằng `npx ng` (bản trong `node_modules`), **không** dùng `ng` toàn cục.
+
+| Việc | Lệnh |
+|---|---|
+| Chạy booking-web (cổng 4200) | `npm run start:booking` |
+| Chạy cinema-admin (cổng 4201) | `npm run start:admin` |
+| Chạy platform-admin (cổng 4202) | `npm run start:platform` |
+| Test (Vitest) | `npm test` |
+| Test ở múi giờ khác (kiểm giờ Việt Nam) | `npm run test:tz` |
+| Lint | `npm run lint` |
+| Build 3 app | `npm run build` |
+
+- booking-web **phải** chạy cổng 4200: backend chỉ nhận `returnUrl` trỏ về `http://localhost:4200/` hoặc `http://{slug}.localhost:4200/`.
+- Mở trang của một rạp bằng tên miền con: `http://may-xanh.localhost:4200` (trình duyệt tự hiểu `*.localhost` là máy mình).
+- `proxy.conf.json` chuyển `/api/v1/core` → 18081, `/api/v1/booking` → 18082, `/ws` → 18083 (Docker Compose của `cinema-be`). Mở Docker Desktop phải hỏi người dùng trước.
+
+## Cấu trúc
+
+| Thư mục | Vai trò |
+|---|---|
+| `projects/booking-web` | Trang bán vé cho khách (nền tối) |
+| `projects/cinema-admin` | Quản trị rạp, Bán tại quầy, Soát vé (nền sáng) |
+| `projects/platform-admin` | Quản trị nền tảng (nền sáng, màu tím) |
+| `projects/ui` → `@cinema/ui` | Hệ thống thiết kế: style toàn cục (`styles/`), component `cb-*`, `brand.ts`, pipe |
+| `projects/seat-map` → `@cinema/seat-map` | Sơ đồ ghế (khách, thu ngân, trình vẽ) |
+| `projects/api-client` → `@cinema/api-client` | Gọi API backend |
+| `projects/realtime` → `@cinema/realtime` | WebSocket sơ đồ ghế |
+| `docs/design/` | Bộ bàn giao thiết kế (nguồn sự thật về giao diện) |
+
+Thư viện dùng **dạng mã nguồn** qua `paths` trong `tsconfig.json`, không build bằng ng-packagr.
+
+## Quy trình git
+
+- Nhánh + PR, base luôn `main`, không mở PR chồng. Claude tự commit, push nhánh, mở PR; **chỉ merge khi người dùng nói "duyệt" hoặc "merge"**.
+- Push: `git -c credential.helper= -c 'credential.helper=!gh auth git-credential' push -u origin <nhánh>`.
+- Commit message tiếng Việt, kết thúc bằng `Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>`. Mô tả PR kết thúc bằng `🤖 Generated with [Claude Code](https://claude.com/claude-code)`.
+- Comment trong code: tiếng Việt, ít và ngắn (1–2 dòng), chỉ khi lý do không tự đọc ra. TDD: test đỏ trước rồi mới viết code.
+
+## Giao diện — theo bộ bàn giao thiết kế
+
+Nguồn sự thật về giao diện: `docs/design/` (bàn giao từ Claude Design, 16/12/2026). Đọc `docs/design/README.md` trước khi làm màn mới.
+
+**Quy tắc**
+- Màu, chữ, khoảng cách, bo góc, đổ bóng, thời lượng hiệu ứng: **chỉ dùng biến CSS** trong `docs/design/tokens/tokens.css` (`var(--surface)`, `var(--space-4)`, `var(--duration-seat)`…). Không viết mã màu hay px rời rạc cho những thứ đã có token.
+- Theme bằng `data-theme` (`dark` cho booking-web, `light` cho quản trị). Màu từng rạp: `applyBrand(color)` khi tải cấu hình rạp, không hardcode màu thương hiệu.
+- Component dùng chung nằm trong lib `ui` và lib `seat-map`, selector `cb-*`, giữ DOM + class `cb-*` như `docs/design/reference/react/*.jsx`, CSS từ `reference/react/bundle.css`. Không nhúng React.
+- Mỗi màn có ảnh và nguồn trong `docs/design/screens/` (xem `SCREENS.md`); làm xong phải so với ảnh ở đúng kích thước khung (điện thoại 390×844, máy tính 1440×900, quầy 1366×768 và 1920×1080) bằng Playwright MCP.
+- Hành vi realtime, đếm ngược, phóng sơ đồ ghế, quầy, soát vé: theo `docs/design/INTERACTIONS.md`.
+- Tiếng Việt, xưng “bạn”; tiền `75.000 ₫`, giờ `19:30`, ngày `T7 · 12/12`. Dùng pipe `vnd`, `duration`, `dayLabel`, `clock`.
+- Truy cập: điều khiển thật (`button`, `a`, `input` + `label`), focus thấy rõ (`--focus-ring`), vùng chạm ≥ 44px trên điện thoại, không phân biệt trạng thái chỉ bằng màu, tôn trọng `prefers-reduced-motion`.
+- Cập nhật `PROGRESS.md` sau mỗi màn: đã làm gì, còn lệch gì so với ảnh, vì sao.

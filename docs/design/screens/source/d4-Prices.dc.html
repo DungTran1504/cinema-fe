@@ -1,0 +1,105 @@
+<!doctype html>
+<html lang="vi">
+<head>
+<meta charset="utf-8">
+<title>Bảng giá</title>
+<script src="./support.js"></script>
+<link rel="stylesheet" href="cinema-tokens.css">
+<link rel="stylesheet" href="ds/cinema/components/bundle.css">
+<script src="ds/cinema/components/bundle.js"></script>
+<link rel="stylesheet" href="admin.css">
+</head>
+<body>
+<x-dc>
+<helmet>
+<style>
+body{margin:0}
+</style>
+</helmet>
+<div class="ad" data-theme="light" style="--ad-h: 900px;">
+  <dc-import name="d4-Nav" active="prices" hint-size="240px,900px"></dc-import>
+  <div class="ad-main">
+    <dc-import name="d4-Top" hint-size="100%,64px"></dc-import>
+    <main class="ad-page">
+      <div class="ad-head">
+        <div class="ad-col" style="gap: 2px;">
+          <h1 class="ad-h1">Bảng giá</h1>
+          <p class="ad-sub">Giá mặc định theo loại ghế cho từng cụm rạp. Khi tạo suất chiếu, giá được chép sang suất và sửa riêng được.</p>
+        </div>
+      </div>
+      <x-import component-from-global-scope="Cinema.Tabs" label="Cụm rạp" items="{{ tabs }}" value="{{ tab }}" on-change="{{ pickTab }}"></x-import>
+      <div class="ad-split" style="grid-template-columns: minmax(0, 1fr) 420px;">
+        <section class="ad-card" aria-labelledby="pr-h">
+          <div class="ad-cardhead"><h2 id="pr-h" class="ad-h2">Giá mặc định · {{ cluster }}</h2><span class="ad-spacer"></span><span class="ad-cap">Sửa lần cuối 01/12/2026 bởi Lâm Hà</span></div>
+          <ul class="ad-list" style="padding: 0 20px;">
+            <sc-for list="{{ types }}" as="t" hint-placeholder-count="3">
+              <li style="padding: 16px 0; gap: 16px;">
+                <span style="{{ t.sw }}" aria-hidden="true"></span>
+                <span class="ad-col" style="gap: 2px; flex: 1;"><b style="font-size: 15px;">{{ t.name }}</b><span class="ad-cap">{{ t.desc }}</span></span>
+                <div style="width: 200px;"><x-import component-from-global-scope="Cinema.TextField" aria-label="{{ t.label }}" mono="{{ yes }}" input-mode="numeric" value="{{ t.value }}" on-change="{{ t.change }}" suffix="₫"></x-import></div>
+              </li>
+            </sc-for>
+          </ul>
+          <div class="ad-row" style="padding: 14px 20px; border-top: 1px solid var(--line);">
+            <span class="ad-cap" style="flex: 1;">{{ dirtyText }}</span>
+            <x-import component-from-global-scope="Cinema.Button" variant="ghost" disabled="{{ clean }}" onClick="{{ reset }}">Hoàn tác</x-import>
+            <x-import component-from-global-scope="Cinema.Button" variant="primary" icon="check" disabled="{{ clean }}">Lưu bảng giá</x-import>
+          </div>
+        </section>
+        <aside class="ad-col" style="gap: 16px;">
+          <div class="ad-banner ad-banner--info">
+            <span style="color: var(--info);"><x-import component-from-global-scope="Cinema.Icon" name="info" size="{{ i20 }}"></x-import></span>
+            <span>Giá mới chỉ dùng cho suất tạo <b>sau khi lưu</b>. Suất đã tạo giữ nguyên giá của suất đó.</span>
+          </div>
+          <section class="ad-card" aria-labelledby="pr-own">
+            <div class="ad-cardhead"><h2 id="pr-own" class="ad-h3">Suất đang có giá riêng</h2><span class="ad-spacer"></span><x-import component-from-global-scope="Cinema.StatusBadge" tone="info">3 suất</x-import></div>
+            <ul class="ad-list" style="padding: 0 20px;">
+              <sc-for list="{{ own }}" as="o" hint-placeholder-count="3">
+                <li style="align-items: flex-start;">
+                  <span class="ad-col" style="gap: 2px; flex: 1;"><b>{{ o.when }}</b><span class="ad-cap">{{ o.what }}</span></span>
+                  <span class="ad-col ad-num" style="gap: 0; text-align: right; font-size: 13px;"><span>{{ o.p1 }}</span><span class="ad-cap">{{ o.p2 }}</span></span>
+                </li>
+              </sc-for>
+            </ul>
+          </section>
+        </aside>
+      </div>
+    </main>
+  </div>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":1440,"height":900}}'>
+class Component extends DCLogic {
+  renderVals() {
+    const C = window.Cinema, st = this.state || {};
+    const tab = st.tab || 'q1';
+    const base = tab === 'q1' ? { standard: 75000, vip: 95000, couple: 180000 } : { standard: 70000, vip: 90000, couple: 170000 };
+    const val = Object.assign({}, base, st.v || {});
+    const dirty = Object.keys(base).filter((k) => val[k] !== base[k]);
+    const set = (p) => this.setState(Object.assign({}, st, p));
+    const T = [
+      ['standard', 'Ghế thường', 'Ô chuẩn, phần lớn phòng chiếu', 'border: 1.5px solid var(--seat-available-line); background: var(--seat-available);'],
+      ['vip', 'Ghế VIP', 'Thường ở các hàng giữa, có biểu tượng ngôi sao', 'border: 1.5px solid var(--seat-vip); background: var(--seat-vip-soft);'],
+      ['couple', 'Ghế đôi', 'Một ô rộng gấp đôi, bán như một đơn vị cho 2 người', 'border: 1.5px solid var(--seat-couple); background: var(--seat-couple-soft); width: 56px;'],
+    ];
+    return {
+      tabs: [{ value: 'q1', label: 'Mây Xanh Quận 1' }, { value: 'td', label: 'Mây Xanh Thủ Đức' }],
+      tab, pickTab: (v) => this.setState({ tab: v, v: {} }),
+      cluster: tab === 'q1' ? 'Mây Xanh Quận 1' : 'Mây Xanh Thủ Đức',
+      types: T.map(([k, name, desc, sw]) => ({ name, desc, label: 'Giá ' + name.toLowerCase(), sw: 'display: block; width: 28px; height: 28px; flex: none; border-radius: var(--radius-xs); ' + sw,
+        value: C.formatVND(val[k], { unit: false }), change: (e) => set({ v: Object.assign({}, st.v || {}, { [k]: parseInt(String(e.target.value).replace(/\D/g, ''), 10) || 0 }) }) })),
+      clean: dirty.length === 0,
+      dirtyText: dirty.length ? 'Có ' + dirty.length + ' thay đổi chưa lưu' : 'Không có thay đổi',
+      reset: () => set({ v: {} }),
+      own: [
+        { when: 'T7 12/12 · 21:45 · Phòng 3', what: 'Hành Tinh Cuối Cùng · suất khuya', p1: '65.000 / 85.000 / 160.000', p2: 'Thường / VIP / Đôi' },
+        { when: 'CN 13/12 · 09:30 · Phòng 3', what: 'Hành Tinh Cuối Cùng · suất sớm', p1: '60.000 / 80.000 / 150.000', p2: 'Thường / VIP / Đôi' },
+        { when: 'CN 13/12 · 10:00 · Phòng 5', what: 'Hành Tinh Cuối Cùng · 3D', p1: '95.000 / 115.000 / —', p2: 'Thường / VIP / Đôi' },
+      ],
+      yes: true, i20: 20,
+    };
+  }
+}
+</script>
+</body>
+</html>

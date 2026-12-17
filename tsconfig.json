@@ -13,7 +13,13 @@
     "experimentalDecorators": true,
     "importHelpers": true,
     "target": "ES2022",
-    "module": "preserve"
+    "module": "preserve",
+    "paths": {
+      "@cinema/ui": ["./projects/ui/src/public-api.ts"],
+      "@cinema/seat-map": ["./projects/seat-map/src/public-api.ts"],
+      "@cinema/api-client": ["./projects/api-client/src/public-api.ts"],
+      "@cinema/realtime": ["./projects/realtime/src/public-api.ts"]
+    }
   },
   "angularCompilerOptions": {
     "enableI18nLegacyMessageIdFormat": false,
@@ -21,5 +27,49 @@
     "strictInputAccessModifiers": true,
     "strictTemplates": true
   },
-  "files": []
+  "files": [],
+  "references": [
+    {
+      "path": "./projects/booking-web/tsconfig.app.json"
+    },
+    {
+      "path": "./projects/booking-web/tsconfig.spec.json"
+    },
+    {
+      "path": "./projects/cinema-admin/tsconfig.app.json"
+    },
+    {
+      "path": "./projects/cinema-admin/tsconfig.spec.json"
+    },
+    {
+      "path": "./projects/platform-admin/tsconfig.app.json"
+    },
+    {
+      "path": "./projects/platform-admin/tsconfig.spec.json"
+    },
+    {
+      "path": "./projects/ui/tsconfig.lib.json"
+    },
+    {
+      "path": "./projects/ui/tsconfig.spec.json"
+    },
+    {
+      "path": "./projects/seat-map/tsconfig.lib.json"
+    },
+    {
+      "path": "./projects/seat-map/tsconfig.spec.json"
+    },
+    {
+      "path": "./projects/api-client/tsconfig.lib.json"
+    },
+    {
+      "path": "./projects/api-client/tsconfig.spec.json"
+    },
+    {
+      "path": "./projects/realtime/tsconfig.lib.json"
+    },
+    {
+      "path": "./projects/realtime/tsconfig.spec.json"
+    }
+  ]
 }

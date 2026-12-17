@@ -1,0 +1,210 @@
+<!doctype html>
+<html lang="vi">
+<head>
+<meta charset="utf-8">
+<title>Trình vẽ sơ đồ ghế</title>
+<script src="./support.js"></script>
+<link rel="stylesheet" href="cinema-tokens.css">
+<link rel="stylesheet" href="ds/cinema/components/bundle.css">
+<script src="ds/cinema/components/bundle.js"></script>
+<link rel="stylesheet" href="admin.css">
+</head>
+<body>
+<x-dc>
+<helmet>
+<style>
+body{margin:0}
+</style>
+</helmet>
+<div class="ad" data-theme="light" style="--ad-h: 920px;">
+  <dc-import name="d4-Nav" active="rooms" hint-size="240px,900px"></dc-import>
+  <div class="ad-main">
+    <dc-import name="d4-Top" hint-size="100%,64px"></dc-import>
+    <main class="ad-page" style="gap: 14px;">
+      <div class="ad-head">
+        <div class="ad-col" style="gap: 2px;">
+          <nav class="ad-row ad-cap" aria-label="Đường dẫn" style="gap: 6px;">
+            <a class="ad-link" href="d4-Rooms.dc.html">Cụm rạp &amp; Phòng chiếu</a><span aria-hidden="true">/</span><span>Mây Xanh Quận 1</span>
+          </nav>
+          <h1 class="ad-h1">{{ title }}</h1>
+        </div>
+        <span class="ad-spacer"></span>
+        <x-import component-from-global-scope="Cinema.Button" variant="secondary" icon="eye" href="d2-Seats-desktop.dc.html">Xem như khách thấy</x-import>
+        <x-import component-from-global-scope="Cinema.Button" variant="primary" icon="check" disabled="{{ hasErrors }}">Lưu sơ đồ</x-import>
+      </div>
+      <sc-if value="{{ live }}" hint-placeholder-val="{{ true }}">
+        <div class="ad-banner" role="note">
+          <span style="color: var(--warning);"><x-import component-from-global-scope="Cinema.Icon" name="triangle-alert" size="{{ i20 }}"></x-import></span>
+          <span><b>Phòng 3 đang có 14 suất mở bán.</b> Thay đổi chỉ áp dụng cho các suất mở bán sau này; vé đã bán giữ nguyên ghế.</span>
+        </div>
+      </sc-if>
+      <div class="ad-row ad-wrap" style="gap: 10px;">
+        <div class="ad-seg" role="toolbar" aria-label="Công cụ vẽ">
+          <sc-for list="{{ tools }}" as="t" hint-placeholder-count="6">
+            <button type="button" aria-pressed="{{ t.on }}" onClick="{{ t.pick }}" title="{{ t.hint }}"><x-import component-from-global-scope="Cinema.Icon" name="{{ t.icon }}" size="{{ i16 }}"></x-import>{{ t.label }}</button>
+          </sc-for>
+        </div>
+        <button type="button" class="ad-iconbtn" aria-label="Hoàn tác" title="Hoàn tác (Ctrl Z)" disabled="{{ noUndo }}" onClick="{{ undo }}"><x-import component-from-global-scope="Cinema.Icon" name="undo-2" size="{{ i18 }}"></x-import></button>
+        <button type="button" class="ad-iconbtn" aria-label="Làm lại" title="Làm lại (Ctrl Shift Z)" disabled="{{ noRedo }}" onClick="{{ redo }}"><x-import component-from-global-scope="Cinema.Icon" name="redo-2" size="{{ i18 }}"></x-import></button>
+        <span class="ad-spacer"></span>
+        <span class="ad-cap" style="font-weight: 600;">Đánh số</span>
+        <div class="ad-seg" role="group" aria-label="Chiều đánh số ghế">
+          <button type="button" aria-pressed="{{ ltr }}" onClick="{{ setLtr }}">Trái → phải</button>
+          <button type="button" aria-pressed="{{ rtl }}" onClick="{{ setRtl }}">Phải → trái</button>
+        </div>
+      </div>
+      <div style="display: grid; grid-template-columns: minmax(0, 1fr) 300px; gap: 16px; align-items: start;">
+        <section class="ad-card" style="padding: 12px 16px;" aria-label="Sơ đồ đang vẽ">
+          <x-import component-from-global-scope="Cinema.SeatMap" room="{{ room }}" state="{{ seatState }}" mode="editor" legend="{{ no }}" show-live="{{ no }}" height="{{ mapH }}" selection="{{ selection }}" on-paint="{{ paint }}" label="Sơ đồ Phòng 3 đang vẽ. Bấm hoặc kéo chuột để tô ô." hint-size="100%,560px"></x-import>
+          <div class="ad-row ad-cap" style="justify-content: center; gap: 16px; margin-top: 8px;">
+            <span>{{ sizeText }}</span><span aria-hidden="true">·</span><span>Kéo chuột qua nhiều ô để tô cả vùng bằng công cụ đang chọn</span>
+          </div>
+        </section>
+        <aside class="ad-col" style="gap: 16px;">
+          <section class="ad-card ad-pad ad-col" aria-labelledby="ed-stat" style="gap: 10px;">
+            <h2 id="ed-stat" class="ad-h3">Thống kê</h2>
+            <ul class="ad-list">
+              <sc-for list="{{ stats }}" as="s" hint-placeholder-count="4">
+                <li style="padding: 8px 0;"><span class="ad-swatch" style="{{ s.sw }}"></span><span style="flex: 1;">{{ s.label }}</span><b class="ad-num">{{ s.value }}</b></li>
+              </sc-for>
+            </ul>
+            <div class="ad-row" style="justify-content: space-between; padding-top: 4px; border-top: 1px solid var(--line);"><b>Ghế bán được</b><b class="ad-num" style="font-size: 18px;">{{ sellable }}</b></div>
+          </section>
+          <section class="ad-card ad-pad ad-col" aria-labelledby="ed-check" style="gap: 10px;">
+            <h2 id="ed-check" class="ad-h3">Kiểm lỗi</h2>
+            <sc-for list="{{ errors }}" as="e" hint-placeholder-count="1">
+              <div class="ad-banner ad-banner--danger" style="padding: 10px 12px;"><span style="color: var(--danger);"><x-import component-from-global-scope="Cinema.Icon" name="circle-alert" size="{{ i18 }}"></x-import></span><span>{{ e }}</span></div>
+            </sc-for>
+            <sc-for list="{{ oks }}" as="o" hint-placeholder-count="2">
+              <div class="ad-row" style="gap: 8px; align-items: flex-start;"><span style="color: var(--success);"><x-import component-from-global-scope="Cinema.Icon" name="circle-check" size="{{ i18 }}"></x-import></span><span>{{ o }}</span></div>
+            </sc-for>
+          </section>
+        </aside>
+      </div>
+      <sc-if value="{{ start }}" hint-placeholder-val="{{ false }}">
+        <x-import component-from-global-scope="Cinema.Dialog" contained="{{ yes }}" icon="square-dashed" title="Bắt đầu sơ đồ Phòng 6" description="Chọn một mẫu gần giống rồi sửa tiếp, hoặc tự nhập số hàng và số cột." actions="{{ startActions }}" on-close="{{ closeStart }}">
+          <div style="display: flex; flex-direction: column; gap: 14px; text-align: left; margin-top: 4px;">
+            <div role="radiogroup" aria-label="Mẫu phòng" style="display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px;">
+              <sc-for list="{{ templates }}" as="t" hint-placeholder-count="3">
+                <button type="button" role="radio" aria-checked="{{ t.on }}" onClick="{{ t.pick }}" style="{{ t.style }}">
+                  <span style="display: grid; grid-template-columns: repeat({{ t.c }}, 1fr); gap: 2px; width: 100%; aspect-ratio: 3 / 2; align-content: center;" aria-hidden="true">
+                    <sc-for list="{{ t.dots }}" as="d" hint-placeholder-count="24"><i style="display: block; aspect-ratio: 1; border-radius: 1px; background: {{ d }};"></i></sc-for>
+                  </span>
+                  <b style="font-size: 14px;">{{ t.name }}</b>
+                  <span class="ad-cap">{{ t.size }}</span>
+                </button>
+              </sc-for>
+            </div>
+            <div class="ad-row" style="gap: 10px; align-items: flex-end;">
+              <div style="width: 120px;"><x-import component-from-global-scope="Cinema.TextField" label="Số hàng" default-value="10" input-mode="numeric" size="sm"></x-import></div>
+              <span style="padding-bottom: 8px;">×</span>
+              <div style="width: 120px;"><x-import component-from-global-scope="Cinema.TextField" label="Số cột" default-value="14" input-mode="numeric" size="sm"></x-import></div>
+              <span class="ad-cap" style="padding-bottom: 8px;">Tối đa 26 hàng × 40 cột</span>
+            </div>
+          </div>
+        </x-import>
+      </sc-if>
+    </main>
+  </div>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"start":{"editor":"boolean","default":false},"$preview":{"width":1440,"height":920}}'>
+class Component extends DCLogic {
+  renderVals() {
+    const C = window.Cinema, R = window.React, h = R.createElement;
+    const st = this.state || {};
+    const start = st.start ?? (this.props.start ?? false);
+    const LB = 'ABCDEFGHIJKLMNOP'.split('');
+    if (!this.g0) {
+      const base = C.makeRoom({ name: 'Phòng 3', rows: 12, seatsPerRow: 18, aisleAfter: [4, 14], vip: { rows: ['E', 'F', 'G', 'H'], from: 5, to: 14 }, coupleRows: ['L'] });
+      this.N = base.cols;
+      const g = base.rows.map(() => Array.from({ length: base.cols }, () => null));
+      base.rows.forEach((r, ri) => r.cells.forEach((c) => { g[ri][c.col] = { t: c.type, b: false }; if (c.span === 2) g[ri][c.col + 1] = { t: 'tail', b: false }; }));
+      g[5][0].b = true; g[7][19].b = true;
+      g[11][19] = null;
+      this.g0 = g;
+      this.empty = Array.from({ length: 10 }, () => Array.from({ length: 14 }, () => null));
+    }
+    const hist = st.hist || [start ? this.empty : this.g0];
+    const idx = st.idx ?? 0;
+    const grid = hist[idx];
+    const N = grid[0].length;
+    const dir = st.dir || 'ltr';
+    const tool = st.tool || 'select';
+    const set = (p) => this.setState(Object.assign({}, st, p));
+    // dựng phòng từ lưới
+    const rows = grid.map((row, ri) => {
+      const lb = LB[ri]; const cells = [];
+      for (let c = 0; c < N; c++) { const x = row[c]; if (!x || x.t === 'tail') continue;
+        const span = x.t === 'couple' && row[c + 1] && row[c + 1].t === 'tail' ? 2 : 1;
+        cells.push({ row: lb, col: c, span, type: x.t, b: x.b, lone: x.t === 'couple' && span === 1 }); }
+      (dir === 'rtl' ? cells.slice().reverse() : cells).forEach((s, i) => { s.number = i + 1; s.id = lb + (i + 1); });
+      return { label: lb, cells };
+    });
+    const room = { name: 'Phòng 3', cols: N, rows };
+    const flat = rows.flatMap((r) => r.cells);
+    const seatState = Object.fromEntries(flat.filter((s) => s.b).map((s) => [s.id, 'blocked']));
+    const lone = flat.filter((s) => s.lone);
+    const errors = lone.map((s) => `Hàng ${s.row}, ghế ${s.id}: ghế đôi chỉ có 1 ô. Vẽ thêm ô liền bên cạnh hoặc đổi thành ghế thường.`);
+    const sel = st.sel || (start ? [] : lone.map((s) => s.id));
+    // tô
+    const commit = (g2) => set({ hist: hist.slice(0, idx + 1).concat([g2]), idx: idx + 1 });
+    const paint = (cells) => {
+      if (tool === 'select') { set({ sel: cells.map((c) => c.seatId || 'cell:' + c.row + ':' + c.col) }); return; }
+      const g = grid.map((r) => r.map((x) => (x ? Object.assign({}, x) : null)));
+      const clearAt = (ri, c) => { const x = g[ri][c]; if (!x) return;
+        if (x.t === 'couple' && g[ri][c + 1] && g[ri][c + 1].t === 'tail') g[ri][c + 1] = null;
+        if (x.t === 'tail' && g[ri][c - 1] && g[ri][c - 1].t === 'couple') g[ri][c - 1] = { t: 'standard', b: false };
+        g[ri][c] = null; };
+      const list = cells.map((c) => ({ ri: LB.indexOf(c.row), c: c.col })).filter((x) => x.ri >= 0).sort((a, b) => a.ri - b.ri || a.c - b.c);
+      const used = {};
+      list.forEach(({ ri, c }) => {
+        const x = g[ri][c];
+        if (tool === 'aisle') clearAt(ri, c);
+        else if (tool === 'blocked') { if (x && x.t !== 'tail') x.b = !x.b; }
+        else if (tool === 'standard' || tool === 'vip') { if (x && x.t === 'couple' && g[ri][c + 1] && g[ri][c + 1].t === 'tail') g[ri][c + 1] = { t: tool, b: false }; if (x && x.t === 'tail') return; g[ri][c] = { t: tool, b: x ? x.b : false }; }
+        else if (tool === 'couple') { if (used[ri + ':' + c] || c + 1 >= N) return; clearAt(ri, c); clearAt(ri, c + 1); g[ri][c] = { t: 'couple', b: false }; g[ri][c + 1] = { t: 'tail', b: false }; used[ri + ':' + (c + 1)] = true; }
+      });
+      commit(g);
+    };
+    const T = [['select', 'Chọn', 'mouse-pointer-2', 'Chọn ô để xem'], ['standard', 'Thường', 'armchair', 'Vẽ ghế thường'], ['vip', 'VIP', 'star', 'Vẽ ghế VIP'], ['couple', 'Đôi', 'heart', 'Vẽ ghế đôi, chiếm 2 ô liền'], ['aisle', 'Lối đi', 'eraser', 'Xóa ô thành lối đi'], ['blocked', 'Ghế hỏng', 'ban', 'Đánh dấu ghế hỏng, không bán']];
+    const n = (t) => flat.filter((s) => s.type === t && !s.lone).length;
+    const nb = flat.filter((s) => s.b).length;
+    const couples = n('couple');
+    const sellable = flat.filter((s) => !s.b && !s.lone).length;
+    const tmpl = (id, name, size, r, c, fill) => ({ name, size, c, on: (st.tpl || 'm') === id, pick: () => set({ tpl: id }),
+      dots: Array.from({ length: r * c }, (_, i) => fill(Math.floor(i / c), i % c)),
+      style: 'display: flex; flex-direction: column; align-items: flex-start; gap: 6px; padding: 12px; border-radius: var(--radius-md); background: var(--surface-raised); color: var(--ink); font: inherit; text-align: left; cursor: pointer; border: 1.5px solid ' + ((st.tpl || 'm') === id ? 'var(--brand); box-shadow: inset 0 0 0 1px var(--brand)' : 'var(--line)') + ';' });
+    const S = 'var(--seat-available-line)', V = 'var(--seat-vip)', D = 'var(--seat-couple)', E = 'transparent';
+    return {
+      title: start ? 'Trình vẽ sơ đồ ghế · Phòng 6' : 'Trình vẽ sơ đồ ghế · Phòng 3',
+      live: !start, start,
+      tools: T.map(([id, label, icon, hint]) => ({ label, icon, hint, on: tool === id, pick: () => set({ tool: id }) })),
+      noUndo: idx === 0, noRedo: idx >= hist.length - 1,
+      undo: () => set({ idx: Math.max(0, idx - 1) }), redo: () => set({ idx: Math.min(hist.length - 1, idx + 1) }),
+      ltr: dir === 'ltr', rtl: dir === 'rtl', setLtr: () => set({ dir: 'ltr' }), setRtl: () => set({ dir: 'rtl' }),
+      room, seatState, mapH: 540, selection: new Set(sel), paint,
+      sizeText: grid.length + ' hàng × ' + N + ' cột',
+      stats: [
+        { label: 'Ghế thường', value: n('standard'), sw: 'border: 1.5px solid var(--seat-available-line); background: var(--seat-available);' },
+        { label: 'Ghế VIP', value: n('vip'), sw: 'border: 1.5px solid var(--seat-vip); background: var(--seat-vip-soft);' },
+        { label: 'Ghế đôi', value: couples + ' (' + couples * 2 + ' chỗ)', sw: 'border: 1.5px solid var(--seat-couple); background: var(--seat-couple-soft);' },
+        { label: 'Ghế hỏng, không bán', value: nb, sw: 'background: var(--seat-blocked);' },
+      ],
+      sellable,
+      hasErrors: errors.length > 0, errors,
+      oks: ['Mọi hàng đều có tên (A–' + LB[grid.length - 1] + ')', 'Số ghế tự đánh lại sau mỗi lần sửa'],
+      templates: [
+        tmpl('s', 'Nhỏ', '8 hàng × 12 ghế', 6, 8, (r, c) => (r === 5 ? (c % 2 ? D : D) : S)),
+        tmpl('m', 'Vừa', '12 hàng × 18 ghế', 6, 10, (r, c) => (c === 2 || c === 7 ? E : r === 5 ? D : r >= 2 && r <= 3 && c > 2 && c < 7 ? V : S)),
+        tmpl('l', 'Lớn', '16 hàng × 24 ghế', 7, 12, (r, c) => (c === 3 || c === 8 ? E : r === 6 ? D : r >= 3 && r <= 4 && c > 3 && c < 8 ? V : S)),
+      ],
+      startActions: h(R.Fragment, null, h(C.Button, { variant: 'ghost', onClick: () => set({ start: false }) }, 'Để sau'), h(C.Button, { variant: 'primary', icon: 'check', onClick: () => set({ start: false, hist: [this.g0], idx: 0 }) }, 'Tạo sơ đồ')),
+      closeStart: () => set({ start: false }),
+      yes: true, no: false, i16: 16, i18: 18, i20: 20,
+    };
+  }
+}
+</script>
+</body>
+</html>

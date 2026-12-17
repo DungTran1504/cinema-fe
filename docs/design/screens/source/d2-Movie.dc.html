@@ -1,0 +1,114 @@
+<!doctype html>
+<html lang="vi">
+<head>
+<meta charset="utf-8">
+<title>Chi tiết phim Hành Tinh Cuối Cùng</title>
+<script src="./support.js"></script>
+<link rel="stylesheet" href="cinema-tokens.css">
+<link rel="stylesheet" href="ds/cinema/components/bundle.css">
+<script src="ds/cinema/components/bundle.js"></script>
+<link rel="stylesheet" href="flow.css">
+</head>
+<body>
+<x-dc>
+<helmet>
+<style>
+body{margin:0}
+</style>
+</helmet>
+<div class="fl" data-theme="dark" style="--fl-min-h: {{ minH }};">
+  <section class="fl-hero">
+    <div class="fl-backdrop" aria-hidden="true">
+      <x-import component-from-global-scope="Cinema.Poster" title="Hành Tinh Cuối Cùng" hue="{{ hue }}" art="{{ art }}"></x-import>
+    </div>
+    <div class="fl-fade" aria-hidden="true"></div>
+    <div class="fl-wrap" style="padding-bottom: 24px;">
+      <header class="fl-head">
+        <a class="fl-iconlink" href="{{ home }}" aria-label="Về trang chủ rạp">
+          <x-import component-from-global-scope="Cinema.Icon" name="chevron-left" size="{{ i22 }}"></x-import>
+        </a>
+        <x-import component-from-global-scope="Cinema.CinemaLogo" name="Rạp Mây Xanh" size="sm"></x-import>
+      </header>
+      <div style="display: flex; flex-wrap: wrap; align-items: flex-end; gap: 20px 32px; padding-top: 8px;">
+        <div style="width: {{ posterW }}px; flex: none; box-shadow: var(--shadow-lg); border-radius: var(--radius-sm);">
+          <x-import component-from-global-scope="Cinema.Poster" title="Hành Tinh Cuối Cùng" hue="{{ hue }}" art="{{ art }}"></x-import>
+        </div>
+        <div style="flex: 1 1 200px; min-width: 0; display: flex; flex-direction: column; gap: 10px;">
+          <span class="fl-micro">Đang chiếu · Khởi chiếu 05/12/2026</span>
+          <h1 class="fl-display">Hành Tinh Cuối Cùng</h1>
+          <div style="display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; font-size: 14px; line-height: 20px; color: var(--ink-muted);">
+            <x-import component-from-global-scope="Cinema.AgeRating" rating="T13" show-text="{{ yes }}"></x-import>
+            <span>2 giờ 8 phút · Khoa học viễn tưởng</span>
+          </div>
+        </div>
+      </div>
+    </div>
+  </section>
+  <main class="fl-wrap" style="padding-bottom: 40px;">
+    <div class="fl-cols fl-cols--side">
+      <div style="display: flex; flex-direction: column; gap: 20px;">
+        <p class="fl-p" style="color: var(--ink); text-wrap: pretty;">Năm 2187, phi hành đoàn cuối cùng của trạm Ánh Dương bắt được tín hiệu từ một hành tinh lẽ ra đã chết từ lâu. Họ có 72 giờ để chọn: quay về Trái Đất, hay đi tìm người đã gửi tín hiệu.</p>
+        <dl class="fl-dl" style="grid-template-columns: 104px minmax(0, 1fr);">
+          <dt>Đạo diễn</dt><dd style="text-align: left;">Lâm Hoài Nam</dd>
+          <dt>Diễn viên</dt><dd style="text-align: left;">Vũ Ngọc Hân, Đặng Quốc Bảo, Trịnh Mai Anh</dd>
+          <dt>Thể loại</dt><dd style="text-align: left;">Khoa học viễn tưởng, phiêu lưu</dd>
+          <dt>Ngôn ngữ</dt><dd style="text-align: left;">Tiếng Anh · phụ đề / lồng tiếng Việt</dd>
+          <dt>Định dạng</dt><dd style="text-align: left;">2D, 3D</dd>
+        </dl>
+      </div>
+      <section aria-labelledby="lich" style="display: flex; flex-direction: column; gap: 16px;">
+        <h2 id="lich" class="fl-h2">Lịch chiếu</h2>
+        <x-import component-from-global-scope="Cinema.DateStrip" dates="{{ days }}" today="{{ today }}" value="{{ day }}" on-change="{{ pickDay }}" label="Chọn ngày chiếu"></x-import>
+        <sc-for list="{{ clusters }}" as="cl" hint-placeholder-count="2">
+          <div class="fl-card" style="display: flex; flex-direction: column; gap: 16px; padding: 16px 16px 18px;">
+            <div style="display: flex; align-items: flex-start; justify-content: space-between; gap: 12px;">
+              <div style="display: flex; flex-direction: column; gap: 2px;">
+                <h3 style="margin: 0; font-size: 16px; line-height: 22px; font-weight: 700;">{{ cl.name }}</h3>
+                <span class="fl-cap">{{ cl.address }}</span>
+              </div>
+            </div>
+            <sc-for list="{{ cl.groups }}" as="g" hint-placeholder-count="2">
+              <div style="display: flex; flex-direction: column; gap: 8px;">
+                <span class="fl-micro">{{ g.label }}</span>
+                <div style="display: flex; flex-wrap: wrap; gap: 8px;">
+                  <sc-for list="{{ g.times }}" as="t" hint-placeholder-count="4">
+                    <x-import component-from-global-scope="Cinema.ShowtimeChip" time="{{ t.time }}" seats-left="{{ t.seatsLeft }}" capacity="{{ t.capacity }}" status="{{ t.status }}" href="{{ t.href }}" format="{{ g.label }}"></x-import>
+                  </sc-for>
+                </div>
+              </div>
+            </sc-for>
+          </div>
+        </sc-for>
+      </section>
+    </div>
+  </main>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"device":{"editor":"enum","options":["phone","desktop"],"default":"phone"},"$preview":{"width":390,"height":1960}}'>
+class Component extends DCLogic {
+  renderVals() {
+    const C = window.Cinema;
+    const desk = this.props.device === 'desktop';
+    const L = (n) => 'd2-' + n + (desk ? '-desktop' : '') + '.dc.html';
+    const today = new Date(2026, 11, 12);
+    if (!this.days) this.days = C.nextDays(7, today);
+    const m = C.demo.movies[0];
+    return {
+      minH: desk ? '900px' : '844px',
+      hue: m.hue, art: m.art, posterW: desk ? 220 : 116, i22: 22, yes: true,
+      home: L('Home'),
+      days: this.days, today, day: (this.state && this.state.day) || this.days[0],
+      pickDay: (d) => this.setState({ day: d }),
+      clusters: [
+        { name: 'Mây Xanh Quận 1', address: 'Quận 1, TP Hồ Chí Minh', groups: [
+          { label: '2D · Phụ đề', times: [{ time: '09:45', seatsLeft: 112, capacity: 207 }, { time: '13:15', seatsLeft: 6, capacity: 207 }, { time: '16:30', seatsLeft: 0 }, { time: '19:30', seatsLeft: 97, capacity: 207, href: L('Seats') }, { time: '21:45', seatsLeft: 180, capacity: 207 }] },
+          { label: '3D · Lồng tiếng', times: [{ time: '14:00', seatsLeft: 64, capacity: 120 }, { time: '20:15', seatsLeft: 9, capacity: 120 }] }] },
+        { name: 'Mây Xanh Thủ Đức', address: 'TP Thủ Đức, TP Hồ Chí Minh', groups: [
+          { label: '2D · Phụ đề', times: [{ time: '10:15', seatsLeft: 140, capacity: 160 }, { time: '17:45', seatsLeft: 33, capacity: 160 }, { time: '22:00', status: 'closed' }] }] },
+      ],
+    };
+  }
+}
+</script>
+</body>
+</html>

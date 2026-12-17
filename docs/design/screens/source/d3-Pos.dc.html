@@ -1,0 +1,254 @@
+<!doctype html>
+<html lang="vi">
+<head>
+<meta charset="utf-8">
+<title>Bán tại quầy</title>
+<script src="./support.js"></script>
+<link rel="stylesheet" href="cinema-tokens.css">
+<link rel="stylesheet" href="ds/cinema/components/bundle.css">
+<script src="ds/cinema/components/bundle.js"></script>
+<link rel="stylesheet" href="admin.css">
+<link rel="stylesheet" href="pos.css">
+</head>
+<body>
+<x-dc>
+<helmet>
+<style>
+body{margin:0}
+</style>
+</helmet>
+<div class="pos" data-theme="light" style="--pos-h: {{ posH }};">
+  <header class="pos-top">
+    <x-import component-from-global-scope="Cinema.CinemaLogo" name="Rạp Mây Xanh" sub="Mây Xanh Quận 1 · Quầy 2" size="sm"></x-import>
+    <span class="ad-spacer"></span>
+    <span class="ad-num" style="font-weight: 700;">19:12 · T7 · 12/12</span>
+    <span class="pos-top__sep" aria-hidden="true"></span>
+    <span class="ad-row" style="gap: 10px;">
+      <span class="ad-avatar" aria-hidden="true">NA</span>
+      <span style="display: flex; flex-direction: column; line-height: 18px;"><b>Ngọc Anh</b><span class="ad-cap">Thu ngân</span></span>
+    </span>
+    <a class="ad-iconbtn" href="d4-Overview.dc.html" aria-label="Về trang quản trị">
+      <x-import component-from-global-scope="Cinema.Icon" name="layout-dashboard" size="{{ i18 }}"></x-import>
+    </a>
+  </header>
+  <div class="pos-body">
+    <nav class="pos-left" aria-label="Suất chiếu hôm nay">
+      <div class="pos-search">
+        <x-import component-from-global-scope="Cinema.TextField" aria-label="Tìm suất chiếu" placeholder="Tìm phim hoặc giờ…" prefix="icon:search" suffix="{{ kbdF2 }}" size="lg"></x-import>
+      </div>
+      <div class="ad-row" style="padding: 10px 20px 2px;">
+        <span class="ad-micro">Hôm nay · sắp chiếu trước</span>
+      </div>
+      <ul class="pos-shows">
+        <sc-for list="{{ shows }}" as="s" hint-placeholder-count="6">
+          <li>
+            <button type="button" class="{{ s.cls }}" aria-pressed="{{ s.on }}" onClick="{{ s.pick }}">
+              <span class="pos-show__time">{{ s.time }}</span>
+              <span class="pos-show__title"><span>{{ s.title }}</span></span>
+              <span class="pos-show__meta"><x-import component-from-global-scope="Cinema.AgeRating" rating="{{ s.rating }}"></x-import> {{ s.meta }}</span>
+              <span class="pos-show__occ"><x-import component-from-global-scope="Cinema.OccupancyBar" sold="{{ s.sold }}" held="{{ s.held }}" capacity="{{ s.cap }}"></x-import></span>
+            </button>
+          </li>
+        </sc-for>
+      </ul>
+    </nav>
+    <main class="pos-center">
+      <div class="pos-showhead">
+        <h1>Hành Tinh Cuối Cùng</h1>
+        <x-import component-from-global-scope="Cinema.AgeRating" rating="T13" size="lg"></x-import>
+        <span class="ad-cap" style="font-size: 14px;">Phòng 3 · 19:30 – 21:38 · 2D Phụ đề</span>
+      </div>
+      <div class="ad-col" style="gap: 6px;">
+        <x-import component-from-global-scope="Cinema.SeatLegend" prices="{{ prices }}" states="{{ states1 }}" mode="cashier"></x-import>
+        <x-import component-from-global-scope="Cinema.SeatLegend" types="{{ noTypes }}" states="{{ states2 }}" mode="cashier"></x-import>
+      </div>
+      <div class="pos-map">
+        <x-import component-from-global-scope="Cinema.SeatMap" room="{{ room }}" state="{{ seats }}" prices="{{ prices }}" mode="cashier" max-seats="{{ maxSeats }}" connection="live" legend="{{ no }}" height="{{ mapH }}" on-toggle="{{ toggle }}" on-select-many="{{ many }}" label="Sơ đồ ghế Phòng 3, suất 19:30" hint-size="100%,520px"></x-import>
+      </div>
+      <div class="pos-hint">
+        <span class="ad-row" style="gap: 6px;"><x-import component-from-global-scope="Cinema.Icon" name="mouse-pointer-2" size="{{ i16 }}"></x-import>Bấm ghế hoặc kéo chuột để chọn cả vùng</span>
+        <span class="ad-row" style="gap: 6px;"><span class="ad-kbd">F2</span>Tìm suất</span>
+        <span class="ad-row" style="gap: 6px;"><span class="ad-kbd">Esc</span>Bỏ chọn</span>
+        <span class="ad-spacer"></span>
+        <span class="ad-num" style="font-weight: 700; color: var(--ink);">Còn {{ free }} / {{ cap }} ghế</span>
+      </div>
+    </main>
+    <aside class="pos-cart" aria-label="Giỏ">
+      <sc-if value="{{ selling }}" hint-placeholder-val="{{ true }}">
+        <div class="pos-carthead">
+          <div style="display: flex; flex-direction: column; flex: 1; min-width: 0;">
+            <span class="ad-micro">Đơn mới · Quầy 2</span>
+            <h2>{{ countText }}</h2>
+          </div>
+          <sc-if value="{{ hasSeats }}" hint-placeholder-val="{{ true }}">
+            <x-import component-from-global-scope="Cinema.HoldTimer" seconds="{{ hold }}" label="Giữ ghế"></x-import>
+          </sc-if>
+        </div>
+        <div class="pos-cartbody">
+          <sc-if value="{{ noSeats }}" hint-placeholder-val="{{ false }}">
+            <x-import component-from-global-scope="Cinema.EmptyState" icon="armchair" title="Chưa chọn ghế" description="Bấm ghế trên sơ đồ, hoặc kéo chuột để chọn nhiều ghế liền nhau." compact="{{ yes }}"></x-import>
+          </sc-if>
+          <sc-if value="{{ hasSeats }}" hint-placeholder-val="{{ true }}">
+            <ul class="pos-lines">
+              <sc-for list="{{ lines }}" as="l" hint-placeholder-count="2">
+                <li class="pos-line">
+                  <span class="pos-line__seat">{{ l.id }}</span>
+                  <span class="pos-line__type">{{ l.type }}</span>
+                  <span class="pos-line__price">{{ l.price }}</span>
+                  <button type="button" class="pos-x" aria-label="{{ l.removeLabel }}" onClick="{{ l.remove }}">
+                    <x-import component-from-global-scope="Cinema.Icon" name="x" size="{{ i18 }}"></x-import>
+                  </button>
+                </li>
+              </sc-for>
+            </ul>
+            <div class="pos-total"><span style="font-weight: 600;">Tổng tiền</span><b>{{ totalText }}</b></div>
+            <div class="ad-seg pos-pay" role="group" aria-label="Hình thức thanh toán">
+              <button type="button" aria-pressed="{{ isCash }}" onClick="{{ payCash }}">
+                <x-import component-from-global-scope="Cinema.Icon" name="banknote" size="{{ i18 }}"></x-import>Tiền mặt
+              </button>
+              <button type="button" aria-pressed="{{ isCard }}" onClick="{{ payCard }}">
+                <x-import component-from-global-scope="Cinema.Icon" name="credit-card" size="{{ i18 }}"></x-import>Thẻ tại quầy
+              </button>
+            </div>
+            <sc-if value="{{ isCash }}" hint-placeholder-val="{{ true }}">
+              <x-import component-from-global-scope="Cinema.TextField" label="Khách đưa" size="lg" mono="{{ yes }}" input-mode="numeric" value="{{ givenText }}" on-change="{{ typeGiven }}" suffix="₫"></x-import>
+              <div class="pos-quick" role="group" aria-label="Chọn nhanh số tiền khách đưa">
+                <sc-for list="{{ quick }}" as="q" hint-placeholder-count="4">
+                  <button type="button" aria-pressed="{{ q.on }}" onClick="{{ q.pick }}">{{ q.label }}</button>
+                </sc-for>
+              </div>
+              <div class="{{ changeCls }}" role="status">
+                <span style="font-weight: 600;">{{ changeLabel }}</span><b>{{ changeText }}</b>
+              </div>
+            </sc-if>
+            <sc-if value="{{ isCard }}" hint-placeholder-val="{{ false }}">
+              <div class="ad-banner ad-banner--info">
+                <x-import component-from-global-scope="Cinema.Icon" name="credit-card" size="{{ i20 }}"></x-import>
+                <span>Khách quẹt hoặc chạm thẻ trên máy POS. Khi máy báo <b>thành công</b>, bấm Xác nhận để in vé.</span>
+              </div>
+            </sc-if>
+          </sc-if>
+        </div>
+        <div class="pos-foot">
+          <x-import component-from-global-scope="Cinema.Button" variant="primary" size="xl" block="{{ yes }}" icon="printer" shortcut="Enter" disabled="{{ cannotPay }}" onClick="{{ confirm }}">Xác nhận &amp; In vé</x-import>
+          <x-import component-from-global-scope="Cinema.Button" variant="ghost" block="{{ yes }}" shortcut="Esc" disabled="{{ noSeats }}" onClick="{{ clear }}">Bỏ chọn tất cả</x-import>
+        </div>
+      </sc-if>
+      <sc-if value="{{ done }}" hint-placeholder-val="{{ false }}">
+        <div class="pos-carthead">
+          <div style="display: flex; flex-direction: column; flex: 1;">
+            <span class="ad-micro">Đơn MX-Q2-0418</span>
+            <h2>Đã thanh toán · {{ payText }}</h2>
+          </div>
+        </div>
+        <div class="pos-cartbody">
+          <div class="pos-done">
+            <span class="pos-done__icon"><x-import component-from-global-scope="Cinema.Icon" name="circle-check" size="{{ i28 }}"></x-import></span>
+            <span style="font-weight: 600;">{{ doneLabel }}</span>
+            <span class="pos-done__change">{{ doneValue }}</span>
+            <span class="ad-cap">{{ doneSub }}</span>
+          </div>
+          <div class="ad-row" style="gap: 8px;">
+            <x-import component-from-global-scope="Cinema.Icon" name="printer" size="{{ i18 }}"></x-import>
+            <span style="font-weight: 600;">Đã gửi {{ ticketCount }} vé tới máy in Quầy 2</span>
+          </div>
+          <div class="pos-paper" aria-label="Xem trước vé in">
+            <sc-for list="{{ printed }}" as="t" hint-placeholder-count="2">
+              <div class="pos-paper__item">
+                <x-import component-from-global-scope="Cinema.TicketCard" variant="print" cinema="Rạp Mây Xanh" cluster="Mây Xanh Quận 1" address="Quận 1, TP Hồ Chí Minh" movie="Hành Tinh Cuối Cùng" rating="T13" format="2D · Phụ đề" room="Phòng 3" seats="{{ t.seats }}" date="T7 · 12/12/2026" time="19:30" total="{{ t.price }}" code="{{ t.code }}" printed-at="19:13"></x-import>
+              </div>
+            </sc-for>
+          </div>
+        </div>
+        <div class="pos-foot">
+          <x-import component-from-global-scope="Cinema.Button" variant="primary" size="xl" block="{{ yes }}" icon="plus" shortcut="Enter" onClick="{{ newOrder }}">Đơn mới</x-import>
+          <x-import component-from-global-scope="Cinema.Button" variant="secondary" block="{{ yes }}" icon="printer">In lại</x-import>
+        </div>
+      </sc-if>
+    </aside>
+  </div>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"size":{"editor":"enum","options":["1366","1920"],"default":"1366"},"done":{"editor":"boolean","default":false},"pay":{"editor":"enum","options":["cash","card"],"default":"cash"},"$preview":{"width":1366,"height":768}}'>
+class Component extends DCLogic {
+  renderVals() {
+    const C = window.Cinema, R = window.React;
+    const big = String(this.props.size ?? '1366') === '1920';
+    if (!this.room) this.room = C.makeRoom({ name: 'Phòng 3', rows: 12, seatsPerRow: 18, aisleAfter: [4, 14], vip: { rows: ['E', 'F', 'G', 'H'], from: 5, to: 14 }, coupleRows: ['L'] });
+    if (!this.initial) this.initial = C.sampleState(this.room, { mine: ['G9', 'G10'], held: 8 });
+    const st = this.state || {};
+    const seats0 = st.seats || this.initial;
+    const flat = this.room.rows.flatMap((r) => r.cells);
+    const done = st.done ?? (this.props.done ?? false);
+    const pay = st.pay || this.props.pay || 'cash';
+    const mine = flat.filter((c) => seats0[c.id] && seats0[c.id].status === 'mine');
+    const seats = done ? Object.assign({}, seats0, Object.fromEntries(mine.map((c) => [c.id, { status: 'sold' }]))) : seats0;
+    const free = flat.filter((c) => !seats[c.id] || seats[c.id].status === 'available').length;
+    const sold = flat.filter((c) => seats[c.id] && seats[c.id].status === 'sold').length;
+    const heldN = flat.filter((c) => seats[c.id] && seats[c.id].status === 'held').length;
+    const P = C.demo.prices, M = C.demo.movies;
+    const total = mine.reduce((s, c) => s + P[c.type], 0);
+    const given = st.given ?? 200000;
+    const set = (patch) => this.setState(Object.assign({}, st, patch));
+    const setSeat = (id, on) => set({ seats: Object.assign({}, seats0, { [id]: { status: on ? 'mine' : 'available' } }) });
+    const pick = st.show || 's1';
+    const showDefs = [
+      ['s1', '19:30', 0, 'Phòng 3', '2D Phụ đề', sold + mine.length, heldN, flat.length],
+      ['s2', '19:45', 1, 'Phòng 1', '2D Lồng tiếng', 61, 4, 90],
+      ['s3', '20:00', 2, 'Phòng 2', '2D Phụ đề', 88, 3, 120],
+      ['s4', '20:15', 3, 'Phòng 4', '2D Lồng tiếng', 22, 0, 120],
+      ['s5', '21:00', 0, 'Phòng 5', '3D Phụ đề', 140, 12, 384],
+      ['s6', '21:45', 0, 'Phòng 3', '2D Phụ đề', 40, 2, 207],
+      ['s7', '22:10', 2, 'Phòng 2', '2D Phụ đề', 18, 0, 120],
+    ];
+    const shows = showDefs.map(([id, time, mi, room, fmt, s, h, cap], i) => ({
+      id, time, title: M[mi].title, rating: M[mi].rating, meta: room + ' · ' + (i === 0 ? 'sau 18 phút' : fmt.slice(0, 2)),
+      sold: s, held: h, cap, on: id === pick, cls: 'pos-show' + (i === 0 ? ' pos-show--soon' : ''), pick: () => set({ show: id }),
+    }));
+    const fmt = (n) => C.formatVND(n);
+    const quick = [100000, 200000, 500000].map((v) => ({ label: C.formatVND(v, { unit: false }), on: given === v, pick: () => set({ given: v }) }));
+    quick.push({ label: 'Đủ tiền', on: given === total, pick: () => set({ given: total }) });
+    const change = given - total;
+    const tickets = mine.map((c, i) => ({ seats: [c.id], price: P[c.type], code: 'Q2-0418-' + (i + 1) }));
+    return {
+      posH: big ? '1080px' : '768px',
+      mapH: big ? 790 : 512,
+      room: this.room, seats, prices: P, maxSeats: 20,
+      free, cap: flat.length,
+      states1: ['available'], states2: ['mine', 'held', 'sold', 'blocked'], noTypes: [],
+      shows,
+      kbdF2: R.createElement('span', { className: 'ad-kbd' }, 'F2'),
+      toggle: (s, on) => setSeat(s.id, on),
+      many: (list) => set({ seats: Object.assign({}, seats0, Object.fromEntries(list.map((c) => [c.id, { status: 'mine' }]))) }),
+      selling: !done, done,
+      hasSeats: mine.length > 0, noSeats: mine.length === 0,
+      countText: mine.length ? mine.length + ' ghế đã chọn' : 'Chưa có ghế',
+      hold: 552,
+      lines: mine.map((c) => ({ id: c.id, type: C.SEAT_TYPES[c.type], price: fmt(P[c.type]), removeLabel: 'Bỏ ghế ' + c.id, remove: () => setSeat(c.id, false) })),
+      totalText: fmt(total),
+      isCash: pay === 'cash', isCard: pay === 'card',
+      payCash: () => set({ pay: 'cash' }), payCard: () => set({ pay: 'card' }),
+      givenText: C.formatVND(given, { unit: false }),
+      typeGiven: (e) => { const v = parseInt(String(e.target.value).replace(/\D/g, ''), 10) || 0; set({ given: v }); },
+      quick,
+      changeCls: change >= 0 ? 'pos-change' : 'pos-change pos-change--short',
+      changeLabel: change >= 0 ? 'Tiền thối' : 'Còn thiếu',
+      changeText: fmt(Math.abs(change)),
+      cannotPay: mine.length === 0 || (pay === 'cash' && change < 0),
+      confirm: () => set({ done: true }),
+      clear: () => set({ seats: Object.assign({}, seats0, Object.fromEntries(mine.map((c) => [c.id, { status: 'available' }]))) }),
+      payText: pay === 'cash' ? 'Tiền mặt' : 'Thẻ tại quầy',
+      doneLabel: pay === 'cash' ? 'Tiền thối cho khách' : 'Đã thu bằng thẻ',
+      doneValue: pay === 'cash' ? fmt(Math.max(0, change)) : fmt(total),
+      doneSub: pay === 'cash' ? 'Khách đưa ' + fmt(given) + ' · Tổng ' + fmt(total) : mine.length + ' ghế · ' + mine.map((c) => c.id).join(', '),
+      ticketCount: tickets.length,
+      printed: tickets.slice(0, 2),
+      newOrder: () => this.setState({ done: false, seats: Object.assign({}, seats, Object.fromEntries(mine.map((c) => [c.id, { status: 'sold' }]))), given: 200000 }),
+      yes: true, no: false,
+      i16: 16, i18: 18, i20: 20, i28: 28,
+    };
+  }
+}
+</script>
+</body>
+</html>

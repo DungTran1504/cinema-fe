@@ -1,0 +1,66 @@
+<!doctype html>
+<html lang="vi">
+<head>
+<meta charset="utf-8">
+<title>Đặt vé thành công — vé điện tử</title>
+<script src="./support.js"></script>
+<link rel="stylesheet" href="cinema-tokens.css">
+<link rel="stylesheet" href="ds/cinema/components/bundle.css">
+<script src="ds/cinema/components/bundle.js"></script>
+<link rel="stylesheet" href="flow.css">
+</head>
+<body>
+<x-dc>
+<helmet>
+<style>
+body{margin:0}
+</style>
+</helmet>
+<div class="fl" data-theme="dark" style="--fl-min-h: {{ minH }};">
+  <section class="fl-hero">
+    <div class="fl-backdrop" aria-hidden="true">
+      <x-import component-from-global-scope="Cinema.Poster" title="Hành Tinh Cuối Cùng" hue="{{ hue }}" art="{{ art }}"></x-import>
+    </div>
+    <div class="fl-fade" aria-hidden="true"></div>
+    <div class="fl-wrap">
+      <header class="fl-head">
+        <x-import component-from-global-scope="Cinema.CinemaLogo" name="Rạp Mây Xanh" size="sm"></x-import>
+        <span class="fl-spacer"></span>
+        <a class="fl-link" href="{{ lookup }}" style="display: inline-flex; align-items: center; min-height: 44px; font-size: 14px;">Tra cứu vé</a>
+      </header>
+      <div class="fl-cols" style="padding: 16px 0 40px;">
+        <div style="display: flex; flex-direction: column; gap: 14px; padding-top: 8px;">
+          <span class="fl-badge-icon" style="background: var(--success-soft); color: var(--success);"><x-import component-from-global-scope="Cinema.Icon" name="circle-check" size="{{ i30 }}"></x-import></span>
+          <h1 class="fl-display">Đặt vé thành công</h1>
+          <p class="fl-p">Đưa mã QR cho nhân viên soát vé ở cửa phòng chiếu. <strong style="color: var(--ink);">Một mã dùng cho cả 2 ghế</strong> — cả nhóm vào cùng một lượt quét.</p>
+          <p class="fl-p" style="font-size: 14px; line-height: 20px;">Mỗi người vào riêng? <a class="fl-link" href="#">Tách thành 2 vé</a></p>
+          <div style="display: flex; flex-wrap: wrap; gap: 10px; padding-top: 6px;">
+            <x-import component-from-global-scope="Cinema.Button" variant="secondary" size="lg" icon="arrow-left" href="{{ home }}">Về trang chủ rạp</x-import>
+          </div>
+        </div>
+        <div style="display: flex; justify-content: center;">
+          <x-import component-from-global-scope="Cinema.TicketCard" cinema="Rạp Mây Xanh" cluster="Mây Xanh Quận 1" movie="Hành Tinh Cuối Cùng" rating="T13" format="2D · Phụ đề" room="Phòng 3" seats="{{ seats }}" date="T7 · 12/12/2026" time="19:30" total="{{ total }}" code="MX-7K3Q9P" qr-value="tkt:MX-7K3Q9P.sig-3f9a1c"></x-import>
+        </div>
+      </div>
+    </div>
+  </section>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"device":{"editor":"enum","options":["phone","desktop"],"default":"phone"},"$preview":{"width":390,"height":1160}}'>
+class Component extends DCLogic {
+  renderVals() {
+    const C = window.Cinema;
+    const desk = this.props.device === 'desktop';
+    const L = (n) => 'd2-' + n + (desk ? '-desktop' : '') + '.dc.html';
+    const m = C.demo.movies[0];
+    return {
+      minH: desk ? '900px' : '844px',
+      hue: m.hue, art: m.art, i30: 30,
+      seats: ['F7', 'F8'], total: 190000,
+      home: L('Home'), lookup: L('Lookup'),
+    };
+  }
+}
+</script>
+</body>
+</html>

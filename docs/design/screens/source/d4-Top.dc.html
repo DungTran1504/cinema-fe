@@ -1,0 +1,49 @@
+<!doctype html>
+<html lang="vi">
+<head>
+<meta charset="utf-8">
+<title>Thanh trên quản trị rạp</title>
+<script src="./support.js"></script>
+<link rel="stylesheet" href="cinema-tokens.css">
+<link rel="stylesheet" href="ds/cinema/components/bundle.css">
+<script src="ds/cinema/components/bundle.js"></script>
+<link rel="stylesheet" href="admin.css">
+</head>
+<body>
+<x-dc>
+<helmet>
+<style>
+body{margin:0}
+</style>
+</helmet>
+<header class="ad-top" data-theme="light" style="color: var(--ink); font-family: var(--font-sans); font-size: 14px; line-height: 20px;">
+  <div style="width: 220px;">
+    <x-import component-from-global-scope="Cinema.Select" aria-label="Cụm rạp" size="sm" options="{{ clusters }}" default-value="q1"></x-import>
+  </div>
+  <div style="width: 340px;">
+    <x-import component-from-global-scope="Cinema.TextField" aria-label="Tìm nhanh" placeholder="Tìm mã đơn, số điện thoại, phim…" prefix="icon:search" size="sm"></x-import>
+  </div>
+  <span class="ad-spacer"></span>
+  <span class="ad-cap ad-num" style="font-weight: 600;">T7 · 12/12/2026</span>
+  <button type="button" class="ad-iconbtn" aria-label="Thông báo">
+    <x-import component-from-global-scope="Cinema.Icon" name="info" size="{{ i18 }}"></x-import>
+  </button>
+  <span class="ad-row" style="gap: 10px;">
+    <span class="ad-avatar" aria-hidden="true">LH</span>
+    <span style="display: flex; flex-direction: column; line-height: 18px;"><b>Lâm Hà</b><span class="ad-cap">Chủ rạp</span></span>
+    <x-import component-from-global-scope="Cinema.Icon" name="chevron-down" size="{{ i16 }}"></x-import>
+  </span>
+</header>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":1200,"height":64}}'>
+class Component extends DCLogic {
+  renderVals() {
+    return {
+      clusters: [{ value: 'all', label: 'Tất cả cụm rạp' }, { value: 'q1', label: 'Mây Xanh Quận 1' }, { value: 'td', label: 'Mây Xanh Thủ Đức' }],
+      i16: 16, i18: 18,
+    };
+  }
+}
+</script>
+</body>
+</html>

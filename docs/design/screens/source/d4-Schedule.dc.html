@@ -1,0 +1,156 @@
+<!doctype html>
+<html lang="vi">
+<head>
+<meta charset="utf-8">
+<title>Lịch chiếu</title>
+<script src="./support.js"></script>
+<link rel="stylesheet" href="cinema-tokens.css">
+<link rel="stylesheet" href="ds/cinema/components/bundle.css">
+<script src="ds/cinema/components/bundle.js"></script>
+<link rel="stylesheet" href="admin.css">
+</head>
+<body>
+<x-dc>
+<helmet>
+<style>
+body{margin:0}
+</style>
+</helmet>
+<div class="ad" data-theme="light" style="--ad-h: 900px;">
+  <dc-import name="d4-Nav" active="schedule" hint-size="240px,900px"></dc-import>
+  <div class="ad-main">
+    <dc-import name="d4-Top" hint-size="100%,64px"></dc-import>
+    <main class="ad-page" style="gap: 16px;">
+      <div class="ad-head">
+        <div class="ad-col" style="gap: 2px;">
+          <h1 class="ad-h1">Lịch chiếu</h1>
+          <p class="ad-sub">Mỗi hàng là một phòng. Bấm vào chỗ trống để tạo suất, giữ Shift để chọn nhiều suất.</p>
+        </div>
+        <span class="ad-spacer"></span>
+        <x-import component-from-global-scope="Cinema.Button" variant="secondary" icon="copy">Sao chép từ ngày trước</x-import>
+        <x-import component-from-global-scope="Cinema.Button" variant="primary" icon="plus" onClick="{{ openCreate }}">Tạo suất</x-import>
+      </div>
+      <div class="ad-row ad-wrap">
+        <div class="ad-row" style="gap: 6px;">
+          <button type="button" class="ad-iconbtn" aria-label="Ngày trước"><x-import component-from-global-scope="Cinema.Icon" name="chevron-left" size="{{ i18 }}"></x-import></button>
+          <span style="min-width: 210px; text-align: center; font-weight: 700; font-size: 16px;">Chủ Nhật, 13/12/2026</span>
+          <button type="button" class="ad-iconbtn" aria-label="Ngày sau"><x-import component-from-global-scope="Cinema.Icon" name="chevron-right" size="{{ i18 }}"></x-import></button>
+        </div>
+        <x-import component-from-global-scope="Cinema.Button" variant="ghost" size="sm">Hôm nay</x-import>
+        <div class="ad-seg" role="group" aria-label="Chế độ xem">
+          <button type="button" aria-pressed="true">Ngày</button>
+          <button type="button" aria-pressed="false">Tuần</button>
+        </div>
+        <span class="ad-spacer"></span>
+        <span class="ad-row ad-cap" style="gap: 16px;">
+          <span class="ad-row" style="gap: 6px;"><x-import component-from-global-scope="Cinema.Icon" name="pencil" size="{{ i14 }}"></x-import>Nháp</span>
+          <span class="ad-row" style="gap: 6px;"><x-import component-from-global-scope="Cinema.Icon" name="ticket" size="{{ i14 }}"></x-import>Đang bán</span>
+          <span class="ad-row" style="gap: 6px;"><x-import component-from-global-scope="Cinema.Icon" name="lock" size="{{ i14 }}"></x-import>Đã đóng</span>
+          <span class="ad-row" style="gap: 6px; color: var(--danger);"><x-import component-from-global-scope="Cinema.Icon" name="triangle-alert" size="{{ i14 }}"></x-import>Trùng giờ</span>
+          <span>Phần nhạt cuối khối = 15 phút dọn phòng</span>
+        </span>
+      </div>
+      <sc-if value="{{ hasConflict }}" hint-placeholder-val="{{ true }}">
+        <div class="ad-banner ad-banner--danger" role="alert">
+          <span style="color: var(--danger);"><x-import component-from-global-scope="Cinema.Icon" name="triangle-alert" size="{{ i20 }}"></x-import></span>
+          <span style="flex: 1;"><b>Phòng 2 có 2 suất chồng giờ.</b> Suất 20:30 <i>Bóng Đêm Thứ Bảy</i> bắt đầu trước khi suất 19:00 <i>Hành Tinh Cuối Cùng</i> chiếu xong và dọn phòng (21:23). Sửa giờ trước khi mở bán.</span>
+          <x-import component-from-global-scope="Cinema.Button" variant="secondary" size="sm">Dời sang 21:30</x-import>
+        </div>
+      </sc-if>
+      <sc-if value="{{ hasSel }}" hint-placeholder-val="{{ true }}">
+        <div class="ad-card ad-row" style="padding: 10px 12px 10px 18px; border-color: var(--brand); background: var(--brand-soft);">
+          <b>Đã chọn {{ selCount }} suất nháp</b>
+          <span class="ad-cap" style="color: var(--ink);">{{ selText }}</span>
+          <span class="ad-spacer"></span>
+          <x-import component-from-global-scope="Cinema.Button" variant="ghost" size="sm" onClick="{{ clearSel }}">Bỏ chọn</x-import>
+          <x-import component-from-global-scope="Cinema.Button" variant="primary" size="sm" icon="ticket" onClick="{{ openSale }}">Mở bán {{ selCount }} suất</x-import>
+        </div>
+      </sc-if>
+      <sc-if value="{{ opened }}" hint-placeholder-val="{{ false }}">
+        <div class="ad-banner ad-banner--success" role="status">
+          <span style="color: var(--success);"><x-import component-from-global-scope="Cinema.Icon" name="circle-check" size="{{ i20 }}"></x-import></span>
+          <span>Đã mở bán {{ openedCount }} suất. Khách thấy các suất này ngay trên trang bán vé.</span>
+        </div>
+      </sc-if>
+      <div class="ad-card" style="padding: 4px 0 0; overflow: hidden;">
+        <x-import component-from-global-scope="Cinema.ScheduleTimeline" rooms="{{ rooms }}" showtimes="{{ shows }}" start-hour="{{ h8 }}" end-hour="{{ h24 }}" hour-width="{{ hw }}" selected="{{ selected }}" on-select="{{ pick }}" on-create="{{ create }}"></x-import>
+      </div>
+      <sc-if value="{{ dialog }}" hint-placeholder-val="{{ false }}">
+        <x-import component-from-global-scope="Cinema.Dialog" contained="{{ yes }}" icon="calendar-clock" title="Tạo suất chiếu" description="Chủ Nhật, 13/12/2026 · Mây Xanh Quận 1" on-close="{{ closeCreate }}" actions="{{ createActions }}">
+          <div style="display: flex; flex-direction: column; gap: 14px; text-align: left; margin-top: 4px;">
+            <x-import component-from-global-scope="Cinema.Select" label="Phim" options="{{ movieOpts }}" default-value="bdmm"></x-import>
+            <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 12px;">
+              <x-import component-from-global-scope="Cinema.Select" label="Phòng" options="{{ roomOpts }}" default-value="r4"></x-import>
+              <x-import component-from-global-scope="Cinema.TextField" label="Giờ bắt đầu" mono="{{ yes }}" default-value="21:45" error="Trùng suất 20:00 Bóng Đêm Thứ Bảy, dọn phòng đến 21:53"></x-import>
+            </div>
+            <div class="ad-row" style="gap: 8px; margin-top: -4px;">
+              <span class="ad-cap">Kết thúc 23:17 · dọn phòng đến 23:32.</span>
+              <a class="ad-link" href="#" style="font-size: 13px;">Dùng 22:00</a>
+            </div>
+            <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 12px;">
+              <div class="ad-col" style="gap: 6px;"><span style="font-weight: 600;">Định dạng</span>
+                <div class="ad-seg" role="group" aria-label="Định dạng"><button type="button" aria-pressed="true">2D</button><button type="button" aria-pressed="false">3D</button></div></div>
+              <div class="ad-col" style="gap: 6px;"><span style="font-weight: 600;">Âm thanh</span>
+                <div class="ad-seg" role="group" aria-label="Âm thanh"><button type="button" aria-pressed="true">Phụ đề</button><button type="button" aria-pressed="false">Lồng tiếng</button></div></div>
+            </div>
+            <div class="ad-col" style="gap: 8px;">
+              <div class="ad-col" style="gap: 0;"><span style="font-weight: 600;">Giá vé</span><span class="ad-cap">Lấy từ Bảng giá Mây Xanh Quận 1, sửa riêng cho suất này được.</span></div>
+              <div style="display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px;">
+                <x-import component-from-global-scope="Cinema.TextField" label="Thường" mono="{{ yes }}" default-value="75.000" suffix="₫" size="sm"></x-import>
+                <x-import component-from-global-scope="Cinema.TextField" label="VIP" mono="{{ yes }}" default-value="95.000" suffix="₫" size="sm"></x-import>
+                <x-import component-from-global-scope="Cinema.TextField" label="Đôi" mono="{{ yes }}" default-value="180.000" suffix="₫" size="sm"></x-import>
+              </div>
+            </div>
+          </div>
+        </x-import>
+      </sc-if>
+    </main>
+  </div>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"dialog":{"editor":"boolean","default":false},"$preview":{"width":1440,"height":900}}'>
+class Component extends DCLogic {
+  renderVals() {
+    const C = window.Cinema, R = window.React, h = R.createElement;
+    const M = C.demo.movies, st = this.state || {};
+    const set = (p) => this.setState(Object.assign({}, st, p));
+    const S = (id, roomId, mi, start, status, format) => ({ id, roomId, title: M[mi].title, start, duration: M[mi].duration, movieIndex: M[mi].movieIndex, status: (st.sale && st.sale.includes(id)) ? 'on_sale' : status, format });
+    const shows = [
+      S('a1', 'r1', 1, '09:00', 'on_sale', '2D'), S('a2', 'r1', 3, '11:15', 'on_sale', '2D'), S('a3', 'r1', 1, '13:45', 'on_sale', '2D'), S('a4', 'r1', 3, '16:15', 'draft', '2D'), S('a5', 'r1', 1, '18:30', 'draft', '2D'), S('a6', 'r1', 2, '20:45', 'draft', '2D'),
+      S('b1', 'r2', 2, '10:00', 'on_sale', '2D'), S('b2', 'r2', 0, '12:30', 'on_sale', '2D'), S('b3', 'r2', 2, '15:00', 'on_sale', '2D'), S('b4', 'r2', 0, '19:00', 'on_sale', '2D'), S('b5', 'r2', 2, '20:30', 'draft', '2D'), S('b6', 'r2', 2, '22:30', 'draft', '2D'),
+      S('c1', 'r3', 0, '09:30', 'on_sale', '2D'), S('c2', 'r3', 0, '12:15', 'on_sale', '2D'), S('c3', 'r3', 0, '15:00', 'on_sale', '2D'), S('c4', 'r3', 0, '17:45', 'on_sale', '2D'), S('c5', 'r3', 0, '20:30', 'on_sale', '2D'),
+      S('d1', 'r4', 3, '09:00', 'on_sale', '2D'), S('d2', 'r4', 1, '11:00', 'on_sale', '2D'), S('d3', 'r4', 3, '13:30', 'on_sale', '2D'), S('d4', 'r4', 1, '15:45', 'on_sale', '2D'), S('d5', 'r4', 2, '20:00', 'draft', '2D'),
+      S('e1', 'r5', 0, '10:00', 'on_sale', '3D'), S('e2', 'r5', 0, '12:45', 'on_sale', '3D'), S('e3', 'r5', 0, '15:30', 'on_sale', '3D'), S('e4', 'r5', 0, '18:15', 'on_sale', '3D'), S('e5', 'r5', 0, '21:00', 'cancelled', '3D'),
+    ];
+    const selected = st.selected ?? ['a4', 'a5', 'a6'];
+    const byId = Object.fromEntries(shows.map((s) => [s.id, s]));
+    const conf = C.findConflicts(shows, 15);
+    const dialog = st.dialog ?? (this.props.dialog ?? false);
+    return {
+      rooms: [{ id: 'r1', name: 'Phòng 1', sub: '90 ghế' }, { id: 'r2', name: 'Phòng 2', sub: '120 ghế' }, { id: 'r3', name: 'Phòng 3', sub: '207 ghế' }, { id: 'r4', name: 'Phòng 4', sub: '120 ghế' }, { id: 'r5', name: 'Phòng 5', sub: '384 ghế · 3D' }],
+      shows, selected, h8: 8, h24: 24, hw: 60,
+      hasConflict: Object.keys(conf.ids).length > 0,
+      hasSel: selected.length > 0, selCount: selected.length,
+      selText: selected.map((id) => byId[id] ? byId[id].start + ' ' + byId[id].title : '').join(' · '),
+      pick: (s, multi) => {
+        const has = selected.includes(s.id);
+        const next = multi || s.status === 'draft' ? (has ? selected.filter((x) => x !== s.id) : selected.concat(s.id)) : (has ? [] : [s.id]);
+        set({ selected: next.filter((id) => byId[id] && byId[id].status === 'draft'), opened: false });
+      },
+      clearSel: () => set({ selected: [] }),
+      openSale: () => set({ sale: (st.sale || []).concat(selected), opened: selected.length, selected: [] }),
+      opened: !!st.opened, openedCount: st.opened || 0,
+      create: () => set({ dialog: true }), openCreate: () => set({ dialog: true }), closeCreate: () => set({ dialog: false }),
+      dialog,
+      movieOpts: M.map((m) => ({ value: m.id, label: m.title + ' · ' + m.duration + ' phút · ' + m.rating })),
+      roomOpts: [{ value: 'r1', label: 'Phòng 1 · 90 ghế' }, { value: 'r2', label: 'Phòng 2 · 120 ghế' }, { value: 'r3', label: 'Phòng 3 · 207 ghế' }, { value: 'r4', label: 'Phòng 4 · 120 ghế' }, { value: 'r5', label: 'Phòng 5 · 384 ghế' }],
+      createActions: h(R.Fragment, null,
+        h(C.Button, { variant: 'secondary', onClick: () => set({ dialog: false }) }, 'Lưu nháp'),
+        h(C.Button, { variant: 'primary', disabled: true }, 'Lưu và mở bán')),
+      yes: true, i14: 14, i18: 18, i20: 20,
+    };
+  }
+}
+</script>
+</body>
+</html>

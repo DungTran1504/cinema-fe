@@ -3,10 +3,13 @@
   "version": "0.0.0",
   "scripts": {
     "ng": "ng",
-    "start": "ng serve",
-    "build": "ng build",
-    "watch": "ng build --watch --configuration development",
-    "test": "ng test"
+    "start:booking": "ng serve booking-web",
+    "start:admin": "ng serve cinema-admin",
+    "start:platform": "ng serve platform-admin",
+    "build": "ng build booking-web && ng build cinema-admin && ng build platform-admin",
+    "test": "ng test booking-web --watch=false && ng test cinema-admin --watch=false && ng test platform-admin --watch=false && ng test ui --watch=false",
+    "test:tz": "TZ=America/Los_Angeles ng test ui --watch=false",
+    "lint": "ng lint"
   },
   "private": true,
   "packageManager": "npm@10.8.2",
@@ -21,9 +24,17 @@
     "tslib": "^2.3.0"
   },
   "devDependencies": {
+    "@angular/build": "^21.2.33",
     "@angular/cli": "^21.2.33",
     "@angular/compiler-cli": "^21.2.0",
+    "@eslint/js": "^10.0.1",
+    "angular-eslint": "21.4.0",
+    "eslint": "^10.3.0",
+    "jsdom": "^28.0.0",
+    "ng-packagr": "^21.2.0",
     "prettier": "^3.8.1",
-    "typescript": "~5.9.2"
+    "typescript": "~5.9.2",
+    "typescript-eslint": "8.59.2",
+    "vitest": "^4.0.8"
   }
 }

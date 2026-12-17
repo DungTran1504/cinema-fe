@@ -6,5 +6,386 @@
   },
   "newProjectRoot": "projects",
   "projects": {
+    "booking-web": {
+      "projectType": "application",
+      "schematics": {},
+      "root": "projects/booking-web",
+      "sourceRoot": "projects/booking-web/src",
+      "prefix": "app",
+      "architect": {
+        "build": {
+          "builder": "@angular/build:application",
+          "options": {
+            "browser": "projects/booking-web/src/main.ts",
+            "tsConfig": "projects/booking-web/tsconfig.app.json",
+            "assets": [
+              {
+                "glob": "**/*",
+                "input": "projects/booking-web/public"
+              }
+            ],
+            "styles": [
+              "projects/ui/styles/tokens.css",
+              "projects/ui/styles/bundle.css",
+              "projects/booking-web/src/styles.css"
+            ]
+          },
+          "configurations": {
+            "production": {
+              "budgets": [
+                {
+                  "type": "initial",
+                  "maximumWarning": "500kB",
+                  "maximumError": "1MB"
+                },
+                {
+                  "type": "anyComponentStyle",
+                  "maximumWarning": "4kB",
+                  "maximumError": "8kB"
+                }
+              ],
+              "outputHashing": "all"
+            },
+            "development": {
+              "optimization": false,
+              "extractLicenses": false,
+              "sourceMap": true
+            }
+          },
+          "defaultConfiguration": "production"
+        },
+        "serve": {
+          "builder": "@angular/build:dev-server",
+          "configurations": {
+            "production": {
+              "buildTarget": "booking-web:build:production"
+            },
+            "development": {
+              "buildTarget": "booking-web:build:development"
+            }
+          },
+          "defaultConfiguration": "development",
+          "options": {
+            "port": 4200,
+            "proxyConfig": "proxy.conf.json"
+          }
+        },
+        "test": {
+          "builder": "@angular/build:unit-test"
+        },
+        "lint": {
+          "builder": "@angular-eslint/builder:lint",
+          "options": {
+            "lintFilePatterns": [
+              "projects/booking-web/**/*.ts",
+              "projects/booking-web/**/*.html"
+            ],
+            "eslintConfig": "projects/booking-web/eslint.config.js"
+          }
+        }
+      }
+    },
+    "cinema-admin": {
+      "projectType": "application",
+      "schematics": {},
+      "root": "projects/cinema-admin",
+      "sourceRoot": "projects/cinema-admin/src",
+      "prefix": "app",
+      "architect": {
+        "build": {
+          "builder": "@angular/build:application",
+          "options": {
+            "browser": "projects/cinema-admin/src/main.ts",
+            "tsConfig": "projects/cinema-admin/tsconfig.app.json",
+            "assets": [
+              {
+                "glob": "**/*",
+                "input": "projects/cinema-admin/public"
+              }
+            ],
+            "styles": [
+              "projects/ui/styles/tokens.css",
+              "projects/ui/styles/bundle.css",
+              "projects/cinema-admin/src/styles.css"
+            ]
+          },
+          "configurations": {
+            "production": {
+              "budgets": [
+                {
+                  "type": "initial",
+                  "maximumWarning": "500kB",
+                  "maximumError": "1MB"
+                },
+                {
+                  "type": "anyComponentStyle",
+                  "maximumWarning": "4kB",
+                  "maximumError": "8kB"
+                }
+              ],
+              "outputHashing": "all"
+            },
+            "development": {
+              "optimization": false,
+              "extractLicenses": false,
+              "sourceMap": true
+            }
+          },
+          "defaultConfiguration": "production"
+        },
+        "serve": {
+          "builder": "@angular/build:dev-server",
+          "configurations": {
+            "production": {
+              "buildTarget": "cinema-admin:build:production"
+            },
+            "development": {
+              "buildTarget": "cinema-admin:build:development"
+            }
+          },
+          "defaultConfiguration": "development",
+          "options": {
+            "port": 4201,
+            "proxyConfig": "proxy.conf.json"
+          }
+        },
+        "test": {
+          "builder": "@angular/build:unit-test"
+        },
+        "lint": {
+          "builder": "@angular-eslint/builder:lint",
+          "options": {
+            "lintFilePatterns": [
+              "projects/cinema-admin/**/*.ts",
+              "projects/cinema-admin/**/*.html"
+            ],
+            "eslintConfig": "projects/cinema-admin/eslint.config.js"
+          }
+        }
+      }
+    },
+    "platform-admin": {
+      "projectType": "application",
+      "schematics": {},
+      "root": "projects/platform-admin",
+      "sourceRoot": "projects/platform-admin/src",
+      "prefix": "app",
+      "architect": {
+        "build": {
+          "builder": "@angular/build:application",
+          "options": {
+            "browser": "projects/platform-admin/src/main.ts",
+            "tsConfig": "projects/platform-admin/tsconfig.app.json",
+            "assets": [
+              {
+                "glob": "**/*",
+                "input": "projects/platform-admin/public"
+              }
+            ],
+            "styles": [
+              "projects/ui/styles/tokens.css",
+              "projects/ui/styles/bundle.css",
+              "projects/platform-admin/src/styles.css"
+            ]
+          },
+          "configurations": {
+            "production": {
+              "budgets": [
+                {
+                  "type": "initial",
+                  "maximumWarning": "500kB",
+                  "maximumError": "1MB"
+                },
+                {
+                  "type": "anyComponentStyle",
+                  "maximumWarning": "4kB",
+                  "maximumError": "8kB"
+                }
+              ],
+              "outputHashing": "all"
+            },
+            "development": {
+              "optimization": false,
+              "extractLicenses": false,
+              "sourceMap": true
+            }
+          },
+          "defaultConfiguration": "production"
+        },
+        "serve": {
+          "builder": "@angular/build:dev-server",
+          "configurations": {
+            "production": {
+              "buildTarget": "platform-admin:build:production"
+            },
+            "development": {
+              "buildTarget": "platform-admin:build:development"
+            }
+          },
+          "defaultConfiguration": "development",
+          "options": {
+            "port": 4202,
+            "proxyConfig": "proxy.conf.json"
+          }
+        },
+        "test": {
+          "builder": "@angular/build:unit-test"
+        },
+        "lint": {
+          "builder": "@angular-eslint/builder:lint",
+          "options": {
+            "lintFilePatterns": [
+              "projects/platform-admin/**/*.ts",
+              "projects/platform-admin/**/*.html"
+            ],
+            "eslintConfig": "projects/platform-admin/eslint.config.js"
+          }
+        }
+      }
+    },
+    "ui": {
+      "projectType": "library",
+      "root": "projects/ui",
+      "sourceRoot": "projects/ui/src",
+      "prefix": "cb",
+      "architect": {
+        "build": {
+          "builder": "@angular/build:ng-packagr",
+          "configurations": {
+            "production": {
+              "tsConfig": "projects/ui/tsconfig.lib.prod.json"
+            },
+            "development": {
+              "tsConfig": "projects/ui/tsconfig.lib.json"
+            }
+          },
+          "defaultConfiguration": "production"
+        },
+        "test": {
+          "builder": "@angular/build:unit-test",
+          "options": {
+            "tsConfig": "projects/ui/tsconfig.spec.json"
+          }
+        },
+        "lint": {
+          "builder": "@angular-eslint/builder:lint",
+          "options": {
+            "lintFilePatterns": [
+              "projects/ui/**/*.ts",
+              "projects/ui/**/*.html"
+            ],
+            "eslintConfig": "projects/ui/eslint.config.js"
+          }
+        }
+      }
+    },
+    "seat-map": {
+      "projectType": "library",
+      "root": "projects/seat-map",
+      "sourceRoot": "projects/seat-map/src",
+      "prefix": "cb",
+      "architect": {
+        "build": {
+          "builder": "@angular/build:ng-packagr",
+          "configurations": {
+            "production": {
+              "tsConfig": "projects/seat-map/tsconfig.lib.prod.json"
+            },
+            "development": {
+              "tsConfig": "projects/seat-map/tsconfig.lib.json"
+            }
+          },
+          "defaultConfiguration": "production"
+        },
+        "test": {
+          "builder": "@angular/build:unit-test",
+          "options": {
+            "tsConfig": "projects/seat-map/tsconfig.spec.json"
+          }
+        },
+        "lint": {
+          "builder": "@angular-eslint/builder:lint",
+          "options": {
+            "lintFilePatterns": [
+              "projects/seat-map/**/*.ts",
+              "projects/seat-map/**/*.html"
+            ],
+            "eslintConfig": "projects/seat-map/eslint.config.js"
+          }
+        }
+      }
+    },
+    "api-client": {
+      "projectType": "library",
+      "root": "projects/api-client",
+      "sourceRoot": "projects/api-client/src",
+      "prefix": "cb",
+      "architect": {
+        "build": {
+          "builder": "@angular/build:ng-packagr",
+          "configurations": {
+            "production": {
+              "tsConfig": "projects/api-client/tsconfig.lib.prod.json"
+            },
+            "development": {
+              "tsConfig": "projects/api-client/tsconfig.lib.json"
+            }
+          },
+          "defaultConfiguration": "production"
+        },
+        "test": {
+          "builder": "@angular/build:unit-test",
+          "options": {
+            "tsConfig": "projects/api-client/tsconfig.spec.json"
+          }
+        },
+        "lint": {
+          "builder": "@angular-eslint/builder:lint",
+          "options": {
+            "lintFilePatterns": [
+              "projects/api-client/**/*.ts",
+              "projects/api-client/**/*.html"
+            ],
+            "eslintConfig": "projects/api-client/eslint.config.js"
+          }
+        }
+      }
+    },
+    "realtime": {
+      "projectType": "library",
+      "root": "projects/realtime",
+      "sourceRoot": "projects/realtime/src",
+      "prefix": "cb",
+      "architect": {
+        "build": {
+          "builder": "@angular/build:ng-packagr",
+          "configurations": {
+            "production": {
+              "tsConfig": "projects/realtime/tsconfig.lib.prod.json"
+            },
+            "development": {
+              "tsConfig": "projects/realtime/tsconfig.lib.json"
+            }
+          },
+          "defaultConfiguration": "production"
+        },
+        "test": {
+          "builder": "@angular/build:unit-test",
+          "options": {
+            "tsConfig": "projects/realtime/tsconfig.spec.json"
+          }
+        },
+        "lint": {
+          "builder": "@angular-eslint/builder:lint",
+          "options": {
+            "lintFilePatterns": [
+              "projects/realtime/**/*.ts",
+              "projects/realtime/**/*.html"
+            ],
+            "eslintConfig": "projects/realtime/eslint.config.js"
+          }
+        }
+      }
+    }
   }
 }

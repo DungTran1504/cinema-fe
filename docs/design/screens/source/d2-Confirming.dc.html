@@ -1,0 +1,67 @@
+<!doctype html>
+<html lang="vi">
+<head>
+<meta charset="utf-8">
+<title>Đang xác nhận thanh toán</title>
+<script src="./support.js"></script>
+<link rel="stylesheet" href="cinema-tokens.css">
+<link rel="stylesheet" href="ds/cinema/components/bundle.css">
+<script src="ds/cinema/components/bundle.js"></script>
+<link rel="stylesheet" href="flow.css">
+</head>
+<body>
+<x-dc>
+<helmet>
+<style>
+body{margin:0}
+</style>
+</helmet>
+<div class="fl" data-theme="dark" style="--fl-min-h: {{ minH }};">
+  <div class="fl-wrap">
+    <header class="fl-head">
+      <x-import component-from-global-scope="Cinema.CinemaLogo" name="Rạp Mây Xanh" size="sm"></x-import>
+    </header>
+  </div>
+  <main class="fl-wrap" style="padding-top: 24px; padding-bottom: 40px;">
+    <div style="max-width: 440px; margin: 0 auto; display: flex; flex-direction: column; gap: 16px;">
+      <a class="fl-hot fl-card" href="{{ ticket }}" aria-label="Bản mẫu: mô phỏng đã xác nhận xong, mở vé" style="display: flex; flex-direction: column; align-items: center; text-align: center; gap: 14px; padding: 32px 24px 24px;">
+        <sc-if value="{{ isLate }}" hint-placeholder-val="{{ false }}">
+          <span class="fl-badge-icon" style="background: var(--warning-soft); color: var(--warning);"><x-import component-from-global-scope="Cinema.Icon" name="hourglass" size="{{ i30 }}"></x-import></span>
+          <h1 class="fl-h2" style="font-size: 20px; line-height: 26px;">Thanh toán đang được xác nhận</h1>
+          <p class="fl-p">Vé sẽ hiện ở đây ngay khi có kết quả. Bạn cũng có thể tra cứu bằng mã đơn bên dưới.</p>
+        </sc-if>
+        <sc-if value="{{ notLate }}" hint-placeholder-val="{{ true }}">
+          <span class="fl-badge-icon" style="background: var(--brand-soft); color: var(--brand-ink);"><x-import component-from-global-scope="Cinema.Icon" name="loader-circle" size="{{ i30 }}" class-name="cb-spin"></x-import></span>
+          <h1 class="fl-h2" style="font-size: 20px; line-height: 26px;">Đang xác nhận thanh toán…</h1>
+          <p class="fl-p">Thường chỉ mất vài giây. Bạn đừng đóng trang này nhé.</p>
+        </sc-if>
+        <dl class="fl-dl" style="width: 100%; margin-top: 8px; padding-top: 16px; border-top: 1px dashed var(--line-strong); text-align: left;">
+          <dt>Mã đơn</dt><dd style="font-family: var(--font-mono); font-weight: 600; letter-spacing: 0.04em;">MX-7K3Q9P</dd>
+          <dt>Phim</dt><dd>Hành Tinh Cuối Cùng · 19:30</dd>
+          <dt>Ghế</dt><dd>F7, F8</dd>
+          <dt>Số tiền</dt><dd>190.000 ₫</dd>
+        </dl>
+      </a>
+      <sc-if value="{{ isLate }}" hint-placeholder-val="{{ false }}">
+        <x-import component-from-global-scope="Cinema.Button" variant="secondary" size="lg" block="{{ yes }}" icon="search" href="{{ lookup }}">Tra cứu vé bằng mã đơn</x-import>
+      </sc-if>
+    </div>
+  </main>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"device":{"editor":"enum","options":["phone","desktop"],"default":"phone"},"late":{"editor":"boolean","default":false},"$preview":{"width":390,"height":844}}'>
+class Component extends DCLogic {
+  renderVals() {
+    const desk = this.props.device === 'desktop';
+    const L = (n) => 'd2-' + n + (desk ? '-desktop' : '') + '.dc.html';
+    const late = !!this.props.late;
+    return {
+      minH: desk ? '900px' : '844px',
+      isLate: late, notLate: !late, i30: 30, yes: true,
+      ticket: L('Ticket'), lookup: L('Lookup'),
+    };
+  }
+}
+</script>
+</body>
+</html>
