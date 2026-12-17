@@ -24,7 +24,11 @@
                 "input": "projects/booking-web/public"
               }
             ],
-            "styles": ["projects/booking-web/src/styles.css"]
+            "styles": [
+              "projects/ui/styles/tokens.css",
+              "projects/ui/styles/bundle.css",
+              "projects/booking-web/src/styles.css"
+            ]
           },
           "configurations": {
             "production": {
@@ -72,7 +76,10 @@
         "lint": {
           "builder": "@angular-eslint/builder:lint",
           "options": {
-            "lintFilePatterns": ["projects/booking-web/**/*.ts", "projects/booking-web/**/*.html"],
+            "lintFilePatterns": [
+              "projects/booking-web/**/*.ts",
+              "projects/booking-web/**/*.html"
+            ],
             "eslintConfig": "projects/booking-web/eslint.config.js"
           }
         }
@@ -96,7 +103,11 @@
                 "input": "projects/cinema-admin/public"
               }
             ],
-            "styles": ["projects/cinema-admin/src/styles.css"]
+            "styles": [
+              "projects/ui/styles/tokens.css",
+              "projects/ui/styles/bundle.css",
+              "projects/cinema-admin/src/styles.css"
+            ]
           },
           "configurations": {
             "production": {
@@ -171,7 +182,11 @@
                 "input": "projects/platform-admin/public"
               }
             ],
-            "styles": ["projects/platform-admin/src/styles.css"]
+            "styles": [
+              "projects/ui/styles/tokens.css",
+              "projects/ui/styles/bundle.css",
+              "projects/platform-admin/src/styles.css"
+            ]
           },
           "configurations": {
             "production": {
@@ -255,7 +270,10 @@
         "lint": {
           "builder": "@angular-eslint/builder:lint",
           "options": {
-            "lintFilePatterns": ["projects/ui/**/*.ts", "projects/ui/**/*.html"],
+            "lintFilePatterns": [
+              "projects/ui/**/*.ts",
+              "projects/ui/**/*.html"
+            ],
             "eslintConfig": "projects/ui/eslint.config.js"
           }
         }
@@ -288,7 +306,10 @@
         "lint": {
           "builder": "@angular-eslint/builder:lint",
           "options": {
-            "lintFilePatterns": ["projects/seat-map/**/*.ts", "projects/seat-map/**/*.html"],
+            "lintFilePatterns": [
+              "projects/seat-map/**/*.ts",
+              "projects/seat-map/**/*.html"
+            ],
             "eslintConfig": "projects/seat-map/eslint.config.js"
           }
         }
@@ -321,7 +342,10 @@
         "lint": {
           "builder": "@angular-eslint/builder:lint",
           "options": {
-            "lintFilePatterns": ["projects/api-client/**/*.ts", "projects/api-client/**/*.html"],
+            "lintFilePatterns": [
+              "projects/api-client/**/*.ts",
+              "projects/api-client/**/*.html"
+            ],
             "eslintConfig": "projects/api-client/eslint.config.js"
           }
         }
@@ -354,7 +378,10 @@
         "lint": {
           "builder": "@angular-eslint/builder:lint",
           "options": {
-            "lintFilePatterns": ["projects/realtime/**/*.ts", "projects/realtime/**/*.html"],
+            "lintFilePatterns": [
+              "projects/realtime/**/*.ts",
+              "projects/realtime/**/*.html"
+            ],
             "eslintConfig": "projects/realtime/eslint.config.js"
           }
         }
