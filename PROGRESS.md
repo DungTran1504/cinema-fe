@@ -6,9 +6,13 @@
 - [x] Workspace Angular `cinema-fe`: app booking-web, cinema-admin, platform-admin; lib ui, seat-map, api-client, realtime
 
 ## Bước 1 — Token và phông
-- [ ] `tokens.css` + fonts là style toàn cục của 3 app; theme mặc định đúng từng app
-- [ ] `brand.ts` (deriveBrand, applyBrand) + unit test 2 rạp mẫu
-- [ ] Pipe `vnd`, `duration`, `dayLabel`, `clock`
+- [x] `tokens.css` + fonts là style toàn cục của 3 app; theme mặc định đúng từng app
+- [x] `brand.ts` (deriveBrand, applyBrand) + unit test 2 rạp mẫu
+- [x] Pipe `vnd`, `duration`, `dayLabel`, `clock`
+  - Thêm pipe `time` (giờ suất chiếu `19:30`), ngoài 4 pipe của bộ bàn giao.
+  - Mọi ngày giờ tính theo giờ Việt Nam (UTC+7 cố định), không theo múi giờ của máy; `npm run test:tz` chạy lại test ở giờ Mỹ để bắt lỗi này.
+  - `clock` làm tròn lên số giây lẻ (vừa giữ ghế hiện `10:00`), âm thì `00:00`.
+  - `applyBrand` bỏ qua màu không hợp lệ (không ghi biến CSS, trả `null`).
 
 ## Bước 2 — Component nền tảng (lib ui)
 - [ ] Icon, Button, TextField, Select, Switch, Tabs
