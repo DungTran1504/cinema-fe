@@ -19,3 +19,6 @@ export * from './lib/overlay/modal';
 export * from './lib/overlay/dialog';
 export * from './lib/overlay/drawer';
 export * from './lib/overlay/bottom-sheet';
+export * from './lib/toast/toast.service';
+export * from './lib/toast/toast';
+export * from './lib/toast/toast-region';
