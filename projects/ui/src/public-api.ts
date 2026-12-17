@@ -11,3 +11,7 @@ export * from './lib/switch/switch';
 export * from './lib/tabs/tabs';
 export * from './lib/badge/status-badge';
 export * from './lib/rating/age-rating';
+export * from './lib/slots';
+export * from './lib/state/skeleton';
+export * from './lib/state/empty-state';
+export * from './lib/state/error-state';
