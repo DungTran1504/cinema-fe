@@ -1,0 +1,62 @@
+# PROGRESS — giao diện cinema-fe
+
+Đánh dấu `[x]` khi xong và đã so với ảnh trong `docs/design/screens/`. Ghi chênh lệch còn lại ngay dưới mục.
+
+## Bước 0 — Workspace
+- [ ] Workspace Angular `cinema-fe`: app booking-web, cinema-admin, platform-admin; lib ui, seat-map, api-client, realtime
+
+## Bước 1 — Token và phông
+- [ ] `tokens.css` + fonts là style toàn cục của 3 app; theme mặc định đúng từng app
+- [ ] `brand.ts` (deriveBrand, applyBrand) + unit test 2 rạp mẫu
+- [ ] Pipe `vnd`, `duration`, `dayLabel`, `clock`
+
+## Bước 2 — Component nền tảng (lib ui)
+- [ ] Icon, Button, TextField, Select, Switch, Tabs
+- [ ] StatusBadge, AgeRating, Skeleton, EmptyState, ErrorState
+- [ ] Toast, Dialog, Drawer, BottomSheet, BrandScope
+- [ ] Trang `/_ds` hiển thị mọi biến thể (dark + light)
+
+## Bước 3 — Sơ đồ ghế (lib seat-map)
+- [ ] Seat, SeatLegend
+- [ ] SeatMap chế độ khách: vừa khung, phóng/kéo, bản đồ thu nhỏ, phím mũi tên, aria-live
+- [ ] Hiệu ứng realtime: nhấp sáng 300ms, rung + toast khi 409, dải đang kết nối lại
+- [ ] SeatMap chế độ thu ngân (kéo chọn vùng, online/quầy giữ) và trình vẽ (onPaint, selection)
+- [ ] HoldTimer (2:00 cảnh báo, 0:30 nhấn mạnh, hết giờ), SummaryBar, LiveIndicator
+
+## Bước 4 — booking-web (điện thoại 390 + máy tính 1440)
+- [ ] 1 · Trang chủ rạp (+ đang tải, ngày không có suất)
+- [ ] 2 · Chi tiết phim
+- [ ] 3 · Chọn ghế (+ đang kết nối lại, rạp Hải Đăng)
+- [ ] 4 · Thông tin & thanh toán
+- [ ] Cổng thanh toán thử nghiệm (payment-mock)
+- [ ] 5 · Đang xác nhận (+ quá 30 giây)
+- [ ] 6 · Vé điện tử
+- [ ] 7 · Thanh toán thất bại / đã hủy
+- [ ] 8 · Không giữ được ghế
+- [ ] 9 · Tra cứu vé
+- [ ] 10 · Trạng thái đặc biệt (ngừng bán, hết vé, tạm ngưng online, không tìm thấy rạp, lỗi mạng)
+
+## Bước 5 — Quầy và cửa phòng chiếu
+- [ ] Bán tại quầy 1366×768 và 1920×1080 (tiền mặt, thẻ, đã thanh toán)
+- [ ] Vé in 80 mm
+- [ ] Soát vé: đang quét, hợp lệ, 4 lý do không hợp lệ, nhập mã tay
+
+## Bước 6 — cinema-admin (1440)
+- [ ] Khung chung: thanh bên theo vai trò, thanh trên
+- [ ] Đăng nhập
+- [ ] Tổng quan
+- [ ] Lịch chiếu (+ tạo suất, trùng giờ, mở bán hàng loạt)
+- [ ] Phim (+ sửa)
+- [ ] Cụm rạp & Phòng chiếu
+- [ ] Trình vẽ sơ đồ ghế (+ phòng mới)
+- [ ] Bảng giá
+- [ ] Đơn hàng (+ ngăn kéo chi tiết)
+- [ ] Nhân viên (+ mời)
+- [ ] Cài đặt rạp (xem trước màu)
+- [ ] Trạng thái chung: đang tải, trống, lỗi, mất mạng, không có quyền, hết phiên, kết nối lại
+
+## Bước 7 — platform-admin và nút vặn sự cố
+- [ ] Danh sách rạp
+- [ ] Tạo rạp mới (kiểm tên miền con)
+- [ ] Chi tiết rạp (merchant, khóa/mở)
+- [ ] Nút vặn sự cố (payment-mock)

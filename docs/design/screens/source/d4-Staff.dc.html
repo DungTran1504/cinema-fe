@@ -1,0 +1,115 @@
+<!doctype html>
+<html lang="vi">
+<head>
+<meta charset="utf-8">
+<title>Nhân viên</title>
+<script src="./support.js"></script>
+<link rel="stylesheet" href="cinema-tokens.css">
+<link rel="stylesheet" href="ds/cinema/components/bundle.css">
+<script src="ds/cinema/components/bundle.js"></script>
+<link rel="stylesheet" href="admin.css">
+</head>
+<body>
+<x-dc>
+<helmet>
+<style>
+body{margin:0}
+</style>
+</helmet>
+<div class="ad" data-theme="light" style="--ad-h: 900px;">
+  <dc-import name="d4-Nav" active="staff" hint-size="240px,900px"></dc-import>
+  <div class="ad-main" style="position: relative;">
+    <dc-import name="d4-Top" hint-size="100%,64px"></dc-import>
+    <main class="ad-page">
+      <div class="ad-head">
+        <div class="ad-col" style="gap: 2px;">
+          <h1 class="ad-h1">Nhân viên</h1>
+          <p class="ad-sub">Mỗi người một tài khoản. Vai trò quyết định menu họ thấy; cụm rạp quyết định dữ liệu họ được xem.</p>
+        </div>
+        <span class="ad-spacer"></span>
+        <x-import component-from-global-scope="Cinema.Button" variant="primary" icon="plus" onClick="{{ openInvite }}">Mời nhân viên</x-import>
+      </div>
+      <section class="ad-card" style="overflow: hidden;">
+        <x-import component-from-global-scope="Cinema.DataTable" columns="{{ cols }}" rows="{{ rows }}" caption="Danh sách nhân viên"></x-import>
+      </section>
+      <div class="ad-grid4">
+        <sc-for list="{{ roles }}" as="r" hint-placeholder-count="4">
+          <div class="ad-card ad-pad ad-col" style="gap: 6px; padding: 16px; align-items: flex-start;">
+            <x-import component-from-global-scope="Cinema.StatusBadge" tone="{{ r.tone }}" icon="{{ r.icon }}">{{ r.name }}</x-import>
+            <span class="ad-cap" style="color: var(--ink);">{{ r.sees }}</span>
+          </div>
+        </sc-for>
+      </div>
+    </main>
+    <sc-if value="{{ invite }}" hint-placeholder-val="{{ false }}">
+      <x-import component-from-global-scope="Cinema.Dialog" contained="{{ yes }}" icon="users" title="Mời nhân viên" description="Người được mời nhận email có đường dẫn đặt mật khẩu, hiệu lực 48 giờ." on-close="{{ closeInvite }}" actions="{{ inviteActions }}">
+        <div style="display: flex; flex-direction: column; gap: 14px; text-align: left; margin-top: 4px;">
+          <x-import component-from-global-scope="Cinema.TextField" label="Email" type="email" default-value="duyen.le@example.com" prefix="icon:user"></x-import>
+          <div class="ad-col" style="gap: 8px;">
+            <span style="font-weight: 600;">Vai trò</span>
+            <div role="radiogroup" aria-label="Vai trò" style="display: grid; grid-template-columns: 1fr 1fr; gap: 8px;">
+              <sc-for list="{{ rolePicks }}" as="r" hint-placeholder-count="4">
+                <button type="button" class="ad-pick" role="radio" aria-checked="{{ r.on }}" onClick="{{ r.pick }}"><b>{{ r.name }}</b><span class="ad-cap">{{ r.short }}</span></button>
+              </sc-for>
+            </div>
+          </div>
+          <div class="ad-col" style="gap: 8px;">
+            <span style="font-weight: 600;">Cụm rạp</span>
+            <div class="ad-row" style="gap: 8px;">
+              <sc-for list="{{ clusterPicks }}" as="c" hint-placeholder-count="2">
+                <button type="button" class="ad-pick" role="checkbox" aria-checked="{{ c.on }}" onClick="{{ c.pick }}" style="flex-direction: row; align-items: center; gap: 8px;"><x-import component-from-global-scope="Cinema.Icon" name="{{ c.icon }}" size="{{ i16 }}"></x-import>{{ c.name }}</button>
+              </sc-for>
+            </div>
+          </div>
+        </div>
+      </x-import>
+    </sc-if>
+  </div>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"invite":{"editor":"boolean","default":false},"$preview":{"width":1440,"height":900}}'>
+class Component extends DCLogic {
+  renderVals() {
+    const C = window.Cinema, R = window.React, h = R.createElement, st = this.state || {};
+    const set = (p) => this.setState(Object.assign({}, st, p));
+    const ROLE = { owner: ['brand', 'building-2', 'Chủ rạp'], manager: ['info', 'calendar-clock', 'Quản lý cụm'], cashier: ['neutral', 'store', 'Thu ngân'], gate: ['neutral', 'scan-line', 'Soát vé'] };
+    const P = (id, name, email, role, cluster, status, last) => ({ id, name, email, role, cluster, status, last });
+    const rows = [
+      P('1', 'Lâm Hà', 'ha.lam@example.com', 'owner', 'Mọi cụm', 'active', 'Đang trực tuyến'),
+      P('2', 'Trần Quốc Việt', 'viet.tran@example.com', 'manager', 'Mây Xanh Quận 1', 'active', '18:40 hôm nay'),
+      P('3', 'Ngọc Anh', 'ngocanh@example.com', 'cashier', 'Mây Xanh Quận 1', 'active', 'Đang trực tuyến · Quầy 2'),
+      P('4', 'Phạm Thu Hằng', 'hang.pham@example.com', 'cashier', 'Mây Xanh Thủ Đức', 'active', '17:05 hôm nay'),
+      P('5', 'Trương Hải', 'hai.truong@example.com', 'gate', 'Mây Xanh Quận 1', 'active', 'Đang trực tuyến · Cửa 1'),
+      P('6', '—', 'duyen.le@example.com', 'gate', 'Mây Xanh Thủ Đức', 'invited', 'Mời lúc 10:12, hết hạn sau 31 giờ'),
+    ];
+    const initials = (n) => n.split(' ').slice(-2).map((w) => w[0]).join('');
+    const cols = [
+      { key: 'name', header: 'Nhân viên', render: (r) => h('span', { className: 'ad-row', style: { gap: 10 } }, h('span', { className: 'ad-avatar', 'aria-hidden': true }, r.name === '—' ? '?' : initials(r.name)), h('span', { className: 'ad-col', style: { gap: 0 } }, h('b', null, r.name === '—' ? 'Chưa nhận lời mời' : r.name), h('span', { className: 'ad-cap' }, r.email))) },
+      { key: 'role', header: 'Vai trò', width: 170, render: (r) => h(C.StatusBadge, { tone: ROLE[r.role][0], icon: ROLE[r.role][1] }, ROLE[r.role][2]) },
+      { key: 'cluster', header: 'Cụm rạp', width: 190, render: (r) => r.cluster },
+      { key: 'status', header: 'Trạng thái', width: 160, render: (r) => r.status === 'invited' ? h(C.StatusBadge, { tone: 'warning', icon: 'clock' }, 'Đã mời') : h(C.StatusBadge, { status: 'active' }) },
+      { key: 'last', header: 'Hoạt động', width: 230, muted: true, render: (r) => r.last },
+      { key: 'act', header: h('span', { className: 'cb-sr' }, 'Thao tác'), width: 120, align: 'right', render: (r) => r.status === 'invited' ? h(C.Button, { variant: 'ghost', size: 'sm' }, 'Gửi lại') : h(C.Button, { variant: 'ghost', size: 'sm', icon: 'pencil' }, 'Sửa') },
+    ];
+    const role = st.role || 'gate';
+    const cl = st.cl || { td: true };
+    const invite = st.invite ?? (this.props.invite ?? false);
+    return {
+      cols, rows,
+      roles: [
+        { tone: 'brand', icon: 'building-2', name: 'Chủ rạp', sees: 'Mọi màn, mọi cụm, cài đặt và nhân viên.' },
+        { tone: 'info', icon: 'calendar-clock', name: 'Quản lý cụm', sees: 'Lịch chiếu, phòng, giá, đơn hàng của cụm được giao.' },
+        { tone: 'neutral', icon: 'store', name: 'Thu ngân', sees: 'Chỉ Bán tại quầy và đơn của mình.' },
+        { tone: 'neutral', icon: 'scan-line', name: 'Soát vé', sees: 'Chỉ màn Soát vé trên điện thoại.' },
+      ],
+      invite, openInvite: () => set({ invite: true }), closeInvite: () => set({ invite: false }),
+      rolePicks: [['owner', 'Chủ rạp', 'Toàn quyền'], ['manager', 'Quản lý cụm', 'Vận hành cụm được giao'], ['cashier', 'Thu ngân', 'Bán tại quầy'], ['gate', 'Soát vé', 'Quét vé ở cửa phòng']].map(([id, name, short]) => ({ name, short, on: role === id, pick: () => set({ role: id }) })),
+      clusterPicks: [['q1', 'Mây Xanh Quận 1'], ['td', 'Mây Xanh Thủ Đức']].map(([id, name]) => ({ name, on: !!cl[id], icon: cl[id] ? 'check' : 'plus', pick: () => set({ cl: Object.assign({}, cl, { [id]: !cl[id] }) }) })),
+      inviteActions: h(R.Fragment, null, h(C.Button, { variant: 'ghost', onClick: () => set({ invite: false }) }, 'Hủy'), h(C.Button, { variant: 'primary', icon: 'arrow-right', onClick: () => set({ invite: false }) }, 'Gửi lời mời')),
+      yes: true, i16: 16,
+    };
+  }
+}
+</script>
+</body>
+</html>

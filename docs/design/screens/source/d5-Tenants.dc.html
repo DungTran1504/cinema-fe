@@ -1,0 +1,76 @@
+<!doctype html>
+<html lang="vi">
+<head>
+<meta charset="utf-8">
+<title>Danh sách rạp</title>
+<script src="./support.js"></script>
+<link rel="stylesheet" href="cinema-tokens.css">
+<link rel="stylesheet" href="ds/cinema/components/bundle.css">
+<script src="ds/cinema/components/bundle.js"></script>
+<link rel="stylesheet" href="admin.css">
+<link rel="stylesheet" href="platform.css">
+</head>
+<body>
+<x-dc>
+<helmet>
+<style>
+body{margin:0}
+</style>
+</helmet>
+<div class="ad pf" data-theme="light" style="--ad-h: 900px;">
+  <dc-import name="d5-Nav" active="tenants" hint-size="240px,900px"></dc-import>
+  <div class="ad-main">
+    <dc-import name="d5-Top" hint-size="100%,64px"></dc-import>
+    <main class="ad-page">
+      <div class="ad-head">
+        <div class="ad-col" style="gap: 2px;">
+          <h1 class="ad-h1">Rạp</h1>
+          <p class="ad-sub">Mỗi rạp là một tenant: trang bán vé riêng ở tên miền con, dữ liệu tách biệt.</p>
+        </div>
+        <span class="ad-spacer"></span>
+        <x-import component-from-global-scope="Cinema.Button" variant="primary" icon="plus" href="d5-TenantNew.dc.html">Tạo rạp mới</x-import>
+      </div>
+      <div class="ad-grid4">
+        <x-import component-from-global-scope="Cinema.StatCard" label="Rạp đang hoạt động" icon="building-2" value="3 / 4" hint="1 rạp đang khóa"></x-import>
+        <x-import component-from-global-scope="Cinema.StatCard" label="Vé tháng 12" icon="ticket" value="18.940" delta="{{ up }}" hint="so với cùng kỳ tháng 11"></x-import>
+        <x-import component-from-global-scope="Cinema.StatCard" label="Thanh toán lỗi 24 giờ" icon="credit-card" value="0,8%" hint="27 / 3.412 giao dịch"></x-import>
+        <a class="ad-hot ad-card ad-pad" href="#grafana" style="display: flex; flex-direction: column; gap: 8px; justify-content: space-between;">
+          <span class="ad-row" style="gap: 8px; font-weight: 600; color: var(--ink-muted);"><x-import component-from-global-scope="Cinema.Icon" name="trending-up" size="{{ i16 }}"></x-import>Tình trạng hệ thống</span>
+          <b style="font-size: 18px; line-height: 24px;">Mở Grafana</b>
+          <span class="ad-cap">Độ trễ, lỗi, WebSocket đang mở, tải từng service</span>
+        </a>
+      </div>
+      <section class="ad-card" style="overflow: hidden;">
+        <x-import component-from-global-scope="Cinema.DataTable" columns="{{ cols }}" rows="{{ rows }}" caption="Danh sách rạp"></x-import>
+      </section>
+    </main>
+  </div>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":1440,"height":900}}'>
+class Component extends DCLogic {
+  renderVals() {
+    const C = window.Cinema, R = window.React, h = R.createElement;
+    const T = (id, name, sub, color, status, clusters, tickets, since) => ({ id, name, sub, color, status, clusters, tickets, since });
+    const rows = [
+      T('mx', 'Rạp Mây Xanh', 'mayxanh', '#2f80ed', 'active', 2, 12480, '02/11/2026'),
+      T('hd', 'Rạp Hải Đăng', 'haidang', '#f2542d', 'active', 1, 3215, '18/11/2026'),
+      T('ps', 'Rạp Phù Sa', 'phusa', '#12a594', 'active', 1, 3245, '25/11/2026'),
+      T('dt', 'Rạp Đồi Thông', 'doithong', '#8e4ec6', 'locked', 1, 0, '28/11/2026'),
+    ];
+    const initials = (n) => n.replace('Rạp ', '').split(' ').map((w) => w[0]).join('').toUpperCase();
+    const cols = [
+      { key: 'name', header: 'Rạp', render: (r) => h('span', { className: 'ad-row', style: { gap: 10 } }, h('span', { className: 'pf-tenant', style: { background: r.color }, 'aria-hidden': true }, initials(r.name)), h('b', null, r.name)) },
+      { key: 'sub', header: 'Tên miền con', width: 260, render: (r) => h('span', { className: 'ad-mono', style: { fontSize: 13 } }, r.sub + '.«tên-miền»') },
+      { key: 'st', header: 'Trạng thái', width: 170, render: (r) => h(C.StatusBadge, { status: r.status }) },
+      { key: 'cl', header: 'Số cụm', width: 100, align: 'right', render: (r) => String(r.clusters) },
+      { key: 'tk', header: 'Vé tháng này', width: 140, align: 'right', render: (r) => r.tickets.toLocaleString('vi-VN') },
+      { key: 'since', header: 'Tạo ngày', width: 130, render: (r) => h('span', { className: 'ad-num' }, r.since) },
+      { key: 'act', header: h('span', { className: 'cb-sr' }, 'Thao tác'), width: 110, align: 'right', render: (r) => h(C.Button, { variant: 'ghost', size: 'sm', iconRight: 'chevron-right', href: 'd5-Tenant.dc.html' }, 'Xem') },
+    ];
+    return { cols, rows, up: { value: '9%', direction: 'up' }, i16: 16 };
+  }
+}
+</script>
+</body>
+</html>

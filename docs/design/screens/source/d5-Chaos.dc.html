@@ -1,0 +1,128 @@
+<!doctype html>
+<html lang="vi">
+<head>
+<meta charset="utf-8">
+<title>Nút vặn sự cố thanh toán</title>
+<script src="./support.js"></script>
+<link rel="stylesheet" href="cinema-tokens.css">
+<link rel="stylesheet" href="ds/cinema/components/bundle.css">
+<script src="ds/cinema/components/bundle.js"></script>
+<link rel="stylesheet" href="admin.css">
+<link rel="stylesheet" href="platform.css">
+</head>
+<body>
+<x-dc>
+<helmet>
+<style>
+body{margin:0}
+</style>
+</helmet>
+<div class="kx" data-theme="dark" style="--kx-h: 920px;">
+  <header class="kx-top">
+    <span style="color: var(--warning);"><x-import component-from-global-scope="Cinema.Icon" name="webhook" size="{{ i22 }}"></x-import></span>
+    <div class="ad-col" style="gap: 0;"><b style="font-size: 16px;">Nút vặn sự cố</b><span class="ad-cap">Cổng thanh toán thử nghiệm · chỉ dùng khi chạy thí nghiệm</span></div>
+    <span class="kx-mono" style="padding: 4px 8px; border-radius: 6px; background: var(--surface-sunken); border: 1px solid var(--line);">pay.«tên-miền»</span>
+    <span class="ad-spacer"></span>
+    <x-import component-from-global-scope="Cinema.Button" variant="ghost" size="sm" icon="arrow-left" href="d5-Tenants.dc.html">Về quản trị nền tảng</x-import>
+  </header>
+  <main class="kx-page">
+    <sc-if value="{{ anyOn }}" hint-placeholder-val="{{ true }}">
+      <div class="kx-alarm" role="alert">
+        <x-import component-from-global-scope="Cinema.Icon" name="triangle-alert" size="{{ i22 }}"></x-import>
+        <span style="flex: 1;"><b>Đang bật {{ onCount }} sự cố</b> — {{ onText }}. Mọi giao dịch mới của mọi rạp đều bị ảnh hưởng.</span>
+        <button type="button" onClick="{{ allOff }}" style="height: 36px; padding: 0 14px; border-radius: var(--radius-md); border: 2px solid currentColor; background: transparent; color: inherit; font: 700 14px/1 var(--font-sans); cursor: pointer;">Tắt hết</button>
+      </div>
+    </sc-if>
+    <sc-if value="{{ allCalm }}" hint-placeholder-val="{{ false }}">
+      <div class="kx-calm" role="status"><span style="color: var(--success);"><x-import component-from-global-scope="Cinema.Icon" name="circle-check" size="{{ i20 }}"></x-import></span>Không bật sự cố nào. Cổng trả kết quả ngay và gửi webhook đúng một lần.</div>
+    </sc-if>
+    <div class="kx-grid">
+      <section class="{{ k.delay }}" aria-labelledby="k1">
+        <div class="ad-row"><h2 id="k1">Độ trễ webhook</h2><span class="kx-val">{{ delayText }}</span></div>
+        <input class="kx-range" type="range" min="0" max="30000" step="500" value="{{ delay }}" onChange="{{ setDelay }}" aria-labelledby="k1">
+        <div class="kx-scale"><span>0</span><span>15.000</span><span>30.000 ms</span></div>
+        <span class="ad-cap">Thử: màn “Đang xác nhận” khi tiền về chậm hơn 30 giây.</span>
+      </section>
+      <section class="{{ k.fail }}" aria-labelledby="k2">
+        <div class="ad-row"><h2 id="k2">Tỉ lệ thất bại</h2><span class="kx-val">{{ fail }}%</span></div>
+        <input class="kx-range" type="range" min="0" max="100" step="5" value="{{ fail }}" onChange="{{ setFail }}" aria-labelledby="k2">
+        <div class="kx-scale"><span>0%</span><span>50%</span><span>100%</span></div>
+        <span class="ad-cap">Thử: ghế được nhả đúng lúc, khách thanh toán lại được.</span>
+      </section>
+      <section class="{{ k.dup }}" aria-labelledby="k3">
+        <div class="ad-row"><h2 id="k3">Số lần gửi trùng</h2><span class="kx-val">×{{ dup }}</span></div>
+        <div class="ad-row">
+          <div class="kx-step" role="group" aria-labelledby="k3">
+            <button type="button" aria-label="Giảm" onClick="{{ dupDown }}"><x-import component-from-global-scope="Cinema.Icon" name="minus" size="{{ i18 }}"></x-import></button>
+            <span>{{ dup }}</span>
+            <button type="button" aria-label="Tăng" onClick="{{ dupUp }}"><x-import component-from-global-scope="Cinema.Icon" name="plus" size="{{ i18 }}"></x-import></button>
+          </div>
+          <span class="ad-cap">1 = không trùng</span>
+        </div>
+        <span class="ad-cap">Thử: một đơn không bị xác nhận và phát vé hai lần.</span>
+      </section>
+      <sc-for list="{{ toggles }}" as="t" hint-placeholder-count="3">
+        <section class="{{ t.cls }}">
+          <div class="ad-row" style="align-items: flex-start;">
+            <x-import component-from-global-scope="Cinema.Switch" checked="{{ t.on }}" on-change="{{ t.flip }}" label="{{ t.label }}" description="{{ t.desc }}"></x-import>
+          </div>
+        </section>
+      </sc-for>
+    </div>
+    <section class="ad-card" style="overflow: hidden; background: var(--surface-raised);" aria-labelledby="kx-tx">
+      <div class="ad-cardhead"><h2 id="kx-tx" class="ad-h2">Giao dịch gần đây</h2><span class="ad-cap">kèm từng lần gửi webhook về hệ thống</span><span class="ad-spacer"></span><x-import component-from-global-scope="Cinema.LiveIndicator" status="live"></x-import></div>
+      <x-import component-from-global-scope="Cinema.DataTable" columns="{{ cols }}" rows="{{ rows }}" caption="Giao dịch gần đây và các lần gửi webhook"></x-import>
+    </section>
+  </main>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":1440,"height":920}}'>
+class Component extends DCLogic {
+  renderVals() {
+    const C = window.Cinema, R = window.React, h = R.createElement;
+    const st = Object.assign({ delay: 4000, fail: 20, dup: 2, drop: false, order: false, sig: false }, this.state || {});
+    const set = (p) => this.setState(Object.assign({}, st, p));
+    const n = (x) => x.toLocaleString('vi-VN');
+    const on = { delay: st.delay > 0, fail: st.fail > 0, dup: st.dup > 1, drop: st.drop, order: st.order, sig: st.sig };
+    const parts = [on.delay && 'trễ ' + n(st.delay) + ' ms', on.fail && 'thất bại ' + st.fail + '%', on.dup && 'gửi trùng ×' + st.dup, on.drop && 'mất webhook', on.order && 'sai thứ tự', on.sig && 'sai chữ ký'].filter(Boolean);
+    const cls = (k) => 'kx-knob' + (on[k] ? ' is-on' : '');
+    const tg = (k, label, desc) => ({ label, desc, on: st[k], flip: (v) => set({ [k]: typeof v === 'boolean' ? v : !st[k] }), cls: cls(k) });
+    const tries = (list) => h('span', { className: 'kx-tries' }, list.map(([k, t], i) => h('span', { key: i, className: 'kx-try is-' + k }, t)));
+    const tx = (id, time, who, amount, res, list) => ({ id, time, who, amount, res, list });
+    const rows = [
+      tx('PAY-48213', '19:04:36', 'Mây Xanh · MX-7K3Q9P', 190000, 'paid', [['ok', '#1 +4.012 ms · 200'], ['dup', '#2 +4.020 ms · 200 · trùng, đã bỏ qua']]),
+      tx('PAY-48207', '19:03:08', 'Hải Đăng · HD-2KQ81', 150000, 'failed', [['ok', '#1 +4.005 ms · 200 · báo thất bại']]),
+      tx('PAY-48206', '19:02:50', 'Mây Xanh · MX-9TR2LM', 75000, 'pending', [['', '#1 hẹn gửi lúc 19:02:54']]),
+      tx('PAY-48201', '19:01:33', 'Phù Sa · PS-77AZ', 225000, 'paid', [['bad', '#1 +4.001 ms · 503'], ['ok', '#2 +6.010 ms · 200 · gửi lại']]),
+      tx('PAY-48198', '18:59:10', 'Mây Xanh · MX-8F2KQ', 190000, 'late', [['ok', '#1 +16 phút · 200 · đơn đã hết hạn → hoàn tiền']]),
+      tx('PAY-48190', '18:57:02', 'Hải Đăng · HD-7MX20', 95000, 'paid', [['bad', '#1 · 401 · sai chữ ký'], ['ok', '#2 · 200 · chữ ký đúng']]),
+    ];
+    const RES = { paid: ['success', 'circle-check', 'Thành công'], failed: ['danger', 'circle-x', 'Thất bại'], pending: ['warning', 'clock', 'Chờ webhook'], late: ['info', 'rotate-ccw', 'Về trễ · đã hoàn'] };
+    const cols = [
+      { key: 'time', header: 'Lúc', width: 96, render: (r) => h('span', { className: 'kx-mono' }, r.time) },
+      { key: 'id', header: 'Giao dịch', width: 120, render: (r) => h('span', { className: 'kx-mono' }, r.id) },
+      { key: 'who', header: 'Rạp · đơn', width: 220, render: (r) => r.who },
+      { key: 'amount', header: 'Số tiền', width: 120, align: 'right', render: (r) => C.formatVND(r.amount) },
+      { key: 'res', header: 'Kết quả', width: 170, render: (r) => h(C.StatusBadge, { tone: RES[r.res][0], icon: RES[r.res][1] }, RES[r.res][2]) },
+      { key: 'list', header: 'Webhook gửi về', render: (r) => tries(r.list) },
+    ];
+    return {
+      delay: st.delay, delayText: n(st.delay) + ' ms', setDelay: (e) => set({ delay: +e.target.value }),
+      fail: st.fail, setFail: (e) => set({ fail: +e.target.value }),
+      dup: st.dup, dupDown: () => set({ dup: Math.max(1, st.dup - 1) }), dupUp: () => set({ dup: Math.min(5, st.dup + 1) }),
+      k: { delay: cls('delay'), fail: cls('fail'), dup: cls('dup') },
+      toggles: [
+        tg('drop', 'Mất webhook', 'Không gửi webhook nào. Thử: đối soát định kỳ tự phát hiện đơn đã trả tiền.'),
+        tg('order', 'Gửi sai thứ tự', '“Thất bại” đến sau “Thành công”. Thử: trạng thái đơn không bị lùi.'),
+        tg('sig', 'Sai chữ ký', 'Ký bằng khóa sai. Thử: hệ thống từ chối với mã 401, không phát vé.'),
+      ],
+      anyOn: parts.length > 0, allCalm: parts.length === 0, onCount: parts.length, onText: parts.join(' · '),
+      allOff: () => this.setState({ delay: 0, fail: 0, dup: 1, drop: false, order: false, sig: false }),
+      cols, rows,
+      i18: 18, i20: 20, i22: 22,
+    };
+  }
+}
+</script>
+</body>
+</html>

@@ -1,0 +1,126 @@
+<!doctype html>
+<html lang="vi">
+<head>
+<meta charset="utf-8">
+<title>Đơn hàng</title>
+<script src="./support.js"></script>
+<link rel="stylesheet" href="cinema-tokens.css">
+<link rel="stylesheet" href="ds/cinema/components/bundle.css">
+<script src="ds/cinema/components/bundle.js"></script>
+<link rel="stylesheet" href="admin.css">
+</head>
+<body>
+<x-dc>
+<helmet>
+<style>
+body{margin:0}
+</style>
+</helmet>
+<div class="ad" data-theme="light" style="--ad-h: 1020px;">
+  <dc-import name="d4-Nav" active="orders" hint-size="240px,900px"></dc-import>
+  <div class="ad-main" style="position: relative;">
+    <dc-import name="d4-Top" hint-size="100%,64px"></dc-import>
+    <main class="ad-page">
+      <div class="ad-head">
+        <div class="ad-col" style="gap: 2px;">
+          <h1 class="ad-h1">Đơn hàng</h1>
+          <p class="ad-sub">Mây Xanh Quận 1 · hôm nay 286 đơn, 612 vé</p>
+        </div>
+        <span class="ad-spacer"></span>
+        <x-import component-from-global-scope="Cinema.Button" variant="secondary" icon="download">Xuất CSV</x-import>
+      </div>
+      <section class="ad-card" style="overflow: hidden;">
+        <div class="ad-row ad-wrap" style="padding: 12px 16px; gap: 8px; border-bottom: 1px solid var(--line);">
+          <div style="width: 280px;"><x-import component-from-global-scope="Cinema.TextField" aria-label="Tìm đơn" placeholder="Mã đơn hoặc số điện thoại" prefix="icon:search" size="sm"></x-import></div>
+          <x-import component-from-global-scope="Cinema.FilterChip" label="Ngày" value="Hôm nay" pressed="{{ yes }}"></x-import>
+          <x-import component-from-global-scope="Cinema.FilterChip" label="Suất" value="Tất cả"></x-import>
+          <x-import component-from-global-scope="Cinema.FilterChip" label="Kênh" value="Online, Tại quầy"></x-import>
+          <x-import component-from-global-scope="Cinema.FilterChip" label="Trạng thái" value="Tất cả"></x-import>
+        </div>
+        <x-import component-from-global-scope="Cinema.DataTable" columns="{{ cols }}" rows="{{ rows }}" page="{{ one }}" page-size="{{ ten }}" total="{{ total }}" on-row-click="{{ open }}" selected-id="{{ sel }}" caption="Đơn hàng hôm nay"></x-import>
+      </section>
+    </main>
+    <sc-if value="{{ hasSel }}" hint-placeholder-val="{{ true }}">
+      <x-import component-from-global-scope="Cinema.Drawer" contained="{{ yes }}" width="{{ dw }}" title="Đơn MX-7K3Q9P" subtitle="Online · tạo lúc 19:02, T7 12/12/2026" on-close="{{ close }}" footer="{{ footer }}">
+        <div style="display: flex; flex-direction: column; gap: 20px;">
+          <div class="ad-row" style="gap: 8px;"><x-import component-from-global-scope="Cinema.StatusBadge" status="paid" size="lg"></x-import><x-import component-from-global-scope="Cinema.StatusBadge" status="online" size="lg"></x-import></div>
+          <section class="ad-col" style="gap: 8px;" aria-label="Khách">
+            <h3 class="ad-micro" style="margin: 0;">Khách</h3>
+            <dl class="ad-dl" style="grid-template-columns: 110px 1fr;"><dt>Họ tên</dt><dd>Nguyễn Minh Anh</dd><dt>Số điện thoại</dt><dd>0912 345 678</dd><dt>Email</dt><dd>minhanh@example.com</dd></dl>
+          </section>
+          <hr class="ad-rule">
+          <section class="ad-col" style="gap: 8px;" aria-label="Vé">
+            <h3 class="ad-micro" style="margin: 0;">Suất và vé</h3>
+            <span><b>Hành Tinh Cuối Cùng</b> · T13</span>
+            <span class="ad-cap" style="color: var(--ink);">19:30 · T7 12/12 · Phòng 3 · 2D Phụ đề</span>
+            <ul class="ad-list">
+              <li><b style="width: 44px;">F7</b><span class="ad-cap" style="flex: 1;">VIP · 95.000 ₫</span><x-import component-from-global-scope="Cinema.StatusBadge" status="not_checked"></x-import></li>
+              <li><b style="width: 44px;">F8</b><span class="ad-cap" style="flex: 1;">VIP · 95.000 ₫</span><x-import component-from-global-scope="Cinema.StatusBadge" status="not_checked"></x-import></li>
+            </ul>
+          </section>
+          <hr class="ad-rule">
+          <section class="ad-col" style="gap: 8px;" aria-label="Thanh toán">
+            <h3 class="ad-micro" style="margin: 0;">Thanh toán</h3>
+            <dl class="ad-dl" style="grid-template-columns: 110px 1fr;"><dt>Số tiền</dt><dd>190.000 ₫</dd><dt>Cổng</dt><dd>Cổng thanh toán thử nghiệm</dd><dt>Mã giao dịch</dt><dd class="ad-mono" style="font-size: 13px;">PAY-20261212-48213</dd></dl>
+          </section>
+          <hr class="ad-rule">
+          <section class="ad-col" style="gap: 10px;" aria-label="Lịch sử trạng thái">
+            <h3 class="ad-micro" style="margin: 0;">Lịch sử trạng thái</h3>
+            <ol class="ad-steps">
+              <sc-for list="{{ steps }}" as="s" hint-placeholder-count="4">
+                <li><span class="{{ s.dot }}"><x-import component-from-global-scope="Cinema.Icon" name="{{ s.icon }}" size="{{ i12 }}" stroke-width="{{ sw3 }}"></x-import></span><span class="ad-col" style="gap: 0;"><b>{{ s.title }}</b><span class="ad-cap ad-num">{{ s.time }} · {{ s.note }}</span></span></li>
+              </sc-for>
+            </ol>
+          </section>
+        </div>
+      </x-import>
+    </sc-if>
+  </div>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":1440,"height":1020}}'>
+class Component extends DCLogic {
+  renderVals() {
+    const C = window.Cinema, R = window.React, h = R.createElement, st = this.state || {};
+    const O = (id, time, name, phone, show, seats, ch, status, total) => ({ id, time, name, phone, show, seats, ch, status, total });
+    const rows = [
+      O('MX-7K3Q9P', '19:04', 'Nguyễn Minh Anh', '0912 345 678', '19:30 Hành Tinh Cuối Cùng', 'F7, F8', 'online', 'paid', 190000),
+      O('MX-Q2-0418', '19:13', '—', '—', '19:30 Hành Tinh Cuối Cùng', 'G9, G10', 'counter', 'paid', 190000),
+      O('MX-9TR2LM', '19:11', 'Trần Bảo Ngọc', '0987 112 334', '20:00 Bóng Đêm Thứ Bảy', 'D5', 'online', 'pending_payment', 75000),
+      O('MX-8F2KQ', '19:06', 'Lê Hoàng Phúc', '0903 556 120', '19:30 Hành Tinh Cuối Cùng', 'L4 (đôi)', 'online', 'paid_no_seat', 190000),
+      O('MX-5WQ7XA', '18:58', 'Phạm Thảo Vy', '0938 701 245', '19:45 Mùa Hè Ở Phố Cũ', 'C3, C4, C5', 'online', 'paid', 225000),
+      O('MX-Q1-0397', '18:51', '—', '—', '20:15 Biệt Đội Mèo Mây', 'E6, E7', 'counter', 'paid', 150000),
+      O('MX-2HN8VB', '18:44', 'Đỗ Gia Khang', '0977 830 516', '21:00 Hành Tinh Cuối Cùng', 'H10', 'online', 'expired', 95000),
+      O('MX-7Q1T8', '18:30', 'Vũ Thanh Tâm', '0916 448 902', '19:30 Hành Tinh Cuối Cùng', 'C5, C6', 'online', 'refunded', 150000),
+      O('MX-3PZ6KD', '18:22', 'Hồ Ngọc Lan', '0962 205 778', '20:00 Bóng Đêm Thứ Bảy', 'B2', 'online', 'cancelled', 75000),
+      O('MX-6YL4SE', '18:15', 'Ngô Tuấn Kiệt', '0909 663 451', '19:45 Mùa Hè Ở Phố Cũ', 'F1, F2', 'online', 'paid', 150000),
+    ];
+    const sel = st.sel === undefined ? 'MX-7K3Q9P' : st.sel;
+    const cols = [
+      { key: 'id', header: 'Mã đơn', width: 140, render: (r) => h('span', { className: 'ad-col', style: { gap: 0 } }, h('span', { className: 'ad-mono', style: { fontSize: 13 } }, r.id), h('span', { className: 'ad-cap ad-num' }, 'lúc ' + r.time)) },
+      { key: 'cust', header: 'Khách', width: 180, render: (r) => r.name === '—' ? h('span', { className: 'ad-cap' }, 'Khách tại quầy') : h('span', { className: 'ad-col', style: { gap: 0 } }, h('span', { style: { fontWeight: 600 } }, r.name), h('span', { className: 'ad-cap ad-num' }, r.phone)) },
+      { key: 'show', header: 'Suất', render: (r) => r.show },
+      { key: 'seats', header: 'Ghế', width: 110, render: (r) => h('b', null, r.seats) },
+      { key: 'ch', header: 'Kênh', width: 120, render: (r) => h(C.StatusBadge, { status: r.ch }) },
+      { key: 'st', header: 'Trạng thái', width: 220, render: (r) => h(C.StatusBadge, { status: r.status }) },
+      { key: 'total', header: 'Tổng', align: 'right', width: 110, render: (r) => C.formatVND(r.total) },
+    ];
+    const step = (title, time, note, kind, icon) => ({ title, time, note, dot: 'ad-steps__dot' + (kind ? ' is-' + kind : ''), icon });
+    return {
+      cols, rows, one: 1, ten: 10, total: 286, sel, hasSel: !!sel,
+      open: (r) => this.setState({ sel: r.id }), close: () => this.setState({ sel: null }),
+      dw: 460,
+      steps: [
+        step('Tạo đơn, giữ ghế F7, F8', '19:02:11', 'khách online', '', 'armchair'),
+        step('Chuyển sang cổng thanh toán', '19:02:58', 'số tiền 190.000 ₫', '', 'arrow-right'),
+        step('Cổng báo thanh toán thành công', '19:04:40', 'webhook lần 1, chữ ký hợp lệ', 'brand', 'webhook'),
+        step('Đã thanh toán, phát vé', '19:04:41', 'mã QR gửi ra trang vé', 'ok', 'check'),
+      ],
+      footer: h(R.Fragment, null, h(C.Button, { variant: 'danger', icon: 'rotate-ccw' }, 'Hủy và hoàn tiền'), h('span', { style: { flex: 1 } }), h(C.Button, { variant: 'secondary', icon: 'printer' }, 'In vé')),
+      yes: true, i12: 12, sw3: 3,
+    };
+  }
+}
+</script>
+</body>
+</html>

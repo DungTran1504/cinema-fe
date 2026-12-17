@@ -1,0 +1,81 @@
+<!doctype html>
+<html lang="vi">
+<head>
+<meta charset="utf-8">
+<title>Trạng thái đặc biệt của trang bán vé</title>
+<script src="./support.js"></script>
+<link rel="stylesheet" href="cinema-tokens.css">
+<link rel="stylesheet" href="ds/cinema/components/bundle.css">
+<script src="ds/cinema/components/bundle.js"></script>
+<link rel="stylesheet" href="flow.css">
+</head>
+<body>
+<x-dc>
+<helmet>
+<style>
+body{margin:0}
+</style>
+</helmet>
+<div class="fl" data-theme="dark" style="--fl-min-h: {{ minH }};">
+  <div class="fl-wrap">
+    <header class="fl-head">
+      <sc-if value="{{ hasCinema }}" hint-placeholder-val="{{ true }}">
+        <a class="fl-iconlink" href="{{ home }}" aria-label="Về trang chủ rạp">
+          <x-import component-from-global-scope="Cinema.Icon" name="chevron-left" size="{{ i22 }}"></x-import>
+        </a>
+        <x-import component-from-global-scope="Cinema.CinemaLogo" name="Rạp Mây Xanh" size="sm"></x-import>
+      </sc-if>
+      <sc-if value="{{ noCinema }}" hint-placeholder-val="{{ false }}">
+        <span style="font-size: 15px; line-height: 20px; font-weight: 800; letter-spacing: -0.01em;">«Tên nền tảng»</span>
+      </sc-if>
+    </header>
+  </div>
+  <main class="fl-wrap" style="padding-top: 24px; padding-bottom: 40px;">
+    <div class="fl-card" style="max-width: 480px; margin: 0 auto; padding: 0 0 8px;">
+      <sc-if value="{{ useError }}" hint-placeholder-val="{{ false }}">
+        <x-import component-from-global-scope="Cinema.ErrorState" kind="{{ errKind }}" title="{{ title }}" description="{{ desc }}" actions="{{ actions }}"></x-import>
+      </sc-if>
+      <sc-if value="{{ useEmpty }}" hint-placeholder-val="{{ true }}">
+        <x-import component-from-global-scope="Cinema.EmptyState" icon="{{ icon }}" title="{{ title }}" description="{{ desc }}" actions="{{ actions }}"></x-import>
+      </sc-if>
+      <sc-if value="{{ showAlt }}" hint-placeholder-val="{{ false }}">
+        <div role="group" aria-label="Suất khác còn vé hôm nay" style="display: flex; flex-direction: column; align-items: center; gap: 10px; padding: 0 24px 32px; margin-top: -24px;">
+          <span class="fl-micro">Còn vé hôm nay</span>
+          <div style="display: flex; flex-wrap: wrap; justify-content: center; gap: 8px;">
+            <x-import component-from-global-scope="Cinema.ShowtimeChip" time="20:15" format="3D · Lồng tiếng" seats-left="{{ s9 }}" capacity="{{ c120 }}"></x-import>
+            <x-import component-from-global-scope="Cinema.ShowtimeChip" time="21:45" format="2D · Phụ đề" seats-left="{{ s180 }}" capacity="{{ c207 }}"></x-import>
+          </div>
+        </div>
+      </sc-if>
+    </div>
+  </main>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"device":{"editor":"enum","options":["phone","desktop"],"default":"phone"},"kind":{"editor":"enum","options":["stopped","soldout","paused","notfound","network"],"default":"stopped"},"$preview":{"width":390,"height":844}}'>
+class Component extends DCLogic {
+  renderVals() {
+    const C = window.Cinema, R = window.React;
+    const desk = this.props.device === 'desktop';
+    const L = (n) => 'd2-' + n + (desk ? '-desktop' : '') + '.dc.html';
+    const kind = this.props.kind ?? 'stopped';
+    const btn = (variant, label, href, icon) => R.createElement(C.Button, { key: label, variant, href, icon, size: 'lg' }, label);
+    const K = {
+      stopped: { icon: 'lock', title: 'Suất này đã ngừng bán vé online', desc: 'Suất 19:30 · Hành Tinh Cuối Cùng đã đóng bán trên trang này. Bạn chọn suất khác, hoặc hỏi quầy của rạp nếu còn ghế.', actions: btn('primary', 'Xem suất khác', L('Movie')) },
+      soldout: { icon: 'ticket', title: 'Suất 19:30 đã hết vé', desc: 'Hành Tinh Cuối Cùng · Mây Xanh Quận 1 không còn ghế trống ở suất này.', alt: true },
+      paused: { icon: 'store', title: 'Rạp tạm ngưng bán vé online', desc: 'Rạp Mây Xanh đang tạm dừng bán vé trên trang này. Bạn vẫn mua được vé tại quầy của rạp.', actions: btn('secondary', 'Tra cứu vé đã mua', L('Lookup'), 'search') },
+      notfound: { err: 'notfound', title: 'Không tìm thấy rạp', desc: 'Địa chỉ này không khớp với rạp nào. Kiểm tra lại tên rạp trong đường dẫn, ví dụ mayxanh.«tên-miền».', noCinema: true },
+      network: { err: 'offline', title: 'Mất kết nối mạng', desc: 'Kiểm tra Wi-Fi hoặc dữ liệu di động rồi thử lại.', actions: btn('primary', 'Thử lại', undefined, 'refresh-cw') },
+    }[kind];
+    return {
+      minH: desk ? '900px' : '844px', i22: 22,
+      home: L('Home'),
+      hasCinema: !K.noCinema, noCinema: !!K.noCinema,
+      useError: !!K.err, useEmpty: !K.err, errKind: K.err,
+      icon: K.icon, title: K.title, desc: K.desc, actions: K.actions,
+      showAlt: !!K.alt, s9: 9, c120: 120, s180: 180, c207: 207,
+    };
+  }
+}
+</script>
+</body>
+</html>

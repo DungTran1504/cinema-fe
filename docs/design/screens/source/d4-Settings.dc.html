@@ -1,0 +1,117 @@
+<!doctype html>
+<html lang="vi">
+<head>
+<meta charset="utf-8">
+<title>Cài đặt rạp</title>
+<script src="./support.js"></script>
+<link rel="stylesheet" href="cinema-tokens.css">
+<link rel="stylesheet" href="ds/cinema/components/bundle.css">
+<script src="ds/cinema/components/bundle.js"></script>
+<link rel="stylesheet" href="admin.css">
+</head>
+<body>
+<x-dc>
+<helmet>
+<style>
+body{margin:0}
+</style>
+</helmet>
+<div class="ad" data-theme="light" style="--ad-h: 960px;">
+  <dc-import name="d4-Nav" active="settings" hint-size="240px,900px"></dc-import>
+  <div class="ad-main">
+    <dc-import name="d4-Top" hint-size="100%,64px"></dc-import>
+    <main class="ad-page">
+      <div class="ad-head">
+        <div class="ad-col" style="gap: 2px;">
+          <h1 class="ad-h1">Cài đặt rạp</h1>
+          <p class="ad-sub">Áp dụng cho trang bán vé của mọi cụm thuộc Rạp Mây Xanh.</p>
+        </div>
+        <span class="ad-spacer"></span>
+        <x-import component-from-global-scope="Cinema.Button" variant="primary" icon="check">Lưu cài đặt</x-import>
+      </div>
+      <div style="display: grid; grid-template-columns: minmax(0, 1fr) 430px; gap: 20px; align-items: start;">
+        <div class="ad-col" style="gap: 16px;">
+          <section class="ad-card" aria-labelledby="st-brand">
+            <div class="ad-cardhead"><h2 id="st-brand" class="ad-h2">Thương hiệu</h2></div>
+            <div class="ad-col" style="gap: 18px; padding: 20px;">
+              <div class="ad-row" style="gap: 16px;">
+                <span style="display: grid; place-items: center; width: 64px; height: 64px; border-radius: var(--radius-lg); background: {{ b.brand }}; color: {{ b.onBrand }}; font-weight: 800; font-size: 22px;">MX</span>
+                <div class="ad-col" style="gap: 4px; flex: 1;"><b>Logo</b><span class="ad-cap">PNG hoặc SVG nền trong, tối thiểu 256 × 256 px. Chưa có logo thì hiện chữ viết tắt trên màu thương hiệu.</span></div>
+                <x-import component-from-global-scope="Cinema.Button" variant="secondary" size="sm" icon="download">Tải logo</x-import>
+              </div>
+              <hr class="ad-rule">
+              <div class="ad-col" style="gap: 10px;">
+                <div class="ad-row"><b style="flex: 1;">Màu thương hiệu</b><span class="ad-cap">Chỉ cần 1 màu, hệ thống tự suy ra các sắc độ</span></div>
+                <div class="ad-row ad-wrap" role="radiogroup" aria-label="Màu gợi ý" style="gap: 10px;">
+                  <sc-for list="{{ swatches }}" as="s" hint-placeholder-count="6">
+                    <button type="button" role="radio" aria-checked="{{ s.on }}" aria-label="{{ s.label }}" onClick="{{ s.pick }}" style="{{ s.style }}"></button>
+                  </sc-for>
+                  <div style="width: 160px;"><x-import component-from-global-scope="Cinema.TextField" aria-label="Mã màu" mono="{{ yes }}" size="sm" value="{{ hex }}" on-change="{{ typeHex }}" prefix="#"></x-import></div>
+                </div>
+                <div class="{{ contrastCls }}" style="padding: 10px 14px;">
+                  <span style="color: var(--success);"><x-import component-from-global-scope="Cinema.Icon" name="circle-check" size="{{ i18 }}"></x-import></span>
+                  <span>{{ contrastText }}</span>
+                </div>
+              </div>
+            </div>
+          </section>
+          <section class="ad-card" aria-labelledby="st-sell">
+            <div class="ad-cardhead"><h2 id="st-sell" class="ad-h2">Bán vé online</h2></div>
+            <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 16px; padding: 20px;">
+              <x-import component-from-global-scope="Cinema.Select" label="Thời gian giữ ghế" options="{{ holdOpts }}" default-value="10" hint="Khách phải thanh toán trong thời gian này"></x-import>
+              <x-import component-from-global-scope="Cinema.TextField" label="Số ghế tối đa mỗi lượt" default-value="8" input-mode="numeric" suffix="ghế" hint="Từ 1 đến 10"></x-import>
+              <div style="grid-column: 1 / -1;"><x-import component-from-global-scope="Cinema.Switch" default-checked="{{ yes }}" label="Đang mở bán vé online" description="Tắt khi cần tạm ngưng: khách vẫn xem được lịch chiếu nhưng không đặt được vé."></x-import></div>
+            </div>
+          </section>
+        </div>
+        <aside class="ad-col" style="gap: 10px; position: sticky; top: 0;" aria-label="Xem trước trang bán vé">
+          <div class="ad-row"><b style="flex: 1;">Xem trước trang bán vé</b><span class="ad-cap ad-mono">mayxanh.«tên-miền»</span></div>
+          <div data-theme="dark" style="--brand: {{ b.brand }}; --brand-hover: {{ b.hover }}; --on-brand: {{ b.onBrand }}; --brand-soft: {{ b.soft }}; --brand-ink: {{ b.ink }}; --seat-mine: {{ b.brand }}; --on-seat-mine: {{ b.onBrand }}; border-radius: 28px; padding: 18px 16px 16px; background: var(--surface); color: var(--ink); border: 6px solid #1b1d22; box-shadow: var(--shadow-lg); display: flex; flex-direction: column; gap: 14px;">
+            <div class="ad-row" style="gap: 10px;">
+              <span style="display: grid; place-items: center; width: 32px; height: 32px; border-radius: 8px; background: var(--brand); color: var(--on-brand); font-weight: 800; font-size: 13px;">MX</span>
+              <b style="flex: 1;">Rạp Mây Xanh</b>
+              <span class="ad-cap">Quận 1</span>
+            </div>
+            <x-import component-from-global-scope="Cinema.MovieCard" title="Hành Tinh Cuối Cùng" rating="T13" genre="Khoa học viễn tưởng" duration="{{ dur }}" hue="{{ hue }}" art="{{ art }}" showtimes="{{ times }}" selected-time="19:30"></x-import>
+            <x-import component-from-global-scope="Cinema.SeatLegend" states="{{ legendStates }}" types="{{ none }}"></x-import>
+            <x-import component-from-global-scope="Cinema.SummaryBar" seats="{{ seats }}" total="{{ total }}" action-label="Tiếp tục"></x-import>
+          </div>
+        </aside>
+      </div>
+    </main>
+  </div>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":1440,"height":960}}'>
+class Component extends DCLogic {
+  renderVals() {
+    const C = window.Cinema, st = this.state || {};
+    const raw = st.hex || '2f80ed';
+    const ok = /^[0-9a-fA-F]{6}$/.test(raw);
+    const hex = '#' + (ok ? raw : '2f80ed');
+    const d = C.deriveBrand(hex, 'dark'), l = C.deriveBrand(hex, 'light');
+    const ratio = C.contrast(l['on-brand'], l.brand);
+    const fmt = (n) => (Math.round(n * 10) / 10).toString().replace('.', ',');
+    const presets = [['2f80ed', 'Xanh dương'], ['f2542d', 'Cam đỏ'], ['12a594', 'Xanh ngọc'], ['8e4ec6', 'Tím'], ['e5484d', 'Đỏ'], ['f5d90a', 'Vàng chanh']];
+    const m = C.demo.movies[0];
+    const changed = l.brand.toLowerCase() !== hex.toLowerCase();
+    return {
+      hex: raw,
+      typeHex: (e) => this.setState({ hex: String(e.target.value).replace(/[^0-9a-fA-F]/g, '').slice(0, 6) }),
+      swatches: presets.map(([v, label]) => ({ label, on: raw.toLowerCase() === v, pick: () => this.setState({ hex: v }),
+        style: 'width: 36px; height: 36px; border-radius: 50%; cursor: pointer; background: #' + v + '; border: 3px solid var(--surface-raised); box-shadow: 0 0 0 ' + (raw.toLowerCase() === v ? '2px var(--ink)' : '1px var(--line-strong)') + ';' })),
+      b: { brand: d.brand, hover: d['brand-hover'], onBrand: d['on-brand'], soft: d['brand-soft'], ink: d['brand-ink'] },
+      contrastCls: 'ad-banner ad-banner--success',
+      contrastText: 'Chữ trên nút đạt ' + fmt(ratio) + ' : 1, đủ chuẩn AA.' + (changed ? ' Ở nền sáng, nút được chỉnh thành ' + l.brand + ' để đọc rõ.' : ''),
+      holdOpts: [{ value: '5', label: '5 phút' }, { value: '7', label: '7 phút' }, { value: '10', label: '10 phút' }, { value: '15', label: '15 phút' }],
+      dur: m.duration, hue: m.hue, art: m.art,
+      times: [{ label: '2D Phụ đề', times: [{ time: '16:30', status: 'soldout' }, { time: '19:30', seatsLeft: 98, capacity: 207 }, { time: '21:45', seatsLeft: 14, capacity: 207 }] }],
+      legendStates: ['available', 'mine', 'held'], none: [],
+      seats: ['F7', 'F8'], total: 190000,
+      yes: true, i18: 18,
+    };
+  }
+}
+</script>
+</body>
+</html>

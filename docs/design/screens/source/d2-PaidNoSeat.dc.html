@@ -1,0 +1,64 @@
+<!doctype html>
+<html lang="vi">
+<head>
+<meta charset="utf-8">
+<title>Không giữ được ghế — đã hoàn tiền</title>
+<script src="./support.js"></script>
+<link rel="stylesheet" href="cinema-tokens.css">
+<link rel="stylesheet" href="ds/cinema/components/bundle.css">
+<script src="ds/cinema/components/bundle.js"></script>
+<link rel="stylesheet" href="flow.css">
+</head>
+<body>
+<x-dc>
+<helmet>
+<style>
+body{margin:0}
+</style>
+</helmet>
+<div class="fl" data-theme="dark" style="--fl-min-h: {{ minH }};">
+  <div class="fl-wrap">
+    <header class="fl-head">
+      <x-import component-from-global-scope="Cinema.CinemaLogo" name="Rạp Mây Xanh" size="sm"></x-import>
+    </header>
+  </div>
+  <main class="fl-wrap" style="padding-top: 24px; padding-bottom: 40px;">
+    <div class="fl-card" style="max-width: 460px; margin: 0 auto; display: flex; flex-direction: column; align-items: center; text-align: center; gap: 14px; padding: 32px 24px 24px;">
+      <span class="fl-badge-icon" style="background: var(--danger-soft); color: var(--danger);"><x-import component-from-global-scope="Cinema.Icon" name="triangle-alert" size="{{ i30 }}"></x-import></span>
+      <h1 class="fl-h2" style="font-size: 20px; line-height: 26px; text-wrap: balance;">Xin lỗi, chúng tôi không giữ được ghế cho bạn</h1>
+      <p class="fl-p">Thanh toán của bạn đến sau khi hết thời gian giữ ghế, và ghế F7, F8 đã có người khác mua trước.</p>
+      <div style="width: 100%; box-sizing: border-box; display: flex; flex-direction: column; align-items: center; gap: 6px; padding: 18px 16px; border-radius: var(--radius-md); background: var(--success-soft);">
+        <span style="display: inline-flex; align-items: center; gap: 6px; color: var(--success); font-size: 14px; line-height: 20px; font-weight: 700;">
+          <x-import component-from-global-scope="Cinema.Icon" name="circle-check" size="{{ i18 }}"></x-import>Chúng tôi đã hoàn tiền tự động
+        </span>
+        <span style="font-size: 30px; line-height: 36px; font-weight: 800; letter-spacing: -0.01em; font-variant-numeric: tabular-nums;">190.000 ₫</span>
+        <span style="font-size: 13px; line-height: 18px;">Tiền về tài khoản của bạn theo thời gian xử lý của ngân hàng.</span>
+      </div>
+      <dl class="fl-dl" style="width: 100%; text-align: left;">
+        <dt>Mã đơn</dt><dd style="font-family: var(--font-mono); font-weight: 600; letter-spacing: 0.04em;">MX-7K3Q9P</dd>
+        <dt>Trạng thái</dt><dd><x-import component-from-global-scope="Cinema.StatusBadge" status="refunded"></x-import></dd>
+        <dt>Hoàn lúc</dt><dd>19:24 · 12/12/2026</dd>
+      </dl>
+      <div style="width: 100%; display: flex; flex-direction: column; gap: 10px; padding-top: 4px;">
+        <x-import component-from-global-scope="Cinema.Button" variant="primary" size="lg" block="{{ yes }}" href="{{ seats }}">Chọn lại ghế suất này</x-import>
+        <x-import component-from-global-scope="Cinema.Button" variant="secondary" size="lg" block="{{ yes }}" href="{{ movie }}">Xem suất khác</x-import>
+      </div>
+    </div>
+  </main>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"device":{"editor":"enum","options":["phone","desktop"],"default":"phone"},"$preview":{"width":390,"height":900}}'>
+class Component extends DCLogic {
+  renderVals() {
+    const desk = this.props.device === 'desktop';
+    const L = (n) => 'd2-' + n + (desk ? '-desktop' : '') + '.dc.html';
+    return {
+      minH: desk ? '900px' : '844px',
+      i30: 30, i18: 18, yes: true,
+      seats: L('Seats'), movie: L('Movie'),
+    };
+  }
+}
+</script>
+</body>
+</html>

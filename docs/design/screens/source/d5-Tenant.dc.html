@@ -1,0 +1,118 @@
+<!doctype html>
+<html lang="vi">
+<head>
+<meta charset="utf-8">
+<title>Chi tiết rạp</title>
+<script src="./support.js"></script>
+<link rel="stylesheet" href="cinema-tokens.css">
+<link rel="stylesheet" href="ds/cinema/components/bundle.css">
+<script src="ds/cinema/components/bundle.js"></script>
+<link rel="stylesheet" href="admin.css">
+<link rel="stylesheet" href="platform.css">
+</head>
+<body>
+<x-dc>
+<helmet>
+<style>
+body{margin:0}
+</style>
+</helmet>
+<div class="ad pf" data-theme="light" style="--ad-h: 900px;">
+  <dc-import name="d5-Nav" active="tenants" hint-size="240px,900px"></dc-import>
+  <div class="ad-main" style="position: relative;">
+    <dc-import name="d5-Top" hint-size="100%,64px"></dc-import>
+    <main class="ad-page">
+      <div class="ad-head" style="align-items: center;">
+        <span class="pf-tenant" style="width: 52px; height: 52px; border-radius: 14px; font-size: 18px; background: #f2542d;" aria-hidden="true">HĐ</span>
+        <div class="ad-col" style="gap: 2px;">
+          <a class="ad-link ad-row" style="gap: 4px; font-size: 13px;" href="d5-Tenants.dc.html"><x-import component-from-global-scope="Cinema.Icon" name="chevron-left" size="{{ i16 }}"></x-import>Rạp</a>
+          <div class="ad-row" style="gap: 10px;"><h1 class="ad-h1">Rạp Hải Đăng</h1><x-import component-from-global-scope="Cinema.StatusBadge" status="{{ status }}"></x-import></div>
+          <span class="ad-cap ad-mono">haidang.«tên-miền» · tạo 18/11/2026</span>
+        </div>
+        <span class="ad-spacer"></span>
+        <x-import component-from-global-scope="Cinema.Button" variant="secondary" icon="globe" href="d2-Home.dc.html">Mở trang bán vé</x-import>
+        <sc-if value="{{ active }}" hint-placeholder-val="{{ true }}">
+          <x-import component-from-global-scope="Cinema.Button" variant="danger" icon="lock" onClick="{{ askLock }}">Khóa rạp</x-import>
+        </sc-if>
+        <sc-if value="{{ locked }}" hint-placeholder-val="{{ false }}">
+          <x-import component-from-global-scope="Cinema.Button" variant="primary" icon="lock-open" onClick="{{ unlock }}">Mở khóa</x-import>
+        </sc-if>
+      </div>
+      <sc-if value="{{ locked }}" hint-placeholder-val="{{ false }}">
+        <div class="ad-banner ad-banner--danger"><span style="color: var(--danger);"><x-import component-from-global-scope="Cinema.Icon" name="lock" size="{{ i20 }}"></x-import></span><span><b>Rạp đang bị khóa.</b> Trang bán vé hiện “Rạp tạm ngưng bán vé online”, trang quản trị chỉ còn xem được. Vé đã bán vẫn soát được.</span></div>
+      </sc-if>
+      <div style="display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 16px; align-items: start;">
+        <section class="ad-card" aria-labelledby="tn-info">
+          <div class="ad-cardhead"><h2 id="tn-info" class="ad-h2">Thông tin</h2></div>
+          <dl class="ad-dl" style="padding: 18px 20px; grid-template-columns: 150px 1fr;">
+            <dt>Chủ rạp</dt><dd>Hồ Bảo Trân · tran.ho@example.com</dd>
+            <dt>Cụm rạp</dt><dd>1 · Hải Đăng Nha Trang</dd>
+            <dt>Phòng chiếu</dt><dd>4 phòng · 486 ghế</dd>
+            <dt>Nhân viên</dt><dd>9 tài khoản</dd>
+            <dt>Vé tháng này</dt><dd>3.215</dd>
+            <dt>Doanh thu tháng này</dt><dd>289.350.000 ₫</dd>
+            <dt>Màu thương hiệu</dt><dd class="ad-row" style="gap: 8px;"><span class="ad-swatch" style="width: 18px; height: 18px; background: #f2542d;"></span><span class="ad-mono" style="font-weight: 500;">#f2542d → nút #d93b0c</span></dd>
+          </dl>
+        </section>
+        <section class="ad-card" aria-labelledby="tn-pay">
+          <div class="ad-cardhead"><h2 id="tn-pay" class="ad-h2">Merchant thanh toán thử nghiệm</h2><span class="ad-spacer"></span><x-import component-from-global-scope="Cinema.StatusBadge" tone="success" icon="webhook">Webhook 99,6% thành công</x-import></div>
+          <div class="ad-col" style="gap: 16px; padding: 18px 20px;">
+            <div class="ad-col" style="gap: 6px;">
+              <span style="font-weight: 600;">Mã merchant</span>
+              <div class="pf-secret"><span>HD-TEST-0192</span><button type="button" class="ad-iconbtn" style="border: 0; background: transparent;" aria-label="Sao chép mã merchant"><x-import component-from-global-scope="Cinema.Icon" name="copy" size="{{ i16 }}"></x-import></button></div>
+            </div>
+            <div class="ad-col" style="gap: 6px;">
+              <span style="font-weight: 600;">Khóa bí mật</span>
+              <div class="pf-secret"><span>{{ secret }}</span>
+                <button type="button" class="ad-iconbtn" style="border: 0; background: transparent;" aria-label="{{ eyeLabel }}" aria-pressed="{{ shown }}" onClick="{{ toggle }}"><x-import component-from-global-scope="Cinema.Icon" name="{{ eyeIcon }}" size="{{ i16 }}"></x-import></button>
+                <button type="button" class="ad-iconbtn" style="border: 0; background: transparent;" aria-label="Sao chép khóa bí mật"><x-import component-from-global-scope="Cinema.Icon" name="copy" size="{{ i16 }}"></x-import></button>
+              </div>
+              <span class="ad-cap">Dùng để ký webhook gửi về hệ thống. Chỉ hiện khi bấm hình con mắt; tự ẩn sau 30 giây.</span>
+            </div>
+            <div class="ad-col" style="gap: 6px;">
+              <span style="font-weight: 600;">Địa chỉ nhận webhook</span>
+              <div class="pf-secret"><span>https://api.«tên-miền»/payments/webhook</span></div>
+            </div>
+            <div class="ad-row" style="gap: 12px; padding-top: 4px; border-top: 1px solid var(--line);">
+              <span class="ad-cap" style="flex: 1; padding-top: 10px;">Tạo lại khóa: khóa cũ ngừng hoạt động ngay, webhook ký bằng khóa cũ sẽ bị từ chối.</span>
+              <div style="padding-top: 10px;"><x-import component-from-global-scope="Cinema.Button" variant="secondary" size="sm" icon="refresh-cw">Tạo lại khóa</x-import></div>
+            </div>
+          </div>
+        </section>
+      </div>
+    </main>
+    <sc-if value="{{ dialog }}" hint-placeholder-val="{{ false }}">
+      <x-import component-from-global-scope="Cinema.Dialog" contained="{{ yes }}" tone="danger" icon="lock" title="Khóa Rạp Hải Đăng?" description="Trang bán vé và trang quản trị của rạp dừng ngay. Vé đã bán vẫn soát được; đơn đang chờ thanh toán sẽ hết hạn và tự hoàn tiền nếu cổng báo về sau." on-close="{{ cancel }}" actions="{{ lockActions }}">
+        <div style="display: flex; flex-direction: column; gap: 8px; text-align: left; margin-top: 4px;">
+          <x-import component-from-global-scope="Cinema.TextField" label="Gõ haidang để xác nhận" mono="{{ yes }}" value="{{ typed }}" on-change="{{ type }}" auto-complete="off"></x-import>
+          <span class="ad-cap">Mở khóa lại được bất cứ lúc nào, dữ liệu không mất.</span>
+        </div>
+      </x-import>
+    </sc-if>
+  </div>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"lock":{"editor":"boolean","default":false},"$preview":{"width":1440,"height":900}}'>
+class Component extends DCLogic {
+  renderVals() {
+    const C = window.Cinema, R = window.React, h = R.createElement, st = this.state || {};
+    const set = (p) => this.setState(Object.assign({}, st, p));
+    const locked = !!st.locked;
+    const dialog = st.dialog ?? (this.props.lock ?? false);
+    const typed = st.typed ?? (this.props.lock ? 'haidang' : '');
+    const shown = !!st.shown;
+    return {
+      status: locked ? 'locked' : 'active', active: !locked, locked,
+      askLock: () => set({ dialog: true, typed: '' }), unlock: () => set({ locked: false }),
+      secret: shown ? 'sk_test_hd_7f3c2e91b04a5d6e88c1a91f' : '••••••••••••••••••••••••a91f',
+      shown, eyeIcon: shown ? 'eye-off' : 'eye', eyeLabel: shown ? 'Ẩn khóa bí mật' : 'Hiện khóa bí mật', toggle: () => set({ shown: !shown }),
+      dialog, typed, type: (e) => set({ typed: e.target.value }), cancel: () => set({ dialog: false }),
+      lockActions: h(R.Fragment, null, h(C.Button, { variant: 'ghost', onClick: () => set({ dialog: false }) }, 'Hủy'),
+        h(C.Button, { variant: 'danger', icon: 'lock', disabled: typed !== 'haidang', onClick: () => set({ dialog: false, locked: true }) }, 'Khóa rạp')),
+      yes: true, i16: 16, i20: 20,
+    };
+  }
+}
+</script>
+</body>
+</html>

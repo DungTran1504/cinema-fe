@@ -1,0 +1,75 @@
+<!doctype html>
+<html lang="vi">
+<head>
+<meta charset="utf-8">
+<title>Thanh bên quản trị rạp</title>
+<script src="./support.js"></script>
+<link rel="stylesheet" href="cinema-tokens.css">
+<link rel="stylesheet" href="ds/cinema/components/bundle.css">
+<script src="ds/cinema/components/bundle.js"></script>
+<link rel="stylesheet" href="admin.css">
+</head>
+<body>
+<x-dc>
+<helmet>
+<style>
+body{margin:0}
+</style>
+</helmet>
+<aside class="ad-side" data-theme="light" style="min-height: 900px; background: var(--surface-raised); color: var(--ink); font-family: var(--font-sans); font-size: 14px; line-height: 20px;">
+  <div class="ad-logo">
+    <x-import component-from-global-scope="Cinema.CinemaLogo" name="Rạp Mây Xanh" sub="Quản trị rạp" size="sm"></x-import>
+  </div>
+  <nav aria-label="Quản trị rạp">
+    <ul class="ad-nav">
+      <sc-for list="{{ main }}" as="it" hint-placeholder-count="6">
+        <li><a href="{{ it.href }}" aria-current="{{ it.cur }}"><x-import component-from-global-scope="Cinema.Icon" name="{{ it.icon }}" size="{{ i20 }}"></x-import>{{ it.label }}<sc-if value="{{ it.count }}" hint-placeholder-val="{{ false }}"><span class="ad-count">{{ it.count }}</span></sc-if></a></li>
+      </sc-for>
+    </ul>
+    <div class="ad-navlabel">Tại rạp</div>
+    <ul class="ad-nav">
+      <sc-for list="{{ ops }}" as="it" hint-placeholder-count="2">
+        <li><a href="{{ it.href }}" aria-current="{{ it.cur }}"><x-import component-from-global-scope="Cinema.Icon" name="{{ it.icon }}" size="{{ i20 }}"></x-import>{{ it.label }}</a></li>
+      </sc-for>
+    </ul>
+    <div class="ad-navlabel">Quản lý</div>
+    <ul class="ad-nav">
+      <sc-for list="{{ mgmt }}" as="it" hint-placeholder-count="2">
+        <li><a href="{{ it.href }}" aria-current="{{ it.cur }}"><x-import component-from-global-scope="Cinema.Icon" name="{{ it.icon }}" size="{{ i20 }}"></x-import>{{ it.label }}</a></li>
+      </sc-for>
+    </ul>
+  </nav>
+  <div class="ad-sidefoot">
+    <span class="ad-cap">Bạn đang dùng vai trò <b style="color: var(--ink);">Chủ rạp</b>. Thu ngân và soát vé chỉ thấy phần của mình.</span>
+  </div>
+</aside>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"active":{"editor":"enum","options":["overview","schedule","movies","rooms","prices","orders","pos","gate","staff","settings"],"default":"overview"},"$preview":{"width":240,"height":900}}'>
+class Component extends DCLogic {
+  renderVals() {
+    const a = this.props.active ?? 'overview';
+    const it = (id, label, icon, href, count) => ({ label, icon, href, cur: id === a ? 'page' : undefined, count: count || false });
+    return {
+      main: [
+        it('overview', 'Tổng quan', 'layout-dashboard', 'd4-Overview.dc.html'),
+        it('schedule', 'Lịch chiếu', 'calendar-clock', 'd4-Schedule.dc.html'),
+        it('movies', 'Phim', 'film', 'd4-Movies.dc.html'),
+        it('rooms', 'Cụm rạp & Phòng chiếu', 'building-2', 'd4-Rooms.dc.html'),
+        it('prices', 'Bảng giá', 'tag', 'd4-Prices.dc.html'),
+        it('orders', 'Đơn hàng', 'receipt', 'd4-Orders.dc.html', 1),
+      ],
+      ops: [
+        it('pos', 'Bán tại quầy', 'store', 'd3-Pos.dc.html'),
+        it('gate', 'Soát vé', 'scan-line', 'd3-Gate.dc.html'),
+      ],
+      mgmt: [
+        it('staff', 'Nhân viên', 'users', 'd4-Staff.dc.html'),
+        it('settings', 'Cài đặt rạp', 'settings', 'd4-Settings.dc.html'),
+      ],
+      i20: 20,
+    };
+  }
+}
+</script>
+</body>
+</html>

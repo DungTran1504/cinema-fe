@@ -1,0 +1,111 @@
+<!doctype html>
+<html lang="vi">
+<head>
+<meta charset="utf-8">
+<title>Thông tin và thanh toán</title>
+<script src="./support.js"></script>
+<link rel="stylesheet" href="cinema-tokens.css">
+<link rel="stylesheet" href="ds/cinema/components/bundle.css">
+<script src="ds/cinema/components/bundle.js"></script>
+<link rel="stylesheet" href="flow.css">
+</head>
+<body>
+<x-dc>
+<helmet>
+<style>
+body{margin:0}
+</style>
+</helmet>
+<div class="fl" data-theme="dark" style="--fl-min-h: {{ minH }}; display: flex; flex-direction: column;">
+  <div class="fl-wrap">
+    <header class="fl-head">
+      <a class="fl-iconlink" href="{{ back }}" aria-label="Quay lại chọn ghế">
+        <x-import component-from-global-scope="Cinema.Icon" name="chevron-left" size="{{ i22 }}"></x-import>
+      </a>
+      <h1 class="fl-h2">Thanh toán</h1>
+      <span class="fl-spacer"></span>
+      <x-import component-from-global-scope="Cinema.HoldTimer" seconds="{{ left }}"></x-import>
+    </header>
+  </div>
+  <main class="fl-wrap" style="flex: 1; padding-top: 8px; padding-bottom: 32px;">
+    <div class="fl-cols">
+      <form class="fl-card" style="display: flex; flex-direction: column; gap: 18px;" aria-labelledby="ttnv">
+        <h2 id="ttnv" class="fl-h2" style="font-size: 17px; line-height: 24px;">Thông tin nhận vé</h2>
+        <x-import component-from-global-scope="Cinema.TextField" label="Họ tên" required="{{ yes }}" size="lg" auto-complete="name" default-value="Nguyễn Minh Anh"></x-import>
+        <x-import component-from-global-scope="Cinema.TextField" label="Số điện thoại" required="{{ yes }}" size="lg" input-mode="tel" auto-complete="tel" prefix="icon:smartphone" default-value="0912 345 678" hint="Dùng cùng mã đơn để tra cứu vé."></x-import>
+        <x-import component-from-global-scope="Cinema.TextField" label="Email" size="lg" type="email" auto-complete="email" placeholder="ban@email.com" hint="Không bắt buộc."></x-import>
+        <fieldset style="margin: 0; padding: 0; border: 0; display: flex; flex-direction: column; gap: 8px;">
+          <legend style="padding: 0; margin-bottom: 8px; font-size: 14px; line-height: 20px; font-weight: 600;">Thanh toán qua</legend>
+          <label style="display: flex; align-items: center; gap: 12px; padding: 14px 16px; border-radius: var(--radius-md); border: 1.5px solid var(--brand-ink); background: var(--brand-soft); cursor: pointer;">
+            <input type="radio" name="pay" checked style="width: 20px; height: 20px; margin: 0; accent-color: var(--brand);">
+            <span style="display: flex; flex-direction: column; gap: 2px;">
+              <span style="font-size: 15px; line-height: 20px; font-weight: 600;">Cổng thanh toán thử nghiệm</span>
+              <span class="fl-cap" style="color: var(--ink-muted);">Bạn sẽ chuyển sang trang cổng thanh toán rồi quay lại đây.</span>
+            </span>
+          </label>
+        </fieldset>
+        <div style="display: flex; gap: 10px; align-items: flex-start; padding: 12px 14px; border-radius: var(--radius-md); background: var(--info-soft); font-size: 14px; line-height: 20px;">
+          <span style="color: var(--info); display: flex; padding-top: 1px;"><x-import component-from-global-scope="Cinema.Icon" name="info" size="{{ i18 }}"></x-import></span>
+          <span>Vé sẽ hiện ngay sau khi thanh toán. Giữ lại mã đơn để tra cứu khi cần.</span>
+        </div>
+      </form>
+      <aside class="fl-card fl-first-phone" style="display: flex; flex-direction: column; gap: 0;" aria-label="Tóm tắt đơn">
+        <div style="display: flex; gap: 14px; align-items: center;">
+          <div style="width: 56px; flex: none;">
+            <x-import component-from-global-scope="Cinema.Poster" title="Hành Tinh Cuối Cùng" hue="{{ hue }}" art="{{ art }}"></x-import>
+          </div>
+          <div style="display: flex; flex-direction: column; gap: 6px; min-width: 0;">
+            <span style="font-size: 17px; line-height: 22px; font-weight: 700;">Hành Tinh Cuối Cùng</span>
+            <div style="display: flex; align-items: center; gap: 8px;">
+              <x-import component-from-global-scope="Cinema.AgeRating" rating="T13"></x-import>
+              <span class="fl-cap">2D · Phụ đề</span>
+            </div>
+          </div>
+        </div>
+        <hr class="fl-rule">
+        <dl class="fl-dl">
+          <dt>Cụm rạp</dt><dd>Mây Xanh Quận 1</dd>
+          <dt>Phòng</dt><dd>Phòng 3</dd>
+          <dt>Suất</dt><dd>19:30 · T7 · 12/12</dd>
+        </dl>
+        <hr class="fl-rule">
+        <dl class="fl-dl">
+          <dt>Ghế F7 · VIP</dt><dd>95.000 ₫</dd>
+          <dt>Ghế F8 · VIP</dt><dd>95.000 ₫</dd>
+        </dl>
+        <hr class="fl-rule">
+        <div style="display: flex; align-items: baseline; justify-content: space-between;">
+          <span style="font-size: 15px; font-weight: 600;">Tổng cộng</span>
+          <span style="font-size: 24px; line-height: 30px; font-weight: 800; font-variant-numeric: tabular-nums;">190.000 ₫</span>
+        </div>
+        <div class="fl-desk" style="margin-top: 20px;">
+          <x-import component-from-global-scope="Cinema.Button" variant="primary" size="lg" block="{{ yes }}" icon="lock" href="{{ pay }}">Thanh toán 190.000 ₫</x-import>
+        </div>
+      </aside>
+    </div>
+  </main>
+  <div class="fl-phone">
+    <x-import component-from-global-scope="Cinema.SummaryBar" seats="{{ seats }}" total="{{ total }}" timer="{{ timer }}" action-label="Thanh toán" action-href="{{ pay }}"></x-import>
+  </div>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"device":{"editor":"enum","options":["phone","desktop"],"default":"phone"},"$preview":{"width":390,"height":1240}}'>
+class Component extends DCLogic {
+  renderVals() {
+    const C = window.Cinema, R = window.React;
+    const desk = this.props.device === 'desktop';
+    const L = (n) => 'd2-' + n + (desk ? '-desktop' : '') + '.dc.html';
+    const m = C.demo.movies[0];
+    return {
+      minH: desk ? '900px' : '844px',
+      hue: m.hue, art: m.art, i22: 22, i18: 18, yes: true,
+      left: 418,
+      back: L('Seats'), pay: L('Gateway'),
+      seats: ['F7', 'F8'], total: 190000,
+      timer: R.createElement(C.HoldTimer, { seconds: 418 }),
+    };
+  }
+}
+</script>
+</body>
+</html>

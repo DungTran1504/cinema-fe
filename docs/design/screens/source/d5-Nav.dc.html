@@ -1,0 +1,54 @@
+<!doctype html>
+<html lang="vi">
+<head>
+<meta charset="utf-8">
+<title>Thanh bên nền tảng</title>
+<script src="./support.js"></script>
+<link rel="stylesheet" href="cinema-tokens.css">
+<link rel="stylesheet" href="ds/cinema/components/bundle.css">
+<script src="ds/cinema/components/bundle.js"></script>
+<link rel="stylesheet" href="admin.css">
+<link rel="stylesheet" href="platform.css">
+</head>
+<body>
+<x-dc>
+<helmet>
+<style>
+body{margin:0}
+</style>
+</helmet>
+<aside class="ad-side pf" data-theme="light" style="min-height: 900px; background: var(--surface-raised); color: var(--ink); font-family: var(--font-sans); font-size: 14px; line-height: 20px;">
+  <div class="ad-logo">
+    <span class="pf-logo" aria-hidden="true">«»</span>
+    <span style="display: flex; flex-direction: column; line-height: 18px;"><b>«Tên nền tảng»</b><span class="ad-cap">Chủ nền tảng</span></span>
+  </div>
+  <nav aria-label="Quản trị nền tảng">
+    <ul class="ad-nav">
+      <sc-for list="{{ main }}" as="it" hint-placeholder-count="3">
+        <li><a href="{{ it.href }}" aria-current="{{ it.cur }}"><x-import component-from-global-scope="Cinema.Icon" name="{{ it.icon }}" size="{{ i20 }}"></x-import>{{ it.label }}</a></li>
+      </sc-for>
+    </ul>
+    <div class="ad-navlabel">Theo dõi</div>
+    <ul class="ad-nav">
+      <li><a href="#grafana"><x-import component-from-global-scope="Cinema.Icon" name="trending-up" size="{{ i20 }}"></x-import>Grafana<span class="ad-spacer"></span><x-import component-from-global-scope="Cinema.Icon" name="arrow-right" size="{{ i14 }}" label="mở Grafana ở thẻ mới"></x-import></a></li>
+    </ul>
+  </nav>
+  <div class="ad-sidefoot">
+    <span class="ad-cap">Màu tím là của nền tảng, để không nhầm với trang quản trị của một rạp.</span>
+  </div>
+</aside>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"active":{"editor":"enum","options":["tenants","new","chaos"],"default":"tenants"},"$preview":{"width":240,"height":900}}'>
+class Component extends DCLogic {
+  renderVals() {
+    const a = this.props.active ?? 'tenants';
+    const it = (id, label, icon, href) => ({ label, icon, href, cur: id === a ? 'page' : undefined });
+    return {
+      main: [it('tenants', 'Rạp', 'building-2', 'd5-Tenants.dc.html'), it('new', 'Tạo rạp mới', 'plus', 'd5-TenantNew.dc.html'), it('chaos', 'Nút vặn sự cố', 'webhook', 'd5-Chaos.dc.html')],
+      i14: 14, i20: 20,
+    };
+  }
+}
+</script>
+</body>
+</html>

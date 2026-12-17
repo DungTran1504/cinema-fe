@@ -1,0 +1,112 @@
+<!doctype html>
+<html lang="vi">
+<head>
+<meta charset="utf-8">
+<title>Tổng quan</title>
+<script src="./support.js"></script>
+<link rel="stylesheet" href="cinema-tokens.css">
+<link rel="stylesheet" href="ds/cinema/components/bundle.css">
+<script src="ds/cinema/components/bundle.js"></script>
+<link rel="stylesheet" href="admin.css">
+</head>
+<body>
+<x-dc>
+<helmet>
+<style>
+body{margin:0}
+</style>
+</helmet>
+<div class="ad" data-theme="light" style="--ad-h: 1240px;">
+  <dc-import name="d4-Nav" active="overview" hint-size="240px,900px"></dc-import>
+  <div class="ad-main">
+    <dc-import name="d4-Top" hint-size="100%,64px"></dc-import>
+    <main class="ad-page">
+      <div class="ad-head">
+        <div class="ad-col" style="gap: 2px;">
+          <h1 class="ad-h1">Tổng quan</h1>
+          <p class="ad-sub">Mây Xanh Quận 1 · Thứ Bảy, 12/12/2026 · cập nhật lúc 19:12</p>
+        </div>
+        <span class="ad-spacer"></span>
+        <x-import component-from-global-scope="Cinema.Button" variant="secondary" icon="download">Xuất báo cáo</x-import>
+      </div>
+      <div class="ad-grid4">
+        <x-import component-from-global-scope="Cinema.StatCard" label="Doanh thu hôm nay" icon="banknote" value="48.650.000 ₫" delta="{{ up12 }}" hint="so với T7 tuần trước"></x-import>
+        <x-import component-from-global-scope="Cinema.StatCard" label="Vé đã bán" icon="ticket" value="612" parts="{{ ticketParts }}"></x-import>
+        <x-import component-from-global-scope="Cinema.StatCard" label="Tỉ lệ lấp đầy trung bình" icon="armchair" value="64%" delta="{{ down3 }}" hint="12 suất đã chiếu và đang bán"></x-import>
+        <x-import component-from-global-scope="Cinema.StatCard" label="Suất đang mở bán" icon="calendar-clock" value="18" hint="6 hôm nay · 12 ngày mai"></x-import>
+      </div>
+      <div style="display: grid; grid-template-columns: minmax(0, 2fr) minmax(0, 1fr); gap: 16px; align-items: stretch;">
+        <section class="ad-card ad-pad" aria-label="Doanh thu 7 ngày">
+          <x-import component-from-global-scope="Cinema.BarChart" title="Doanh thu 7 ngày" data="{{ chart }}" height="{{ chartH }}"></x-import>
+        </section>
+        <section class="ad-card" aria-labelledby="attn">
+          <div class="ad-cardhead"><h2 id="attn" class="ad-h2">Cần chú ý</h2><span class="ad-spacer"></span><x-import component-from-global-scope="Cinema.StatusBadge" tone="warning" icon="triangle-alert">3 việc</x-import></div>
+          <ul class="ad-list" style="padding: 4px 20px;">
+            <li class="ad-row--top" style="align-items: flex-start;">
+              <span style="color: var(--danger); margin-top: 2px;"><x-import component-from-global-scope="Cinema.Icon" name="triangle-alert" size="{{ i18 }}"></x-import></span>
+              <span class="ad-col" style="gap: 2px; flex: 1;"><b>1 đơn không giữ được ghế</b><span class="ad-cap">Đã hoàn tự động 190.000 ₫ cho khách · MX-8F2KQ</span></span>
+              <a class="ad-link" href="d4-Orders.dc.html">Xem</a>
+            </li>
+            <li style="align-items: flex-start;">
+              <span style="color: var(--warning); margin-top: 2px;"><x-import component-from-global-scope="Cinema.Icon" name="pencil" size="{{ i18 }}"></x-import></span>
+              <span class="ad-col" style="gap: 2px; flex: 1;"><b>4 suất ngày mai còn ở Nháp</b><span class="ad-cap">Khách chưa thấy các suất này trên trang bán vé</span></span>
+              <a class="ad-link" href="d4-Schedule.dc.html">Mở bán</a>
+            </li>
+            <li style="align-items: flex-start;">
+              <span style="color: var(--ink-muted); margin-top: 2px;"><x-import component-from-global-scope="Cinema.Icon" name="ban" size="{{ i18 }}"></x-import></span>
+              <span class="ad-col" style="gap: 2px; flex: 1;"><b>Phòng 3 có 2 ghế hỏng</b><span class="ad-cap">F1 và H18 đang khóa, không bán</span></span>
+              <a class="ad-link" href="d4-Editor.dc.html">Sửa</a>
+            </li>
+          </ul>
+        </section>
+      </div>
+      <section class="ad-card" aria-labelledby="today" style="overflow: hidden;">
+        <div class="ad-cardhead">
+          <h2 id="today" class="ad-h2">Suất chiếu hôm nay</h2>
+          <x-import component-from-global-scope="Cinema.LiveIndicator" status="live"></x-import>
+          <span class="ad-spacer"></span>
+          <a class="ad-link" href="d4-Schedule.dc.html">Mở lịch chiếu</a>
+        </div>
+        <x-import component-from-global-scope="Cinema.DataTable" columns="{{ cols }}" rows="{{ rows }}" caption="Suất chiếu hôm nay, thanh lấp đầy cập nhật trực tiếp"></x-import>
+      </section>
+    </main>
+  </div>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":1440,"height":1240}}'>
+class Component extends DCLogic {
+  renderVals() {
+    const C = window.Cinema, R = window.React, h = R.createElement;
+    const M = C.demo.movies;
+    const days = [['CN 6/12', 52.4, 18.1], ['T2 7/12', 21.3, 6.2], ['T3 8/12', 19.8, 5.9], ['T4 9/12', 24.6, 7.4], ['T5 10/12', 26.1, 8.8], ['T6 11/12', 41.7, 14.2], ['T7 12/12', 34.2, 14.45]];
+    const show = (time, mi, room, fmt, sold, held, cap, status, rev) => ({ id: time + room, time, m: M[mi], room, fmt, sold, held, cap, status, rev });
+    const rows = [
+      show('09:30', 3, 'Phòng 4', '2D Lồng tiếng', 82, 0, 120, 'closed', 6150000),
+      show('10:15', 1, 'Phòng 1', '2D Phụ đề', 54, 0, 90, 'closed', 4050000),
+      show('13:00', 0, 'Phòng 3', '2D Phụ đề', 168, 0, 207, 'closed', 13440000),
+      show('16:30', 0, 'Phòng 3', '2D Phụ đề', 207, 0, 207, 'closed', 16935000),
+      show('19:30', 0, 'Phòng 3', '2D Phụ đề', 99, 8, 207, 'on_sale', 8120000),
+      show('19:45', 1, 'Phòng 1', '2D Lồng tiếng', 61, 4, 90, 'on_sale', 4575000),
+      show('20:00', 2, 'Phòng 2', '2D Phụ đề', 88, 3, 120, 'on_sale', 6960000),
+      show('21:00', 0, 'Phòng 5', '3D Phụ đề', 140, 12, 384, 'on_sale', 11480000),
+    ];
+    const cols = [
+      { key: 'time', header: 'Giờ', width: 72, render: (r) => h('b', { className: 'ad-num' }, r.time) },
+      { key: 'movie', header: 'Phim', render: (r) => h('span', { className: 'ad-row', style: { gap: 8 } }, h('span', { style: { fontWeight: 600 } }, r.m.title), h(C.AgeRating, { rating: r.m.rating })) },
+      { key: 'room', header: 'Phòng', width: 96, muted: true, render: (r) => r.room },
+      { key: 'fmt', header: 'Định dạng', width: 130, muted: true, render: (r) => r.fmt },
+      { key: 'occ', header: 'Lấp đầy', width: 240, render: (r) => h(C.OccupancyBar, { sold: r.sold, held: r.held, capacity: r.cap }) },
+      { key: 'st', header: 'Trạng thái', width: 140, render: (r) => r.sold >= r.cap ? h(C.StatusBadge, { tone: 'neutral', icon: 'ban' }, 'Hết vé') : h(C.StatusBadge, { status: r.status }) },
+      { key: 'rev', header: 'Doanh thu', align: 'right', width: 130, render: (r) => C.formatVND(r.rev) },
+    ];
+    return {
+      up12: { value: '12%', direction: 'up' }, down3: { value: '3 điểm', direction: 'down' },
+      ticketParts: [{ label: 'Online', value: '418', series: 'online' }, { label: 'Tại quầy', value: '194', series: 'counter' }],
+      chart: days.map(([label, o, c]) => ({ label, online: o * 1e6, counter: c * 1e6 })), chartH: 236,
+      cols, rows, i18: 18,
+    };
+  }
+}
+</script>
+</body>
+</html>

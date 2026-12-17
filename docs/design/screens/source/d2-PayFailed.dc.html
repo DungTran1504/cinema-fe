@@ -1,0 +1,83 @@
+<!doctype html>
+<html lang="vi">
+<head>
+<meta charset="utf-8">
+<title>Thanh toán không thành công</title>
+<script src="./support.js"></script>
+<link rel="stylesheet" href="cinema-tokens.css">
+<link rel="stylesheet" href="ds/cinema/components/bundle.css">
+<script src="ds/cinema/components/bundle.js"></script>
+<link rel="stylesheet" href="flow.css">
+</head>
+<body>
+<x-dc>
+<helmet>
+<style>
+body{margin:0}
+</style>
+</helmet>
+<div class="fl" data-theme="dark" style="--fl-min-h: {{ minH }};">
+  <div class="fl-wrap">
+    <header class="fl-head">
+      <x-import component-from-global-scope="Cinema.CinemaLogo" name="Rạp Mây Xanh" size="sm"></x-import>
+    </header>
+  </div>
+  <main class="fl-wrap" style="padding-top: 24px; padding-bottom: 40px;">
+    <div class="fl-card" style="max-width: 440px; margin: 0 auto; display: flex; flex-direction: column; align-items: center; text-align: center; gap: 14px; padding: 32px 24px 24px;">
+      <sc-if value="{{ isFailed }}" hint-placeholder-val="{{ true }}">
+        <span class="fl-badge-icon" style="background: var(--danger-soft); color: var(--danger);"><x-import component-from-global-scope="Cinema.Icon" name="circle-x" size="{{ i30 }}"></x-import></span>
+        <h1 class="fl-h2" style="font-size: 20px; line-height: 26px;">Thanh toán không thành công</h1>
+        <p class="fl-p">Cổng thanh toán báo giao dịch không thành công. Bạn chưa bị trừ tiền.</p>
+      </sc-if>
+      <sc-if value="{{ isCancelled }}" hint-placeholder-val="{{ false }}">
+        <span class="fl-badge-icon" style="background: var(--surface-sunken); color: var(--ink-muted); box-shadow: inset 0 0 0 1px var(--line);"><x-import component-from-global-scope="Cinema.Icon" name="ban" size="{{ i30 }}"></x-import></span>
+        <h1 class="fl-h2" style="font-size: 20px; line-height: 26px;">Bạn đã hủy thanh toán</h1>
+        <p class="fl-p">Chưa có khoản tiền nào bị trừ.</p>
+      </sc-if>
+      <sc-if value="{{ stillHeld }}" hint-placeholder-val="{{ true }}">
+        <div style="width: 100%; box-sizing: border-box; display: flex; flex-direction: column; align-items: center; gap: 10px; padding: 14px; border-radius: var(--radius-md); background: var(--surface-sunken);">
+          <x-import component-from-global-scope="Cinema.HoldTimer" seconds="{{ left }}"></x-import>
+          <span style="font-size: 14px; line-height: 20px;">Ghế <strong>F7, F8</strong> vẫn được giữ cho bạn.</span>
+        </div>
+        <div style="width: 100%; display: flex; flex-direction: column; gap: 10px;">
+          <x-import component-from-global-scope="Cinema.Button" variant="primary" size="lg" block="{{ yes }}" icon="rotate-ccw" href="{{ retry }}">Thử thanh toán lại</x-import>
+          <x-import component-from-global-scope="Cinema.Button" variant="secondary" size="lg" block="{{ yes }}" href="{{ seats }}">Đổi ghế</x-import>
+        </div>
+      </sc-if>
+      <sc-if value="{{ expired }}" hint-placeholder-val="{{ false }}">
+        <div style="width: 100%; box-sizing: border-box; display: flex; align-items: flex-start; gap: 10px; padding: 12px 14px; border-radius: var(--radius-md); background: var(--warning-soft); text-align: left; font-size: 14px; line-height: 20px;">
+          <span style="color: var(--warning); display: flex; padding-top: 1px;"><x-import component-from-global-scope="Cinema.Icon" name="hourglass" size="{{ i18 }}"></x-import></span>
+          <span>Đã hết thời gian giữ ghế. Ghế F7, F8 đã được nhả cho người khác.</span>
+        </div>
+        <div style="width: 100%; display: flex; flex-direction: column; gap: 10px;">
+          <x-import component-from-global-scope="Cinema.Button" variant="primary" size="lg" block="{{ yes }}" href="{{ seats }}">Chọn lại ghế</x-import>
+          <x-import component-from-global-scope="Cinema.Button" variant="ghost" size="lg" block="{{ yes }}" href="{{ home }}">Về trang chủ rạp</x-import>
+        </div>
+      </sc-if>
+      <dl class="fl-dl" style="width: 100%; margin-top: 6px; padding-top: 16px; border-top: 1px dashed var(--line-strong); text-align: left;">
+        <dt>Mã đơn</dt><dd style="font-family: var(--font-mono); font-weight: 600; letter-spacing: 0.04em;">MX-7K3Q9P</dd>
+        <dt>Suất</dt><dd>Hành Tinh Cuối Cùng · 19:30</dd>
+        <dt>Số tiền</dt><dd>190.000 ₫</dd>
+      </dl>
+    </div>
+  </main>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"device":{"editor":"enum","options":["phone","desktop"],"default":"phone"},"reason":{"editor":"enum","options":["failed","cancelled"],"default":"failed"},"expired":{"editor":"boolean","default":false},"$preview":{"width":390,"height":844}}'>
+class Component extends DCLogic {
+  renderVals() {
+    const desk = this.props.device === 'desktop';
+    const L = (n) => 'd2-' + n + (desk ? '-desktop' : '') + '.dc.html';
+    const cancelled = (this.props.reason ?? 'failed') === 'cancelled';
+    const expired = !!this.props.expired;
+    return {
+      minH: desk ? '900px' : '844px',
+      isFailed: !cancelled, isCancelled: cancelled, stillHeld: !expired, expired,
+      i30: 30, i18: 18, yes: true, left: 370,
+      retry: L('Gateway'), seats: L('Seats'), home: L('Home'),
+    };
+  }
+}
+</script>
+</body>
+</html>

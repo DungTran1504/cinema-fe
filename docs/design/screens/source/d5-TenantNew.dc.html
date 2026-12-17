@@ -1,0 +1,109 @@
+<!doctype html>
+<html lang="vi">
+<head>
+<meta charset="utf-8">
+<title>Tạo rạp mới</title>
+<script src="./support.js"></script>
+<link rel="stylesheet" href="cinema-tokens.css">
+<link rel="stylesheet" href="ds/cinema/components/bundle.css">
+<script src="ds/cinema/components/bundle.js"></script>
+<link rel="stylesheet" href="admin.css">
+<link rel="stylesheet" href="platform.css">
+</head>
+<body>
+<x-dc>
+<helmet>
+<style>
+body{margin:0}
+</style>
+</helmet>
+<div class="ad pf" data-theme="light" style="--ad-h: 900px;">
+  <dc-import name="d5-Nav" active="new" hint-size="240px,900px"></dc-import>
+  <div class="ad-main">
+    <dc-import name="d5-Top" hint-size="100%,64px"></dc-import>
+    <main class="ad-page">
+      <div class="ad-head">
+        <div class="ad-col" style="gap: 2px;">
+          <a class="ad-link ad-row" style="gap: 4px; font-size: 13px;" href="d5-Tenants.dc.html"><x-import component-from-global-scope="Cinema.Icon" name="chevron-left" size="{{ i16 }}"></x-import>Rạp</a>
+          <h1 class="ad-h1">Tạo rạp mới</h1>
+        </div>
+      </div>
+      <div class="ad-split" style="grid-template-columns: minmax(0, 1fr) 380px;">
+        <section class="ad-card" aria-label="Thông tin rạp">
+          <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 18px; padding: 20px;">
+            <x-import component-from-global-scope="Cinema.TextField" label="Tên rạp" default-value="Rạp Sen Hồng" required="{{ yes }}"></x-import>
+            <x-import component-from-global-scope="Cinema.TextField" label="Email chủ rạp" type="email" default-value="chu.rap@example.com" hint="Nhận email mời đặt mật khẩu" required="{{ yes }}"></x-import>
+            <div class="ad-col" style="grid-column: 1 / -1; gap: 6px;">
+              <x-import component-from-global-scope="Cinema.TextField" label="Tên miền con" mono="{{ yes }}" value="{{ sub }}" on-change="{{ typeSub }}" suffix=".«tên-miền»" error="{{ subError }}" hint="{{ subHint }}" required="{{ yes }}" auto-complete="off"></x-import>
+              <sc-if value="{{ subOk }}" hint-placeholder-val="{{ true }}">
+                <span class="ad-row ad-cap" style="gap: 6px; color: var(--success);"><x-import component-from-global-scope="Cinema.Icon" name="circle-check" size="{{ i16 }}"></x-import>Còn trống · trang bán vé sẽ ở <b class="ad-mono" style="color: var(--ink);">{{ sub }}.«tên-miền»</b></span>
+              </sc-if>
+            </div>
+            <div class="ad-col" style="gap: 8px;">
+              <span style="font-weight: 600;">Logo</span>
+              <div class="ad-drop" style="min-height: 132px;">
+                <x-import component-from-global-scope="Cinema.Icon" name="download" size="{{ i20 }}"></x-import>
+                <span><b style="color: var(--ink);">Kéo ảnh vào đây</b> hoặc bấm để chọn</span>
+                <span class="ad-cap">PNG hoặc SVG, tối thiểu 256 × 256 px. Có thể thêm sau.</span>
+              </div>
+            </div>
+            <div class="ad-col" style="gap: 8px;">
+              <span style="font-weight: 600;">Màu thương hiệu</span>
+              <div class="ad-row ad-wrap" role="radiogroup" aria-label="Màu thương hiệu" style="gap: 10px;">
+                <sc-for list="{{ swatches }}" as="s" hint-placeholder-count="6">
+                  <button type="button" role="radio" aria-checked="{{ s.on }}" aria-label="{{ s.label }}" onClick="{{ s.pick }}" style="{{ s.style }}"></button>
+                </sc-for>
+              </div>
+              <div class="ad-row" style="gap: 10px; margin-top: 4px;">
+                <span style="display: inline-flex; align-items: center; height: 40px; padding: 0 16px; border-radius: var(--radius-md); background: {{ b.brand }}; color: {{ b.on }}; font-weight: 700;">Tiếp tục</span>
+                <span class="ad-cap">Nút trên trang bán vé (nền tối) · {{ b.ratio }} : 1</span>
+              </div>
+            </div>
+          </div>
+          <div class="ad-row" style="padding: 14px 20px; border-top: 1px solid var(--line); justify-content: flex-end;">
+            <x-import component-from-global-scope="Cinema.Button" variant="ghost" href="d5-Tenants.dc.html">Hủy</x-import>
+            <x-import component-from-global-scope="Cinema.Button" variant="primary" icon="check" disabled="{{ cannot }}" href="d5-Tenant.dc.html">Tạo rạp</x-import>
+          </div>
+        </section>
+        <aside class="ad-card ad-pad ad-col" style="gap: 12px;">
+          <h2 class="ad-h3">Sau khi bấm Tạo rạp</h2>
+          <ol class="ad-steps">
+            <li><span class="ad-steps__dot is-brand"><x-import component-from-global-scope="Cinema.Icon" name="user" size="{{ i12 }}" stroke-width="{{ sw3 }}"></x-import></span><span class="ad-col" style="gap: 0;"><b>Gửi email mời chủ rạp</b><span class="ad-cap">Đường dẫn đặt mật khẩu, hiệu lực 48 giờ</span></span></li>
+            <li><span class="ad-steps__dot is-brand"><x-import component-from-global-scope="Cinema.Icon" name="credit-card" size="{{ i12 }}" stroke-width="{{ sw3 }}"></x-import></span><span class="ad-col" style="gap: 0;"><b>Tạo merchant thanh toán thử nghiệm</b><span class="ad-cap">Mã merchant và khóa bí mật riêng cho rạp</span></span></li>
+            <li><span class="ad-steps__dot is-brand"><x-import component-from-global-scope="Cinema.Icon" name="globe" size="{{ i12 }}" stroke-width="{{ sw3 }}"></x-import></span><span class="ad-col" style="gap: 0;"><b>Bật trang bán vé</b><span class="ad-cap">Hiện “Chưa có suất chiếu” cho đến khi rạp mở bán</span></span></li>
+          </ol>
+          <div class="ad-banner ad-banner--info"><x-import component-from-global-scope="Cinema.Icon" name="info" size="{{ i18 }}"></x-import><span>Tên miền con không đổi được sau khi tạo.</span></div>
+        </aside>
+      </div>
+    </main>
+  </div>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"sub":{"editor":"text","default":"senhong"},"$preview":{"width":1440,"height":900}}'>
+class Component extends DCLogic {
+  renderVals() {
+    const C = window.Cinema, st = this.state || {};
+    const sub = st.sub ?? (this.props.sub ?? 'senhong');
+    const RESERVED = ['admin', 'platform', 'pay', 'api', 'ws', 'www', 'grafana', 'mail'];
+    const TAKEN = ['mayxanh', 'haidang', 'phusa', 'doithong'];
+    let err = '';
+    if (!sub) err = 'Nhập tên miền con';
+    else if (!/^[a-z0-9]([a-z0-9-]{1,28}[a-z0-9])?$/.test(sub)) err = 'Chỉ dùng chữ thường không dấu, số và dấu gạch ngang, 3–30 ký tự';
+    else if (RESERVED.includes(sub)) err = '“' + sub + '” là tên dành riêng của hệ thống. Chọn tên khác.';
+    else if (TAKEN.includes(sub)) err = '“' + sub + '” đã có rạp dùng.';
+    const col = st.col || 'e5484d';
+    const d = C.deriveBrand('#' + col, 'dark');
+    const presets = [['e5484d', 'Đỏ hồng'], ['2f80ed', 'Xanh dương'], ['f2542d', 'Cam đỏ'], ['12a594', 'Xanh ngọc'], ['8e4ec6', 'Tím'], ['f5d90a', 'Vàng chanh']];
+    return {
+      sub, typeSub: (e) => this.setState(Object.assign({}, st, { sub: String(e.target.value).toLowerCase().trim() })),
+      subError: err || undefined, subHint: err ? undefined : 'Khách vào trang bán vé bằng địa chỉ này', subOk: !err, cannot: !!err,
+      swatches: presets.map(([v, label]) => ({ label, on: col === v, pick: () => this.setState(Object.assign({}, st, { col: v })),
+        style: 'width: 36px; height: 36px; border-radius: 50%; cursor: pointer; background: #' + v + '; border: 3px solid var(--surface-raised); box-shadow: 0 0 0 ' + (col === v ? '2px var(--ink)' : '1px var(--line-strong)') + ';' })),
+      b: { brand: d.brand, on: d['on-brand'], ratio: (Math.round(C.contrast(d['on-brand'], d.brand) * 10) / 10).toString().replace('.', ',') },
+      yes: true, i12: 12, i16: 16, i18: 18, i20: 20, sw3: 3,
+    };
+  }
+}
+</script>
+</body>
+</html>

@@ -1,0 +1,122 @@
+<!doctype html>
+<html lang="vi">
+<head>
+<meta charset="utf-8">
+<title>Trang chủ rạp Mây Xanh</title>
+<script src="./support.js"></script>
+<link rel="stylesheet" href="cinema-tokens.css">
+<link rel="stylesheet" href="ds/cinema/components/bundle.css">
+<script src="ds/cinema/components/bundle.js"></script>
+<link rel="stylesheet" href="flow.css">
+</head>
+<body>
+<x-dc>
+<helmet>
+<style>
+body{margin:0}
+</style>
+</helmet>
+<div class="fl" data-theme="dark" style="--fl-min-h: {{ minH }};">
+  <section class="fl-hero">
+    <div class="fl-backdrop" aria-hidden="true">
+      <x-import component-from-global-scope="Cinema.Poster" title="Hành Tinh Cuối Cùng" hue="{{ heroHue }}" art="{{ heroArt }}"></x-import>
+    </div>
+    <div class="fl-fade" aria-hidden="true"></div>
+    <div class="fl-wrap" style="padding-bottom: 16px;">
+      <header class="fl-head">
+        <x-import component-from-global-scope="Cinema.CinemaLogo" name="Rạp Mây Xanh"></x-import>
+        <span class="fl-spacer"></span>
+        <a class="fl-link" href="{{ lookup }}" style="display: inline-flex; align-items: center; gap: 6px; min-height: 44px; font-size: 14px; line-height: 20px;">
+          <x-import component-from-global-scope="Cinema.Icon" name="ticket" size="{{ i18 }}"></x-import>Tra cứu vé
+        </a>
+      </header>
+      <div style="display: flex; flex-wrap: wrap; align-items: flex-end; gap: 16px; padding-top: 12px;">
+        <div style="width: 100%; max-width: 320px;">
+          <x-import component-from-global-scope="Cinema.Select" label="Cụm rạp" size="lg" options="{{ clusters }}"></x-import>
+        </div>
+        <div style="flex: 1 1 320px; min-width: 0;">
+          <x-import component-from-global-scope="Cinema.DateStrip" dates="{{ days }}" today="{{ today }}" value="{{ day }}" on-change="{{ pickDay }}" label="Chọn ngày chiếu"></x-import>
+        </div>
+      </div>
+    </div>
+  </section>
+  <main class="fl-wrap" style="display: flex; flex-direction: column; gap: 16px; padding-top: 8px; padding-bottom: 40px;">
+    <x-import component-from-global-scope="Cinema.Tabs" label="Danh sách phim" items="{{ tabs }}" value="{{ tab }}" on-change="{{ pickTab }}"></x-import>
+    <sc-if value="{{ isReady }}" hint-placeholder-val="{{ true }}">
+      <div class="fl-grid2">
+        <sc-for list="{{ movies }}" as="mv" hint-placeholder-count="4">
+          <x-import component-from-global-scope="Cinema.MovieCard" title="{{ mv.title }}" rating="{{ mv.rating }}" genre="{{ mv.genre }}" duration="{{ mv.duration }}" hue="{{ mv.hue }}" art="{{ mv.art }}" href="{{ mv.href }}" badge="{{ mv.badge }}" showtimes="{{ mv.showtimes }}"></x-import>
+        </sc-for>
+      </div>
+    </sc-if>
+    <sc-if value="{{ isLoading }}" hint-placeholder-val="{{ false }}">
+      <div class="fl-grid2" aria-busy="true" aria-label="Đang tải lịch chiếu">
+        <sc-for list="{{ skeletons }}" as="sk" hint-placeholder-count="3">
+          <div class="cb-movie">
+            <div class="cb-movie__grid">
+              <x-import component-from-global-scope="Cinema.Skeleton" shape="rect" height="{{ sk.posterH }}" radius="var(--radius-sm)"></x-import>
+              <div style="display: flex; flex-direction: column; gap: 10px;">
+                <x-import component-from-global-scope="Cinema.Skeleton" width="70%" height="{{ sk.titleH }}"></x-import>
+                <x-import component-from-global-scope="Cinema.Skeleton" lines="{{ sk.lines }}"></x-import>
+              </div>
+              <div class="cb-movie__times">
+                <div style="display: flex; gap: 8px; flex-wrap: wrap;">
+                  <x-import component-from-global-scope="Cinema.Skeleton" shape="rect" width="{{ sk.chipW }}" height="{{ sk.chipH }}" radius="var(--radius-sm)"></x-import>
+                  <x-import component-from-global-scope="Cinema.Skeleton" shape="rect" width="{{ sk.chipW }}" height="{{ sk.chipH }}" radius="var(--radius-sm)"></x-import>
+                  <x-import component-from-global-scope="Cinema.Skeleton" shape="rect" width="{{ sk.chipW }}" height="{{ sk.chipH }}" radius="var(--radius-sm)"></x-import>
+                </div>
+              </div>
+            </div>
+          </div>
+        </sc-for>
+      </div>
+    </sc-if>
+    <sc-if value="{{ isEmpty }}" hint-placeholder-val="{{ false }}">
+      <div class="fl-card" style="padding: 0;">
+        <x-import component-from-global-scope="Cinema.EmptyState" icon="calendar-clock" title="Chưa có suất chiếu cho T2 · 14/12" description="Rạp chưa mở bán lịch chiếu ngày này. Bạn xem ngày khác nhé — lịch thường có trước 3 ngày." actions="{{ emptyAction }}"></x-import>
+      </div>
+    </sc-if>
+  </main>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"device":{"editor":"enum","options":["phone","desktop"],"default":"phone"},"state":{"editor":"enum","options":["ready","loading","empty"],"default":"ready"},"$preview":{"width":390,"height":1760}}'>
+class Component extends DCLogic {
+  renderVals() {
+    const C = window.Cinema, R = window.React;
+    const desk = this.props.device === 'desktop';
+    const L = (n) => 'd2-' + n + (desk ? '-desktop' : '') + '.dc.html';
+    const st = this.props.state ?? 'ready';
+    const today = new Date(2026, 11, 12);
+    if (!this.days) this.days = C.nextDays(7, today);
+    const s = this.state || {};
+    const m = C.demo.movies;
+    const tab = s.tab || 'now';
+    const day = s.day || (st === 'empty' ? this.days[2] : this.days[0]);
+    const now = [
+      { ...m[0], href: L('Movie'), showtimes: [
+        { label: '2D · Phụ đề', times: [{ time: '09:45', seatsLeft: 112, capacity: 207 }, { time: '13:15', seatsLeft: 6, capacity: 207 }, { time: '16:30', seatsLeft: 0 }, { time: '19:30', seatsLeft: 97, capacity: 207, href: L('Seats') }, { time: '21:45', seatsLeft: 180, capacity: 207 }] },
+        { label: '3D · Lồng tiếng', times: [{ time: '14:00', seatsLeft: 64, capacity: 120 }, { time: '20:15', seatsLeft: 9, capacity: 120 }] }] },
+      { ...m[1], showtimes: [{ label: '2D', times: [{ time: '10:30', seatsLeft: 70, capacity: 90 }, { time: '15:00', seatsLeft: 52, capacity: 90 }, { time: '20:15', seatsLeft: 18, capacity: 90 }] }] },
+      { ...m[2], showtimes: [{ label: '2D · Phụ đề', times: [{ time: '21:30', seatsLeft: 40, capacity: 120 }, { time: '23:15', seatsLeft: 72, capacity: 120 }] }] },
+      { ...m[3], showtimes: [{ label: '2D · Lồng tiếng', times: [{ time: '09:00', seatsLeft: 85, capacity: 90 }, { time: '11:15', seatsLeft: 41, capacity: 90 }, { time: '13:30', seatsLeft: 7, capacity: 90 }] }] },
+    ];
+    const soon = [{ ...m[4], badge: R.createElement(C.StatusBadge, { tone: 'info', icon: 'calendar' }, 'Khởi chiếu 19/12'), showtimes: [] }];
+    return {
+      minH: desk ? '900px' : '844px',
+      heroHue: m[0].hue, heroArt: m[0].art, i18: 18,
+      lookup: L('Lookup'),
+      clusters: ['Mây Xanh Quận 1', 'Mây Xanh Thủ Đức'],
+      days: this.days, today, day,
+      pickDay: (d) => this.setState({ day: d }),
+      tabs: [{ value: 'now', label: 'Đang chiếu', count: 4 }, { value: 'soon', label: 'Sắp chiếu', count: 1 }],
+      tab, pickTab: (v) => this.setState({ tab: v }),
+      movies: tab === 'now' ? now : soon,
+      isReady: st === 'ready', isLoading: st === 'loading', isEmpty: st === 'empty',
+      skeletons: [0, 1, 2].map(() => ({ posterH: 138, titleH: 18, lines: 2, chipW: 88, chipH: 48 })),
+      emptyAction: R.createElement(C.Button, { variant: 'secondary', icon: 'calendar' }, 'Xem T7 · 12/12'),
+    };
+  }
+}
+</script>
+</body>
+</html>

@@ -1,0 +1,85 @@
+<!doctype html>
+<html lang="vi">
+<head>
+<meta charset="utf-8">
+<title>Phim</title>
+<script src="./support.js"></script>
+<link rel="stylesheet" href="cinema-tokens.css">
+<link rel="stylesheet" href="ds/cinema/components/bundle.css">
+<script src="ds/cinema/components/bundle.js"></script>
+<link rel="stylesheet" href="admin.css">
+</head>
+<body>
+<x-dc>
+<helmet>
+<style>
+body{margin:0}
+</style>
+</helmet>
+<div class="ad" data-theme="light" style="--ad-h: 900px;">
+  <dc-import name="d4-Nav" active="movies" hint-size="240px,900px"></dc-import>
+  <div class="ad-main">
+    <dc-import name="d4-Top" hint-size="100%,64px"></dc-import>
+    <main class="ad-page">
+      <div class="ad-head">
+        <div class="ad-col" style="gap: 2px;">
+          <h1 class="ad-h1">Phim</h1>
+          <p class="ad-sub">Danh sách phim dùng chung cho mọi cụm của Rạp Mây Xanh.</p>
+        </div>
+        <span class="ad-spacer"></span>
+        <x-import component-from-global-scope="Cinema.Button" variant="primary" icon="plus" href="d4-MovieForm.dc.html">Thêm phim</x-import>
+      </div>
+      <section class="ad-card" style="overflow: hidden;">
+        <div class="ad-row ad-wrap" style="padding: 12px 16px; border-bottom: 1px solid var(--line);">
+          <x-import component-from-global-scope="Cinema.Tabs" label="Lọc theo trạng thái" items="{{ tabs }}" value="{{ tab }}" on-change="{{ pickTab }}"></x-import>
+          <span class="ad-spacer"></span>
+          <div style="width: 260px;"><x-import component-from-global-scope="Cinema.TextField" aria-label="Tìm phim" placeholder="Tìm theo tên phim" prefix="icon:search" size="sm"></x-import></div>
+          <div style="width: 180px;"><x-import component-from-global-scope="Cinema.Select" aria-label="Phân loại tuổi" size="sm" options="{{ ratingOpts }}" default-value="all"></x-import></div>
+        </div>
+        <x-import component-from-global-scope="Cinema.DataTable" columns="{{ cols }}" rows="{{ rows }}" caption="Danh sách phim" empty="{{ empty }}"></x-import>
+      </section>
+    </main>
+  </div>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":1440,"height":900}}'>
+class Component extends DCLogic {
+  renderVals() {
+    const C = window.Cinema, R = window.React, h = R.createElement;
+    const st = this.state || {};
+    const M = C.demo.movies;
+    const all = [
+      Object.assign({}, M[0], { status: 'now', open: '28/11/2026', week: 46, lang: 'Tiếng Anh · Phụ đề' }),
+      Object.assign({}, M[1], { status: 'now', open: '05/12/2026', week: 22, lang: 'Tiếng Việt' }),
+      Object.assign({}, M[2], { status: 'now', open: '05/12/2026', week: 18, lang: 'Tiếng Hàn · Phụ đề' }),
+      Object.assign({}, M[3], { status: 'now', open: '21/11/2026', week: 24, lang: 'Lồng tiếng Việt' }),
+      Object.assign({}, M[4], { status: 'soon', open: '19/12/2026', week: 0, lang: 'Tiếng Anh · Phụ đề' }),
+      { id: 'gqdc', title: 'Gió Qua Đồi Cát', genre: 'Phiêu lưu', duration: 110, rating: 'T16', hue: 30, art: 1, status: 'stopped', open: '10/10/2026', week: 0, lang: 'Tiếng Việt' },
+    ];
+    const tab = st.tab || 'all';
+    const count = (k) => all.filter((m) => m.status === k).length;
+    const ST = { now: ['success', 'film', 'Đang chiếu'], soon: ['info', 'calendar', 'Sắp chiếu'], stopped: ['neutral', 'ban', 'Ngừng chiếu'] };
+    const rows = all.filter((m) => tab === 'all' || m.status === tab);
+    const cols = [
+      { key: 'title', header: 'Phim', render: (m) => h('span', { className: 'ad-row', style: { gap: 12 } },
+        h('span', { style: { width: 36, flex: 'none' } }, h(C.Poster, { title: m.title, hue: m.hue, art: m.art })),
+        h('span', { className: 'ad-col', style: { gap: 0 } }, h('b', null, m.title), h('span', { className: 'ad-cap' }, m.genre + ' · ' + m.lang))) },
+      { key: 'rating', header: 'Phân loại', width: 110, render: (m) => h(C.AgeRating, { rating: m.rating, tooltip: true }) },
+      { key: 'dur', header: 'Thời lượng', width: 140, render: (m) => C.formatDuration(m.duration, 'long') },
+      { key: 'open', header: 'Khởi chiếu', width: 130, render: (m) => h('span', { className: 'ad-num' }, m.open) },
+      { key: 'week', header: 'Suất tuần này', width: 130, align: 'right', render: (m) => m.week ? String(m.week) : '—' },
+      { key: 'st', header: 'Trạng thái', width: 150, render: (m) => h(C.StatusBadge, { tone: ST[m.status][0], icon: ST[m.status][1] }, ST[m.status][2]) },
+      { key: 'act', header: h('span', { className: 'cb-sr' }, 'Thao tác'), width: 90, align: 'right', render: (m) => h(C.Button, { variant: 'ghost', size: 'sm', icon: 'pencil', href: 'd4-MovieForm.dc.html', 'aria-label': 'Sửa ' + m.title }, 'Sửa') },
+    ];
+    return {
+      tabs: [{ value: 'all', label: 'Tất cả', count: all.length }, { value: 'now', label: 'Đang chiếu', count: count('now') }, { value: 'soon', label: 'Sắp chiếu', count: count('soon') }, { value: 'stopped', label: 'Ngừng chiếu', count: count('stopped') }],
+      tab, pickTab: (v) => this.setState({ tab: v }),
+      ratingOpts: [{ value: 'all', label: 'Mọi phân loại' }].concat(['P', 'K', 'T13', 'T16', 'T18'].map((r) => ({ value: r, label: r }))),
+      cols, rows,
+      empty: h(C.EmptyState, { icon: 'film', title: 'Không có phim nào ở mục này', compact: true }),
+    };
+  }
+}
+</script>
+</body>
+</html>
