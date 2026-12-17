@@ -37,7 +37,7 @@
 
   <section class="cbd-col">
     <h2 class="cbd-label">TextField · Select</h2>
-    <div class="cbd-grid" style="grid-template-columns: repeat(auto-fill, minmax(260px, 1fr))">
+    <div class="cbd-grid" style="grid-template-columns: repeat(auto-fill, minmax(min(260px, 100%), 1fr))">
       <cb-text-field label="Họ tên" [required]="true"><input cbInput autocomplete="name" value="Nguyễn Văn A" /></cb-text-field>
       <cb-text-field label="Số điện thoại" hint="Dùng để tra cứu vé"><input cbInput inputmode="tel" autocomplete="tel" /></cb-text-field>
       <cb-text-field label="Email" error="Email chưa đúng định dạng"><input cbInput inputmode="email" value="a@example" /></cb-text-field>
@@ -85,7 +85,7 @@
       <cb-skeleton shape="rect" width="160px" height="96px" />
       <cb-skeleton shape="circle" width="48px" height="48px" />
     </div>
-    <div class="cbd-grid" style="grid-template-columns: repeat(auto-fill, minmax(320px, 1fr))">
+    <div class="cbd-grid" style="grid-template-columns: repeat(auto-fill, minmax(min(320px, 100%), 1fr))">
       <cb-empty-state title="Ngày này chưa có suất chiếu" description="Bạn chọn ngày khác nhé." [compact]="true">
         <button cbActions cbButton variant="primary">Xem ngày mai</button>
       </cb-empty-state>
@@ -111,7 +111,7 @@
 
   <section class="cbd-col">
     <h2 class="cbd-label">Dialog · Drawer · BottomSheet</h2>
-    <div class="cbd-grid" style="grid-template-columns: repeat(auto-fill, minmax(380px, 1fr))">
+    <div class="cbd-grid" style="grid-template-columns: repeat(auto-fill, minmax(min(380px, 100%), 1fr))">
       @for (t of dialogTones; track t) {
         <div class="cbd-stage" style="height: 360px">
           <cb-dialog [tone]="t" title="Hết thời gian giữ ghế" description="Ghế bạn chọn đã được nhả để người khác đặt." [contained]="true">
