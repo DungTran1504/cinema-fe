@@ -22,3 +22,4 @@ export * from './lib/overlay/bottom-sheet';
 export * from './lib/toast/toast.service';
 export * from './lib/toast/toast';
 export * from './lib/toast/toast-region';
+export * from './lib/brand/brand-scope';
