@@ -9,3 +9,5 @@ export * from './lib/button/button';
 export * from './lib/field/field';
 export * from './lib/switch/switch';
 export * from './lib/tabs/tabs';
+export * from './lib/badge/status-badge';
+export * from './lib/rating/age-rating';
