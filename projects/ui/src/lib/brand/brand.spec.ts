@@ -1,4 +1,5 @@
 import { applyBrand, BrandTheme, BrandTokens, deriveBrand } from './brand';
+import { contrast } from './color';
 
 // Giá trị lấy từ tokens.css (đã đối chiếu với color.js gốc).
 const cases: [string, BrandTheme, BrandTokens][] = [
@@ -38,5 +39,33 @@ describe('applyBrand', () => {
     const el = document.createElement('div');
     expect(applyBrand(bad, 'dark', el)).toBeNull();
     expect(el.getAttribute('style')).toBeNull();
+  });
+});
+
+describe('deriveBrand với màu sát đen/trắng', () => {
+  const HEX = /^#[0-9a-f]{6}$/;
+  const extremes = ['#000000', '#ffffff', '#f8f8f8', '#fffff0'];
+  const themes: BrandTheme[] = ['dark', 'light'];
+
+  it.each(extremes.flatMap((c) => themes.map((t) => [c, t] as const)))('%s · %s cho đủ màu hợp lệ, đạt AA', (c, t) => {
+    const b = deriveBrand(c, t);
+    for (const k of ['brand', 'brand-hover', 'on-brand', 'brand-soft', 'brand-ink'] as const) {
+      expect(b[k]).toMatch(HEX);
+    }
+    expect(contrast(b['on-brand'], b.brand)).toBeGreaterThanOrEqual(4.5);
+  });
+
+  it('mọi màu trong lưới 216 màu đều cho màu hợp lệ ở cả 2 theme', () => {
+    const steps = ['00', '33', '66', '99', 'cc', 'ff'];
+    const bad: string[] = [];
+    for (const r of steps) for (const g of steps) for (const b of steps) {
+      for (const t of themes) {
+        const out = deriveBrand(`#${r}${g}${b}`, t);
+        if (!HEX.test(out.brand) || !HEX.test(out['brand-hover']) || contrast(out['on-brand'], out.brand) < 4.5) {
+          bad.push(`#${r}${g}${b}/${t}`);
+        }
+      }
+    }
+    expect(bad).toEqual([]);
   });
 });

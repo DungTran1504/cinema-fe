@@ -13,6 +13,7 @@
   - Mọi ngày giờ tính theo giờ Việt Nam (UTC+7 cố định), không theo múi giờ của máy; `npm run test:tz` chạy lại test ở giờ Mỹ để bắt lỗi này.
   - `clock` làm tròn lên số giây lẻ (vừa giữ ghế hiện `10:00`), âm thì `00:00`.
   - `applyBrand` bỏ qua màu không hợp lệ (không ghi biến CSS, trả `null`).
+  - Khác `color.js` gốc: màu sát đen/trắng (`#000000`, `#ffffff`, vàng rất nhạt…) bản gốc trả `undefined`/`#NaNNaNNaN`; bản TS dò độ sáng từ mép khoảng 0.08–0.97 nên luôn ra màu đạt AA. Có test lưới 216 màu × 2 theme. 2 rạp mẫu vẫn khớp `tokens.css`.
 
 ## Bước 2 — Component nền tảng (lib ui)
 - [ ] Icon, Button, TextField, Select, Switch, Tabs

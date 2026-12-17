@@ -12,7 +12,7 @@ export interface BrandTokens {
   'focus-ring': string;
 }
 
-interface Pick {
+interface Candidate {
   hex: string;
   l: number;
   dl: number;
@@ -24,11 +24,13 @@ export function deriveBrand(input: string, theme: BrandTheme = 'dark'): BrandTok
   const fills = [S.surface, S.raised, S.overlay];
   const fillOk = (hex: string) => fills.every((s) => contrast(hex, s) >= 3);
 
-  const search = (pred: (hex: string) => boolean): Pick | null => {
-    let best: Pick | null = null;
+  // Màu sát đen/trắng (L ngoài 0.08–0.97) thì dò từ mép khoảng, nếu không sẽ không tìm được màu nào.
+  const L0 = Math.min(0.97, Math.max(0.08, L));
+  const search = (pred: (hex: string) => boolean): Candidate | null => {
+    let best: Candidate | null = null;
     for (const dir of [-1, 1]) {
       for (let i = 0; i <= 160; i++) {
-        const l = L + dir * i * 0.005;
+        const l = L0 + dir * i * 0.005;
         if (l < 0.08 || l > 0.97) break;
         const hex = oklchToHex(l, C, h);
         if (pred(hex)) {
@@ -41,7 +43,8 @@ export function deriveBrand(input: string, theme: BrandTheme = 'dark'): BrandTok
   };
   const w = search((x) => contrast(ON_LIGHT_TEXT, x) >= 4.5 && fillOk(x));
   const d = search((x) => contrast(ON_DARK_TEXT, x) >= 4.5 && fillOk(x));
-  const pick = w && (w.dl <= 0.08 || !d) ? { ...w, on: ON_LIGHT_TEXT } : { ...(d as Pick), on: ON_DARK_TEXT };
+  const pick = w && (w.dl <= 0.08 || !d) ? { ...w, on: ON_LIGHT_TEXT } : d ? { ...d, on: ON_DARK_TEXT } : null;
+  if (!pick) throw new Error(`Không suy được màu thương hiệu từ ${input}`);
 
   // hover: đi xa khỏi màu chữ để tương phản không giảm
   const hoverL = pick.on === ON_LIGHT_TEXT ? pick.l - 0.05 : pick.l + 0.05;

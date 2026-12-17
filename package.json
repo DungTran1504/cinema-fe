@@ -7,7 +7,7 @@
     "start:admin": "ng serve cinema-admin",
     "start:platform": "ng serve platform-admin",
     "build": "ng build booking-web && ng build cinema-admin && ng build platform-admin",
-    "test": "ng test booking-web --watch=false && ng test ui --watch=false",
+    "test": "ng test booking-web --watch=false && ng test cinema-admin --watch=false && ng test platform-admin --watch=false && ng test ui --watch=false",
     "test:tz": "TZ=America/Los_Angeles ng test ui --watch=false",
     "lint": "ng lint"
   },
