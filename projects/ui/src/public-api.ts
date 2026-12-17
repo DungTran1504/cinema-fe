@@ -15,3 +15,7 @@ export * from './lib/slots';
 export * from './lib/state/skeleton';
 export * from './lib/state/empty-state';
 export * from './lib/state/error-state';
+export * from './lib/overlay/modal';
+export * from './lib/overlay/dialog';
+export * from './lib/overlay/drawer';
+export * from './lib/overlay/bottom-sheet';
