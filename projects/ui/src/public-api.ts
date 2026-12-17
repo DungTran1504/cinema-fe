@@ -6,3 +6,4 @@ export * from './lib/types';
 export * from './lib/icon/icons-data';
 export * from './lib/icon/icon';
 export * from './lib/button/button';
+export * from './lib/field/field';
