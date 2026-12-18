@@ -30,6 +30,34 @@ class Host {
   limits: (SeatData | undefined)[] = [];
 }
 
+// jsdom không có ResizeObserver: giữ callback để test tự gọi khi giả số đo.
+const observers: (() => void)[] = [];
+class FakeResizeObserver {
+  constructor(private cb: () => void) {}
+  observe() {
+    observers.push(this.cb);
+  }
+  disconnect() {
+    const i = observers.indexOf(this.cb);
+    if (i >= 0) observers.splice(i, 1);
+  }
+  unobserve() {
+    this.disconnect();
+  }
+}
+beforeAll(() => {
+  (globalThis as { ResizeObserver?: unknown }).ResizeObserver = FakeResizeObserver;
+});
+
+function fakeSize(el: HTMLElement, vw: number, w: number, h: number) {
+  const vp = el.querySelector('.cb-seatmap__viewport') as HTMLElement;
+  const cv = el.querySelector('.cb-seatmap__canvas') as HTMLElement;
+  Object.defineProperty(vp, 'clientWidth', { value: vw, configurable: true });
+  Object.defineProperty(cv, 'offsetWidth', { value: w, configurable: true });
+  Object.defineProperty(cv, 'offsetHeight', { value: h, configurable: true });
+  observers.forEach((cb) => cb());
+}
+
 function render(init?: (h: Host) => void) {
   const f = TestBed.createComponent(Host);
   init?.(f.componentInstance);
@@ -160,5 +188,46 @@ describe('SeatMapComponent', () => {
     const map = el.querySelector('.cb-seatmap') as HTMLElement;
     expect(map.style.getPropertyValue('--s')).toBe('var(--seat-lg)');
     expect(el.querySelector('.cb-seatmap__grid button.cb-seat--lg')).not.toBeNull();
+  });
+
+  it('cụm nút phóng ẩn khi vừa khung', () => {
+    const { el } = render();
+    expect(observers.length).toBeGreaterThan(0);
+    expect(el.querySelector('.cb-seatmap__controls')).toBeNull();
+    expect(el.querySelector('.cb-seatmap__minimap')).toBeNull();
+  });
+
+  it('phóng to rồi vừa màn hình', () => {
+    const { f, el } = render();
+    fakeSize(el, 390, 600, 400);
+    f.detectChanges();
+    const vp = el.querySelector('.cb-seatmap__viewport') as HTMLElement;
+    const cv = el.querySelector('.cb-seatmap__canvas') as HTMLElement;
+    expect(vp.style.height).toBe('320px');
+    expect(cv.style.transform).toContain('scale(0.49)');
+    const ctl = (name: string) => el.querySelector(`.cb-seatmap__ctl[aria-label="${name}"]`) as HTMLButtonElement;
+    expect(ctl('Phóng to').disabled).toBe(false);
+    expect(ctl('Thu nhỏ').disabled).toBe(true);
+    expect(ctl('Vừa màn hình').disabled).toBe(true);
+
+    ctl('Phóng to').click();
+    f.detectChanges();
+    expect(cv.style.transform).toContain('scale(0.735)');
+    expect(el.querySelector('.cb-seatmap__minimap svg')).not.toBeNull();
+    expect(vp.classList.contains('cb-seatmap__viewport--pan')).toBe(true);
+
+    ctl('Vừa màn hình').click();
+    f.detectChanges();
+    expect(cv.style.transform).toContain('scale(0.49)');
+    expect(el.querySelector('.cb-seatmap__minimap')).toBeNull();
+  });
+
+  it('trình vẽ không có cụm nút phóng', () => {
+    const { f, el } = render((x) => x.mode.set('editor'));
+    fakeSize(el, 390, 600, 400);
+    f.detectChanges();
+    expect(el.querySelector('.cb-seatmap__controls')).toBeNull();
+    expect(el.querySelector('.cb-legend')).toBeNull();
+    expect(el.querySelector('.cb-seatmap__live')).toBeNull();
   });
 });

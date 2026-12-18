@@ -11,7 +11,16 @@
     @if (showLive() && live() && mode() !== 'editor') {
       <div class="cb-seatmap__live"><cb-live-indicator status="live" /></div>
     }
-    <div #vp class="cb-seatmap__viewport" [style.height.px]="vh()">
+    <div
+      #vp
+      class="cb-seatmap__viewport"
+      [class.cb-seatmap__viewport--pan]="mode() === 'customer' && zoomed()"
+      [style.height.px]="vh()"
+      (pointerdown)="onPointerDown($event)"
+      (pointermove)="onPointerMove($event)"
+      (pointerup)="onPointerUp($event)"
+      (pointercancel)="onPointerUp($event)"
+    >
       <div #cv class="cb-seatmap__canvas" [style.transform]="transform()">
         <div class="cb-seatmap__screen" aria-hidden="true">
           <svg viewBox="0 0 400 22" preserveAspectRatio="none">
@@ -54,6 +63,29 @@
         </div>
       </div>
     </div>
+    @if (minimap(); as mm) {
+      <div class="cb-seatmap__minimap" aria-hidden="true">
+        <svg [attr.width]="mm.w" [attr.height]="mm.h">
+          @for (r of mm.rects; track r.id) {
+            <svg:rect [attr.class]="r.cls" [attr.x]="r.x" [attr.y]="r.y" [attr.width]="r.w" [attr.height]="r.h" />
+          }
+          <svg:rect class="cb-mm-view" [attr.x]="mm.view.x" [attr.y]="mm.view.y" [attr.width]="mm.view.w" [attr.height]="mm.view.h" />
+        </svg>
+      </div>
+    }
+    @if (mode() !== 'editor' && fitK() < 0.999) {
+      <div class="cb-seatmap__controls">
+        <button type="button" class="cb-seatmap__ctl" aria-label="Phóng to" [disabled]="view().k >= maxK() - 1e-3" (click)="zoomTo(view().k * 1.5)">
+          <svg cbIcon name="plus" [size]="20"></svg>
+        </button>
+        <button type="button" class="cb-seatmap__ctl" aria-label="Thu nhỏ" [disabled]="!zoomed()" (click)="zoomTo(view().k / 1.5)">
+          <svg cbIcon name="minus" [size]="20"></svg>
+        </button>
+        <button type="button" class="cb-seatmap__ctl" aria-label="Vừa màn hình" [disabled]="!zoomed()" (click)="viewState.set(null)">
+          <svg cbIcon name="shrink" [size]="18"></svg>
+        </button>
+      </div>
+    }
   </div>
   @if (legend() && mode() !== 'editor') {
     <cb-seat-legend [prices]="prices()" [mode]="mode() === 'cashier' ? 'cashier' : 'customer'" />

@@ -1,10 +1,41 @@
-import { Component, computed, DestroyRef, effect, ElementRef, inject, input, output, signal, viewChild } from '@angular/core';
+import {
+  afterNextRender,
+  Component,
+  computed,
+  DestroyRef,
+  effect,
+  ElementRef,
+  inject,
+  Injector,
+  input,
+  output,
+  signal,
+  viewChild,
+} from '@angular/core';
+import { IconDirective } from '@cinema/ui';
 import { LiveIndicatorComponent } from './live-indicator';
 import { Connection, Prices, Room, SeatData, SeatMapMode, SeatStateMap, SeatStatus } from './model';
 import { firstFocusable, moveFocus, NavKey } from './nav';
 import { mergeState, PRICES, seatAriaLabel } from './room';
 import { SeatComponent } from './seat';
 import { SeatLegendComponent } from './seat-legend';
+import { clampView, ensureVisible, fitScale, Rect, Size, View, zoomAt } from './viewport';
+
+const MM_W = 112;
+
+type Gesture =
+  | { type: 'pinch'; d0: number; k0: number; x0: number; y0: number; m: { x: number; y: number } }
+  | { type: 'pan' | 'band'; start: { x: number; y: number }; x0: number; y0: number };
+
+const samePos = (a: Record<string, Rect>, b: Record<string, Rect>) => {
+  const ka = Object.keys(a);
+  if (ka.length !== Object.keys(b).length) return false;
+  return ka.every((k) => {
+    const p = a[k];
+    const q = b[k];
+    return !!q && p.x === q.x && p.y === q.y && p.w === q.w && p.h === q.h;
+  });
+};
 
 const NAV_KEYS: string[] = ['ArrowLeft', 'ArrowRight', 'ArrowUp', 'ArrowDown', 'Home', 'End'];
 
@@ -17,7 +48,7 @@ export interface PaintCell {
 /** Sơ đồ ghế trực tiếp cho 3 chế độ. Chỉ nhận room + state + connection, không tự mở WebSocket. */
 @Component({
   selector: 'cb-seat-map',
-  imports: [SeatComponent, SeatLegendComponent, LiveIndicatorComponent],
+  imports: [SeatComponent, SeatLegendComponent, LiveIndicatorComponent, IconDirective],
   styles: ':host { display: contents; }',
   templateUrl: './seat-map.html',
 })
@@ -61,9 +92,57 @@ export class SeatMapComponent {
   );
   protected readonly gridColumns = computed(() => `22px repeat(${this.room().cols}, var(--s)) 22px`);
 
-  protected readonly view = signal({ k: 1, x: 0, y: 0 });
+  private readonly injector = inject(Injector);
+  private readonly destroyRef = inject(DestroyRef);
+  protected readonly vw = signal(0);
+  protected readonly nat = signal<Size>({ w: 0, h: 0 }, { equal: (a, b) => a.w === b.w && a.h === b.h });
+  /** Vị trí từng ô trên canvas (chưa phóng), cho bản đồ thu nhỏ và chọn vùng. */
+  protected readonly pos = signal<Record<string, Rect>>({}, { equal: samePos });
+  /** null = đang vừa khung. */
+  protected readonly viewState = signal<View | null>(null);
+
+  protected readonly fitK = computed(() => fitScale(this.vw(), this.nat(), this.height() ?? this.maxHeight(), this.mode()));
+  protected readonly vh = computed(
+    () => this.height() ?? Math.min(this.maxHeight(), Math.max(this.minHeight(), Math.ceil(this.nat().h * this.fitK()) || 300)),
+  );
+  protected readonly maxK = computed(() => Math.max(this.fitK() * 3, 1.5));
+  protected readonly view = computed<View>(() => {
+    const n = this.nat();
+    if (!n.w) return { k: 1, x: 0, y: 0 };
+    const s = this.viewState() ?? { k: this.fitK(), x: 0, y: 0 };
+    return clampView(s.k, s.x, s.y, n, this.vw(), this.vh());
+  });
+  protected readonly zoomed = computed(() => this.view().k > this.fitK() + 1e-3);
   protected readonly transform = computed(() => `translate(${this.view().x}px, ${this.view().y}px) scale(${this.view().k})`);
-  protected readonly vh = computed(() => this.height() ?? Math.min(this.maxHeight(), Math.max(this.minHeight(), 300)));
+
+  protected readonly minimap = computed(() => {
+    const n = this.nat();
+    if (!this.zoomed() || !n.w) return null;
+    const s = MM_W / n.w;
+    const v = this.view();
+    const pos = this.pos();
+    const rects = this.flat().flatMap((seat) => {
+      const p = pos[seat.id];
+      return p
+        ? [
+            {
+              id: seat.id,
+              cls: 'cb-mm--' + seat.status,
+              x: p.x * s,
+              y: p.y * s,
+              w: Math.max(1, p.w * s - 0.5),
+              h: Math.max(1, p.h * s - 0.5),
+            },
+          ]
+        : [];
+    });
+    const view = { x: (-v.x / v.k) * s, y: (-v.y / v.k) * s, w: (this.vw() / v.k) * s, h: (this.vh() / v.k) * s };
+    return { w: MM_W, h: n.h * s, rects, view };
+  });
+
+  private readonly ptrs = new Map<number, { x: number; y: number }>();
+  private gesture: Gesture | null = null;
+  private dragged = false;
 
   readonly focusId = signal<string | null>(null);
   protected readonly curFocus = computed(() => {
@@ -82,7 +161,25 @@ export class SeatMapComponent {
   private shakeTimer?: ReturnType<typeof setTimeout>;
 
   constructor() {
-    inject(DestroyRef).onDestroy(() => {
+    afterNextRender(() => {
+      const vp = this.vp().nativeElement;
+      const ro = new ResizeObserver(() => this.measure());
+      ro.observe(vp);
+      vp.addEventListener('wheel', this.onWheel, { passive: false });
+      vp.addEventListener('click', this.onClickCapture, true);
+      this.destroyRef.onDestroy(() => {
+        ro.disconnect();
+        vp.removeEventListener('wheel', this.onWheel);
+        vp.removeEventListener('click', this.onClickCapture, true);
+      });
+    });
+    effect(() => {
+      this.room();
+      this.mode();
+      afterNextRender(() => this.measure(), { injector: this.injector });
+    });
+
+    this.destroyRef.onDestroy(() => {
       this.timers.forEach(clearTimeout);
       clearTimeout(this.flashTimer);
       clearTimeout(this.shakeTimer);
@@ -174,6 +271,106 @@ export class SeatMapComponent {
     if (!t) return;
     this.focusId.set(t.id);
     this.seatEl(t.id)?.focus();
+    const p = this.pos()[t.id];
+    if (p && this.zoomed()) this.setView(ensureVisible(this.view(), p, this.vw(), this.vh(), this.nat()));
+  }
+
+  private measure() {
+    const vp = this.vp().nativeElement;
+    const cv = this.cv().nativeElement;
+    this.vw.set(vp.clientWidth);
+    this.nat.set({ w: cv.offsetWidth, h: cv.offsetHeight });
+    const rect = (el: HTMLElement): Rect => ({ x: el.offsetLeft, y: el.offsetTop, w: el.offsetWidth, h: el.offsetHeight });
+    const P: Record<string, Rect> = {};
+    cv.querySelectorAll<HTMLElement>('[data-seat]').forEach((el) => (P[el.getAttribute('data-seat')!] = rect(el)));
+    cv.querySelectorAll<HTMLElement>('[data-cell]').forEach((el) => (P['cell:' + el.getAttribute('data-cell')] = rect(el)));
+    this.pos.set(P);
+  }
+
+  private setView(v: View) {
+    this.viewState.set(Math.abs(v.k - this.fitK()) < 1e-3 ? null : v);
+  }
+
+  protected zoomTo(k: number, px = this.vw() / 2, py = this.vh() / 2) {
+    const r = zoomAt(this.view(), k, px, py, this.fitK(), this.maxK(), this.nat(), this.vw(), this.vh());
+    this.viewState.set(r.fit ? null : { k: r.k, x: r.x, y: r.y });
+  }
+
+  private clamp(k: number, x: number, y: number) {
+    return clampView(k, x, y, this.nat(), this.vw(), this.vh());
+  }
+
+  private local(e: { clientX: number; clientY: number }) {
+    const r = this.vp().nativeElement.getBoundingClientRect();
+    return { x: e.clientX - r.left, y: e.clientY - r.top };
+  }
+
+  private readonly onWheel = (e: WheelEvent) => {
+    if (!e.ctrlKey && !this.zoomed()) return;
+    e.preventDefault();
+    const p = this.local(e);
+    const v = this.view();
+    if (e.ctrlKey) this.zoomTo(v.k * Math.exp(-e.deltaY * 0.01), p.x, p.y);
+    else this.setView(this.clamp(v.k, v.x - e.deltaX, v.y - e.deltaY));
+  };
+
+  /** Vừa kéo xong thì bỏ cú click đi kèm. */
+  private readonly onClickCapture = (e: MouseEvent) => {
+    if (!this.dragged) return;
+    e.stopPropagation();
+    e.preventDefault();
+    this.dragged = false;
+  };
+
+  protected onPointerDown(e: PointerEvent) {
+    if ((e.target as Element).closest('.cb-seatmap__controls')) return;
+    this.ptrs.set(e.pointerId, this.local(e));
+    this.dragged = false;
+    const v = this.view();
+    if (this.ptrs.size === 2) {
+      const [a, b] = [...this.ptrs.values()];
+      this.gesture = {
+        type: 'pinch',
+        d0: Math.hypot(a.x - b.x, a.y - b.y),
+        k0: v.k,
+        x0: v.x,
+        y0: v.y,
+        m: { x: (a.x + b.x) / 2, y: (a.y + b.y) / 2 },
+      };
+    } else this.gesture = { type: this.mode() === 'customer' ? 'pan' : 'band', start: this.local(e), x0: v.x, y0: v.y };
+  }
+
+  protected onPointerMove(e: PointerEvent) {
+    if (!this.ptrs.has(e.pointerId)) return;
+    const p = this.local(e);
+    this.ptrs.set(e.pointerId, p);
+    const G = this.gesture;
+    if (!G) return;
+    if (G.type === 'pinch') {
+      if (this.ptrs.size !== 2) return;
+      const [a, b] = [...this.ptrs.values()];
+      const k = Math.min(this.maxK(), Math.max(this.fitK(), (G.k0 * Math.hypot(a.x - b.x, a.y - b.y)) / G.d0));
+      this.dragged = true;
+      this.setView(this.clamp(k, G.m.x - (G.m.x - G.x0) * (k / G.k0), G.m.y - (G.m.y - G.y0) * (k / G.k0)));
+      return;
+    }
+    const dx = p.x - G.start.x;
+    const dy = p.y - G.start.y;
+    if (!this.dragged && Math.hypot(dx, dy) < 6) return;
+    if (!this.dragged) {
+      this.dragged = true;
+      try {
+        this.vp().nativeElement.setPointerCapture(e.pointerId);
+      } catch {
+        // con trỏ đã nhả
+      }
+    }
+    if (G.type === 'pan' && this.zoomed()) this.setView(this.clamp(this.view().k, G.x0 + dx, G.y0 + dy));
+  }
+
+  protected onPointerUp(e: PointerEvent) {
+    this.ptrs.delete(e.pointerId);
+    if (this.ptrs.size === 0) this.gesture = null;
   }
 
   protected seatEl(id: string): HTMLElement | undefined {
