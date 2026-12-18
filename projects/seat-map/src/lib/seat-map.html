@@ -1,0 +1,62 @@
+<div
+  class="cb-seatmap"
+  [class]="'cb-seatmap--' + mode()"
+  [class.cb-seatmap--offline]="!live()"
+  [style.--s]="'var(--seat-' + size() + ')'"
+>
+  <div class="cb-seatmap__stage">
+    @if (!live()) {
+      <div class="cb-seatmap__banner"><cb-live-indicator [status]="connection()" variant="banner" /></div>
+    }
+    @if (showLive() && live() && mode() !== 'editor') {
+      <div class="cb-seatmap__live"><cb-live-indicator status="live" /></div>
+    }
+    <div #vp class="cb-seatmap__viewport" [style.height.px]="vh()">
+      <div #cv class="cb-seatmap__canvas" [style.transform]="transform()">
+        <div class="cb-seatmap__screen" aria-hidden="true">
+          <svg viewBox="0 0 400 22" preserveAspectRatio="none">
+            <path class="cb-seatmap__screen-glow" d="M4 18 Q200 -6 396 18" />
+            <path class="cb-seatmap__screen-line" d="M4 18 Q200 -6 396 18" />
+          </svg>
+          <span class="cb-seatmap__screen-label">MÀN HÌNH</span>
+        </div>
+        <div
+          class="cb-seatmap__grid"
+          role="group"
+          [attr.aria-label]="gridLabel()"
+          [style.grid-template-columns]="gridColumns()"
+          [style.row-gap]="mode() === 'cashier' ? '8px' : '6px'"
+        >
+          @for (row of rows(); track row.label; let ri = $index) {
+            <span class="cb-seatmap__rowlabel" aria-hidden="true" [style.grid-column]="1" [style.grid-row]="ri + 1">{{ row.label }}</span>
+            @for (s of row.cells; track s.id) {
+              <button
+                cbSeat
+                [seat]="s"
+                [price]="prices()[s.type]"
+                [size]="size()"
+                [mode]="mode()"
+                [style.grid-column]="s.col + 2 + ' / span ' + s.span"
+                [style.grid-row]="ri + 1"
+                [attr.tabindex]="s.id === curFocus() ? 0 : -1"
+                [flash]="!!flash()[s.id]"
+                [shake]="shakeId() === s.id"
+                [selected]="!!selection()?.has(s.id)"
+                (click)="onSeatClick(s)"
+                (keydown)="onSeatKey($event, s)"
+                (focus)="focusId.set(s.id)"
+              ></button>
+            }
+            <span class="cb-seatmap__rowlabel" aria-hidden="true" [style.grid-column]="room().cols + 2" [style.grid-row]="ri + 1">{{
+              row.label
+            }}</span>
+          }
+        </div>
+      </div>
+    </div>
+  </div>
+  @if (legend() && mode() !== 'editor') {
+    <cb-seat-legend [prices]="prices()" [mode]="mode() === 'cashier' ? 'cashier' : 'customer'" />
+  }
+  <div class="cb-sr" aria-live="polite">{{ say() }}</div>
+</div>

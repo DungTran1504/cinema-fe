@@ -1,0 +1,164 @@
+import { Component, signal } from '@angular/core';
+import { TestBed } from '@angular/core/testing';
+import { SeatMapComponent } from './seat-map';
+import { Connection, SeatData, SeatMapMode, SeatStateMap, SeatStatus } from './model';
+import { ROOMS } from './room';
+
+@Component({
+  imports: [SeatMapComponent],
+  template: `
+    <cb-seat-map
+      [room]="room()"
+      [state]="state()"
+      [mode]="mode()"
+      [connection]="connection()"
+      [shake]="shake()"
+      (toggle)="toggles.push($event)"
+      (blocked)="blockeds.push($event)"
+      (limit)="limits.push($event)"
+    />
+  `,
+})
+class Host {
+  room = signal(ROOMS.p1());
+  state = signal<SeatStateMap>({});
+  mode = signal<SeatMapMode>('customer');
+  connection = signal<Connection>('live');
+  shake = signal<{ id: string; key: unknown } | undefined>(undefined);
+  toggles: { seat: SeatData; on: boolean }[] = [];
+  blockeds: { seat: SeatData; reason: SeatStatus | 'offline' }[] = [];
+  limits: (SeatData | undefined)[] = [];
+}
+
+function render(init?: (h: Host) => void) {
+  const f = TestBed.createComponent(Host);
+  init?.(f.componentInstance);
+  f.detectChanges();
+  const el = f.nativeElement as HTMLElement;
+  const seat = (id: string) => el.querySelector(`button[data-seat="${id}"]`) as HTMLButtonElement;
+  return { f, h: f.componentInstance, el, seat };
+}
+
+describe('SeatMapComponent', () => {
+  afterEach(() => vi.useRealTimers());
+
+  it('vẽ đủ ghế và nhãn hàng', () => {
+    const { el } = render();
+    expect(el.querySelectorAll('button.cb-seat').length).toBe(90 + 8);
+    expect(el.querySelectorAll('.cb-seatmap__grid button.cb-seat').length).toBe(90);
+    expect(el.querySelectorAll('.cb-seatmap__rowlabel').length).toBe(16);
+    expect(el.querySelector('.cb-seatmap__screen-label')!.textContent).toBe('MÀN HÌNH');
+    const map = el.querySelector('.cb-seatmap') as HTMLElement;
+    expect(map.classList.contains('cb-seatmap--customer')).toBe(true);
+    expect(map.style.getPropertyValue('--s')).toBe('var(--seat-md)');
+    const grid = el.querySelector('.cb-seatmap__grid') as HTMLElement;
+    expect(grid.getAttribute('role')).toBe('group');
+    expect(grid.getAttribute('aria-label')).toBe('Sơ đồ ghế Phòng 1. Dùng phím mũi tên để di chuyển, Enter để chọn.');
+    expect(grid.style.gridTemplateColumns).toBe('22px repeat(12, var(--s)) 22px');
+    expect(el.querySelector('.cb-seatmap__live .cb-live--live')).not.toBeNull();
+    expect(el.querySelector('.cb-legend')).not.toBeNull();
+  });
+
+  it('bấm ghế trống thì toggle on', () => {
+    const { h, seat } = render();
+    seat('A1').click();
+    expect(h.toggles.length).toBe(1);
+    expect(h.toggles[0].on).toBe(true);
+    expect(h.toggles[0].seat.id).toBe('A1');
+  });
+
+  it('bấm ghế của mình thì nhả, kể cả mất kết nối', () => {
+    const { h, seat } = render((x) => {
+      x.state.set({ A1: 'mine' });
+      x.connection.set('reconnecting');
+    });
+    seat('A1').click();
+    expect(h.toggles).toEqual([expect.objectContaining({ on: false })]);
+  });
+
+  it('mất kết nối chặn ghế mới', () => {
+    vi.useFakeTimers();
+    const { f, h, el, seat } = render((x) => x.connection.set('reconnecting'));
+    seat('A2').click();
+    expect(h.toggles.length).toBe(0);
+    expect(h.blockeds[0].reason).toBe('offline');
+    expect(el.querySelector('.cb-live-banner')).not.toBeNull();
+    expect(el.querySelector('.cb-seatmap')!.classList.contains('cb-seatmap--offline')).toBe(true);
+    vi.advanceTimersByTime(30);
+    f.detectChanges();
+    expect(el.querySelector('.cb-seatmap > .cb-sr')!.textContent).toBe('Đang kết nối lại, tạm thời chưa chọn được ghế mới');
+  });
+
+  it('giới hạn 8', () => {
+    const mine = Object.fromEntries(['A1', 'A2', 'A3', 'A4', 'A5', 'A6', 'A7', 'A8'].map((id) => [id, 'mine' as const]));
+    const { h, seat } = render((x) => x.state.set(mine));
+    seat('B1').click();
+    expect(h.limits.length).toBe(1);
+    expect(h.limits[0]!.id).toBe('B1');
+    expect(h.toggles.length).toBe(0);
+  });
+
+  it('ghế đã bán', () => {
+    vi.useFakeTimers();
+    const { f, h, el, seat } = render((x) => x.state.set({ C3: 'sold' }));
+    seat('C3').click();
+    expect(h.blockeds[0].reason).toBe('sold');
+    expect(h.toggles.length).toBe(0);
+    vi.advanceTimersByTime(30);
+    f.detectChanges();
+    expect(el.querySelector('.cb-seatmap > .cb-sr')!.textContent).toBe('Ghế C3 đã bán');
+  });
+
+  it('nhấp sáng khi người khác đổi', () => {
+    vi.useFakeTimers();
+    const { f, h, seat } = render();
+    h.state.set({ A3: 'sold' });
+    f.detectChanges();
+    expect(seat('A3').classList.contains('cb-seat--flash')).toBe(true);
+    expect(seat('A4').classList.contains('cb-seat--flash')).toBe(false);
+    vi.advanceTimersByTime(320);
+    f.detectChanges();
+    expect(seat('A3').classList.contains('cb-seat--flash')).toBe(false);
+    h.state.set({ A3: 'sold', A5: 'mine' });
+    f.detectChanges();
+    expect(seat('A5').classList.contains('cb-seat--flash')).toBe(false);
+  });
+
+  it('rung khi 409', () => {
+    vi.useFakeTimers();
+    const { f, h, seat } = render();
+    h.shake.set({ id: 'A4', key: 1 });
+    f.detectChanges();
+    expect(seat('A4').classList.contains('cb-seat--shake')).toBe(true);
+    vi.advanceTimersByTime(380);
+    f.detectChanges();
+    expect(seat('A4').classList.contains('cb-seat--shake')).toBe(false);
+  });
+
+  it('một ghế nhận Tab', () => {
+    const { f, h, el, seat } = render();
+    const tabbable = () => el.querySelectorAll('.cb-seatmap__grid button[tabindex="0"]');
+    expect(tabbable().length).toBe(1);
+    expect(tabbable()[0].getAttribute('data-seat')).toBe('A1');
+    seat('A1').focus();
+    h.state.set({ A1: 'sold' });
+    f.detectChanges();
+    expect(tabbable().length).toBe(1);
+  });
+
+  it('mũi tên di chuyển focus', () => {
+    const { f, el, seat } = render();
+    seat('A1').focus();
+    seat('A1').dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowRight', bubbles: true, cancelable: true }));
+    f.detectChanges();
+    expect(document.activeElement).toBe(seat('A2'));
+    expect(el.querySelectorAll('.cb-seatmap__grid button[tabindex="0"]')[0].getAttribute('data-seat')).toBe('A2');
+  });
+
+  it('thu ngân dùng ô lớn', () => {
+    const { el } = render((x) => x.mode.set('cashier'));
+    const map = el.querySelector('.cb-seatmap') as HTMLElement;
+    expect(map.style.getPropertyValue('--s')).toBe('var(--seat-lg)');
+    expect(el.querySelector('.cb-seatmap__grid button.cb-seat--lg')).not.toBeNull();
+  });
+});
