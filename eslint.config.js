@@ -38,7 +38,7 @@ module.exports = defineConfig([
     extends: [angular.configs.templateRecommended, angular.configs.templateAccessibility],
     rules: {
       // button[cbSwitch] tự vẽ chữ từ input label bên trong template của nó.
-      '@angular-eslint/template/elements-content': ['error', { allowList: ['label'] }],
+      '@angular-eslint/template/elements-content': ['error', { allowList: ['label', 'seat'] }],
     },
   },
 ]);

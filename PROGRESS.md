@@ -30,11 +30,27 @@
   - Chưa so được với ảnh thiết kế vì bộ bàn giao không có ảnh riêng cho component, chỉ có ảnh màn hình (so ở bước 3–4).
 
 ## Bước 3 — Sơ đồ ghế (lib seat-map)
-- [ ] Seat, SeatLegend
-- [ ] SeatMap chế độ khách: vừa khung, phóng/kéo, bản đồ thu nhỏ, phím mũi tên, aria-live
-- [ ] Hiệu ứng realtime: nhấp sáng 300ms, rung + toast khi 409, dải đang kết nối lại
-- [ ] SeatMap chế độ thu ngân (kéo chọn vùng, online/quầy giữ) và trình vẽ (onPaint, selection)
-- [ ] HoldTimer (2:00 cảnh báo, 0:30 nhấn mạnh, hết giờ), SummaryBar, LiveIndicator
+- [x] Seat, SeatLegend
+- [x] SeatMap chế độ khách: vừa khung, phóng/kéo, bản đồ thu nhỏ, phím mũi tên, aria-live
+- [x] Hiệu ứng realtime: nhấp sáng 300ms, rung + toast khi 409, dải đang kết nối lại
+- [x] SeatMap chế độ thu ngân (kéo chọn vùng, online/quầy giữ) và trình vẽ (onPaint, selection)
+- [x] HoldTimer (2:00 cảnh báo, 0:30 nhấn mạnh, hết giờ), SummaryBar, LiveIndicator
+- [x] Lib `realtime`: `SeatSocket` (snapshot + delta theo phiên bản, ping 25 s, đồng bộ lại 30 s, nối lại giãn cách, offline/online)
+- [x] `/_ds`: Phòng 1/3/5 × khách/thu ngân/trình vẽ, giả realtime (nút "Người khác giữ 1 ghế", công tắc giả 409, tab kết nối)
+  - API khác bản React (DOM, class `cb-*`, ARIA và chữ giữ nguyên):
+    - Output đổi tên theo quy ước `onX` → `x`: `toggle`, `selectMany`, `limit`, `blocked`, `paint`. Riêng `toggle` trùng tên sự kiện DOM nên tắt luật lint một dòng.
+    - Ghế có `id` (mã ổn định, UUID ở dữ liệu thật) tách khỏi `label` (chữ hiển thị `F7`); lời đọc, lời báo và thanh tóm tắt dùng `label`.
+    - `SummaryBar` nhận đồng hồ bằng cách chiếu `<cb-hold-timer>` vào bên trong (thay prop `timer`).
+    - `roomFromSnapshot` dựng phòng từ snapshot của gateway; `toSeatStatus/toSeatType/toHeldBy` ánh xạ mã backend.
+    - SeatMap không tự mở WebSocket: màn chọn ghế (bước 4) nối `SeatSocket.watch()` vào `state` + `connection`.
+  - Kiểm bằng Playwright (Phòng 3):
+    - 390×844: cụm nút phóng không đè ghế nào (0/207); Phóng to ⇒ có bản đồ thu nhỏ; Tab vào ghế rồi → 10 lần ⇒ ghế F17 vẫn nằm trong khung; Vừa màn hình ⇒ bản đồ thu nhỏ ẩn.
+    - 1440×900: không có cụm nút phóng, tỉ lệ 1.
+    - Thu ngân: kéo qua 4 ghế trống ⇒ thêm 4 (2 → 6); kéo qua 12 ghế ⇒ chỉ thêm đến 8, có toast "Bạn chỉ chọn được tối đa 8 ghế mỗi lượt".
+    - Tương phản `.cb-seat__num, .cb-legend__item, .cb-summary__v, .cb-timer`: 116 phần tử mỗi theme, không phần tử nào dưới ngưỡng.
+  - So với ảnh `03-chon-ghe.{phone,desktop,dang-ket-noi-lai.phone}.png` (chỉ phần sơ đồ, chú thích, thanh tóm tắt): sơ đồ trùng từng ghế, dải "Đang kết nối lại…", cụm nút phóng, chú thích và thanh tóm tắt khớp. Còn lệch thuộc khung trang, làm ở bước 4:
+    - Điện thoại: trang `/_ds` có lề 24px nên sơ đồ nhỏ hơn ảnh một chút; thanh tóm tắt trong ảnh cố định ở đáy màn.
+    - Máy tính: ảnh đặt chú thích dạng cột (`stack`) ở cột trái và thanh tóm tắt `floating`; `/_ds` để chú thích dưới sơ đồ, thanh tóm tắt không nổi.
 
 ## Bước 4 — booking-web (điện thoại 390 + máy tính 1440)
 - [ ] 1 · Trang chủ rạp (+ đang tải, ngày không có suất)
