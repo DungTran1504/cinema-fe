@@ -14,11 +14,12 @@ import {
 } from '@angular/core';
 import { IconDirective } from '@cinema/ui';
 import { LiveIndicatorComponent } from './live-indicator';
-import { Connection, Prices, Room, SeatData, SeatMapMode, SeatStateMap, SeatStatus } from './model';
+import { Connection, PaintCell, Prices, Room, SeatData, SeatMapMode, SeatStateMap, SeatStatus } from './model';
 import { firstFocusable, moveFocus, NavKey } from './nav';
 import { mergeState, PRICES, seatAriaLabel } from './room';
 import { SeatComponent } from './seat';
 import { SeatLegendComponent } from './seat-legend';
+import { hitIds, paintCells, pickForCounter } from './band';
 import { clampView, ensureVisible, fitScale, Rect, Size, View, zoomAt } from './viewport';
 
 const MM_W = 112;
@@ -38,12 +39,6 @@ const samePos = (a: Record<string, Rect>, b: Record<string, Rect>) => {
 };
 
 const NAV_KEYS: string[] = ['ArrowLeft', 'ArrowRight', 'ArrowUp', 'ArrowDown', 'Home', 'End'];
-
-export interface PaintCell {
-  row: string;
-  col: number;
-  seatId?: string;
-}
 
 /** Sơ đồ ghế trực tiếp cho 3 chế độ. Chỉ nhận room + state + connection, không tự mở WebSocket. */
 @Component({
@@ -140,6 +135,22 @@ export class SeatMapComponent {
     return { w: MM_W, h: n.h * s, rects, view };
   });
 
+  /** Trình vẽ: các ô không có ghế (lối đi, chỗ trống) theo từng hàng. */
+  protected readonly emptyCells = computed(() => {
+    const room = this.room();
+    if (this.mode() !== 'editor') return room.rows.map(() => []);
+    return room.rows.map((r) => {
+      const used = new Set<number>();
+      r.cells.forEach((c) => {
+        for (let i = 0; i < c.span; i++) used.add(c.col + i);
+      });
+      const out: { key: string; col: number }[] = [];
+      for (let c = 0; c < room.cols; c++) if (!used.has(c)) out.push({ key: r.label + ':' + c, col: c });
+      return out;
+    });
+  });
+
+  protected readonly band = signal<Rect | null>(null);
   private readonly ptrs = new Map<number, { x: number; y: number }>();
   private gesture: Gesture | null = null;
   private dragged = false;
@@ -275,6 +286,25 @@ export class SeatMapComponent {
     if (p && this.zoomed()) this.setView(ensureVisible(this.view(), p, this.vw(), this.vh(), this.nat()));
   }
 
+  private finishBand(hit: string[]) {
+    if (this.mode() === 'editor') {
+      const cells = paintCells(hit, this.byId());
+      if (cells.length) this.paint.emit(cells);
+      return;
+    }
+    const seats = hit.flatMap((id) => this.byId().get(id) ?? []);
+    const { pick, overLimit } = pickForCounter(seats, this.mineCount(), this.maxSeats());
+    if (!this.live()) {
+      if (pick.length) this.tell('Đang kết nối lại, tạm thời chưa chọn được ghế mới');
+      return;
+    }
+    if (overLimit) {
+      this.limit.emit(undefined);
+      this.tell(`Bạn chỉ chọn được tối đa ${this.maxSeats()} ghế mỗi lượt`);
+    }
+    if (pick.length) this.selectMany.emit(pick);
+  }
+
   private measure() {
     const vp = this.vp().nativeElement;
     const cv = this.cv().nativeElement;
@@ -365,11 +395,18 @@ export class SeatMapComponent {
         // con trỏ đã nhả
       }
     }
-    if (G.type === 'pan' && this.zoomed()) this.setView(this.clamp(this.view().k, G.x0 + dx, G.y0 + dy));
+    if (G.type === 'pan') {
+      if (this.zoomed()) this.setView(this.clamp(this.view().k, G.x0 + dx, G.y0 + dy));
+    } else this.band.set({ x: Math.min(G.start.x, p.x), y: Math.min(G.start.y, p.y), w: Math.abs(dx), h: Math.abs(dy) });
   }
 
   protected onPointerUp(e: PointerEvent) {
     this.ptrs.delete(e.pointerId);
+    const b = this.band();
+    if (b) {
+      this.band.set(null);
+      this.finishBand(hitIds(this.pos(), b, this.view()));
+    }
     if (this.ptrs.size === 0) this.gesture = null;
   }
 

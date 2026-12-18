@@ -30,3 +30,10 @@ export interface Prices {
   vip: number;
   couple: number;
 }
+
+/** Ô trình vẽ tô: ô trống (không seatId) hoặc ghế có sẵn. */
+export interface PaintCell {
+  row: string;
+  col: number;
+  seatId?: string;
+}

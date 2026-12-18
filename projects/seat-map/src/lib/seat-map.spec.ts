@@ -13,6 +13,8 @@ import { ROOMS } from './room';
       [mode]="mode()"
       [connection]="connection()"
       [shake]="shake()"
+      [selection]="selection()"
+      (paint)="paints.push($event)"
       (toggle)="toggles.push($event)"
       (blocked)="blockeds.push($event)"
       (limit)="limits.push($event)"
@@ -25,6 +27,8 @@ class Host {
   mode = signal<SeatMapMode>('customer');
   connection = signal<Connection>('live');
   shake = signal<{ id: string; key: unknown } | undefined>(undefined);
+  selection = signal<Set<string> | undefined>(undefined);
+  paints: { row: string; col: number; seatId?: string }[][] = [];
   toggles: { seat: SeatData; on: boolean }[] = [];
   blockeds: { seat: SeatData; reason: SeatStatus | 'offline' }[] = [];
   limits: (SeatData | undefined)[] = [];
@@ -229,5 +233,38 @@ describe('SeatMapComponent', () => {
     expect(el.querySelector('.cb-seatmap__controls')).toBeNull();
     expect(el.querySelector('.cb-legend')).toBeNull();
     expect(el.querySelector('.cb-seatmap__live')).toBeNull();
+  });
+
+  it('trình vẽ có ô trống', () => {
+    const { h, el, seat } = render((x) => {
+      x.room.set(ROOMS.p3());
+      x.mode.set('editor');
+    });
+    expect(el.querySelectorAll('button.cb-cell-empty').length).toBe(24);
+    const cell = el.querySelector('button.cb-cell-empty[aria-label="Ô trống hàng A, cột 5"]') as HTMLButtonElement;
+    expect(cell.getAttribute('tabindex')).toBe('-1');
+    cell.click();
+    expect(h.paints).toEqual([[{ row: 'A', col: 4 }]]);
+    seat('A1').click();
+    expect(h.paints[1]).toEqual([{ row: 'A', col: 0, seatId: 'A1' }]);
+    expect(h.toggles.length).toBe(0);
+  });
+
+  it('khách không có ô trống', () => {
+    const { el } = render((x) => x.room.set(ROOMS.p3()));
+    expect(el.querySelector('button.cb-cell-empty')).toBeNull();
+  });
+
+  it('selection tô viền', () => {
+    const { el, seat } = render((x) => {
+      x.room.set(ROOMS.p3());
+      x.mode.set('editor');
+      x.selection.set(new Set(['A1', 'cell:A:4']));
+    });
+    expect(seat('A1').classList.contains('cb-seat--sel')).toBe(true);
+    expect(seat('A2').classList.contains('cb-seat--sel')).toBe(false);
+    const cell = el.querySelector('button.cb-cell-empty[aria-label="Ô trống hàng A, cột 5"]')!;
+    expect(cell.classList.contains('cb-cell-empty--sel')).toBe(true);
+    expect(el.querySelector('button.cb-cell-empty[aria-label="Ô trống hàng B, cột 5"]')!.classList.contains('cb-cell-empty--sel')).toBe(false);
   });
 });

@@ -38,6 +38,19 @@
         >
           @for (row of rows(); track row.label; let ri = $index) {
             <span class="cb-seatmap__rowlabel" aria-hidden="true" [style.grid-column]="1" [style.grid-row]="ri + 1">{{ row.label }}</span>
+            @for (c of emptyCells()[ri]; track c.key) {
+              <button
+                type="button"
+                class="cb-cell-empty"
+                [class.cb-cell-empty--sel]="!!selection()?.has('cell:' + c.key)"
+                [style.grid-column]="c.col + 2"
+                [style.grid-row]="ri + 1"
+                [attr.aria-label]="'Ô trống hàng ' + row.label + ', cột ' + (c.col + 1)"
+                [attr.data-cell]="c.key"
+                tabindex="-1"
+                (click)="paint.emit([{ row: row.label, col: c.col }])"
+              ></button>
+            }
             @for (s of row.cells; track s.id) {
               <button
                 cbSeat
@@ -62,6 +75,9 @@
           }
         </div>
       </div>
+      @if (band(); as b) {
+        <div class="cb-seatmap__band" [style.left.px]="b.x" [style.top.px]="b.y" [style.width.px]="b.w" [style.height.px]="b.h"></div>
+      }
     </div>
     @if (minimap(); as mm) {
       <div class="cb-seatmap__minimap" aria-hidden="true">
