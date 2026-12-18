@@ -48,13 +48,14 @@ describe('LiveIndicator', () => {
     const el = f.nativeElement as HTMLElement;
     expect(el.querySelector('.cb-live-banner')).toBeNull();
     expect(el.querySelector('.cb-live.cb-live--live .cb-live__dot')).not.toBeNull();
-    expect(el.querySelector('.cb-live')!.textContent!.trim()).toBe('Trực tiếp');
+    expect(el.querySelector('.cb-live')!.textContent).toBe('Trực tiếp');
 
     f.componentInstance.status.set('reconnecting');
     f.detectChanges();
     const b = el.querySelector('.cb-live-banner')!;
     expect(b.getAttribute('role')).toBe('status');
-    expect(b.textContent!.trim()).toBe('Đang kết nối lại… sơ đồ ghế có thể chưa mới nhất');
+    expect(b.textContent).toBe('Đang kết nối lại… sơ đồ ghế có thể chưa mới nhất');
+    expect(el.querySelector('.cb-live')!.textContent).toBe('Đang kết nối lại…');
     expect(el.querySelector('.cb-live--reconnecting svg.cb-spin')).not.toBeNull();
 
     f.componentInstance.status.set('offline');

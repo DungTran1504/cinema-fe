@@ -17,22 +17,24 @@ const LIVE: Record<Connection, { text: string; banner?: string; icon?: IconName 
   selector: 'cb-live-indicator',
   imports: [IconDirective],
   styles: ':host { display: contents; }',
+  // Không xuống dòng giữa các nút con để chữ không dính khoảng trắng thừa.
   template: `
     @if (variant() === 'banner') {
       @if (status() !== 'live') {
-        <div role="status" class="cb-live-banner" [class.cb-live-banner--offline]="status() === 'offline'">
-          <svg cbIcon [name]="status() === 'offline' ? 'wifi-off' : 'triangle-alert'" [size]="18"></svg>{{ message() || L().banner }}
-        </div>
+        <div role="status" class="cb-live-banner" [class.cb-live-banner--offline]="status() === 'offline'"
+          ><svg cbIcon [name]="status() === 'offline' ? 'wifi-off' : 'triangle-alert'" [size]="18"></svg>{{ message() || L().banner }}</div
+        >
       }
     } @else {
-      <span role="status" class="cb-live" [class]="'cb-live--' + status()">
-        @if (status() === 'live') {
-          <span class="cb-live__dot" aria-hidden="true"></span>
-        } @else {
-          <svg cbIcon [name]="L().icon!" [size]="14" [strokeWidth]="2.25" [class.cb-spin]="status() === 'reconnecting'"></svg>
-        }
-        {{ message() || L().text }}
-      </span>
+      <span role="status" class="cb-live" [class]="'cb-live--' + status()"
+        >@if (status() === 'live') {<span class="cb-live__dot" aria-hidden="true"></span>} @else {<svg
+            cbIcon
+            [name]="L().icon!"
+            [size]="14"
+            [strokeWidth]="2.25"
+            [class.cb-spin]="status() === 'reconnecting'"
+          ></svg>}{{ message() || L().text }}</span
+      >
     }
   `,
 })
