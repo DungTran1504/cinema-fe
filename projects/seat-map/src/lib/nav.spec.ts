@@ -1,5 +1,5 @@
 import { firstFocusable, moveFocus } from './nav';
-import { mergeState, ROOMS } from './room';
+import { mergeState, roomFromSnapshot, ROOMS } from './room';
 import { SeatData } from './model';
 
 const rows = mergeState(ROOMS.p3(), {});
@@ -31,5 +31,21 @@ describe('nav', () => {
   it('firstFocusable', () => {
     expect(firstFocusable(mergeState(ROOMS.p3(), { C3: 'mine', A1: 'sold' }))).toBe('C3');
     expect(firstFocusable(mergeState(ROOMS.p3(), { A1: 'sold' }))).toBe('A2');
+  });
+
+  it('hàng trống ở giữa không kẹt', () => {
+    const room = roomFromSnapshot({
+      roomName: 'P',
+      cols: 2,
+      rowLabels: ['A', 'B', 'C'],
+      seats: [
+        { seatId: 'a1', label: 'A1', type: 'NORMAL', status: 'AVAILABLE', heldBy: null, row: 0, col: 0, span: 1 },
+        { seatId: 'c1', label: 'C1', type: 'NORMAL', status: 'AVAILABLE', heldBy: null, row: 2, col: 0, span: 1 },
+      ],
+    });
+    const rs = mergeState(room, {});
+    expect(moveFocus(rs, seat(rs, 'A1'), 'ArrowDown')?.label).toBe('C1');
+    expect(moveFocus(rs, seat(rs, 'C1'), 'ArrowUp')?.label).toBe('A1');
+    expect(moveFocus(rs, seat(rs, 'C1'), 'ArrowDown')).toBeNull();
   });
 });

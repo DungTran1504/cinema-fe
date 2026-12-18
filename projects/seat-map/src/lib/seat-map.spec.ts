@@ -267,4 +267,54 @@ describe('SeatMapComponent', () => {
     expect(cell.classList.contains('cb-cell-empty--sel')).toBe(true);
     expect(el.querySelector('button.cb-cell-empty[aria-label="Ô trống hàng B, cột 5"]')!.classList.contains('cb-cell-empty--sel')).toBe(false);
   });
+
+  it('cuộn do focus đổi thành kéo khung nhìn', () => {
+    const { f, el } = render();
+    fakeSize(el, 390, 600, 400);
+    f.detectChanges();
+    (el.querySelector('.cb-seatmap__ctl[aria-label="Phóng to"]') as HTMLButtonElement).click();
+    f.detectChanges();
+    const vp = el.querySelector('.cb-seatmap__viewport') as HTMLElement;
+    const cv = el.querySelector('.cb-seatmap__canvas') as HTMLElement;
+    expect(cv.style.transform).toBe('translate(-25.5px, 13px) scale(0.735)');
+    let sl = 20;
+    let st = 10;
+    Object.defineProperty(vp, 'scrollLeft', { get: () => sl, set: (v) => (sl = v), configurable: true });
+    Object.defineProperty(vp, 'scrollTop', { get: () => st, set: (v) => (st = v), configurable: true });
+    vp.dispatchEvent(new Event('scroll'));
+    f.detectChanges();
+    expect(sl).toBe(0);
+    expect(st).toBe(0);
+    expect(cv.style.transform).toBe('translate(-45.5px, 13px) scale(0.735)');
+  });
+
+  it('phím mũi tên focus không cuộn khung', () => {
+    const { seat } = render();
+    const spy = vi.spyOn(HTMLElement.prototype, 'focus');
+    seat('A1').dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowRight', bubbles: true, cancelable: true }));
+    expect(spy).toHaveBeenLastCalledWith({ preventScroll: true });
+    spy.mockRestore();
+  });
+
+  it('chụm hai ngón xoá vùng kéo đang vẽ', () => {
+    const selected: unknown[] = [];
+    const { f, el } = render((x) => x.mode.set('cashier'));
+    const map = f.debugElement.query((d) => d.name === 'cb-seat-map').componentInstance as SeatMapComponent;
+    map.selectMany.subscribe((s) => selected.push(s));
+    const vp = el.querySelector('.cb-seatmap__viewport') as HTMLElement;
+    const ptr = (type: string, id: number, x: number, y: number) => {
+      const e = new MouseEvent(type, { clientX: x, clientY: y, bubbles: true });
+      Object.defineProperty(e, 'pointerId', { value: id });
+      vp.dispatchEvent(e);
+      f.detectChanges();
+    };
+    ptr('pointerdown', 1, 10, 10);
+    ptr('pointermove', 1, 80, 60);
+    expect(el.querySelector('.cb-seatmap__band')).not.toBeNull();
+    ptr('pointerdown', 2, 200, 200);
+    expect(el.querySelector('.cb-seatmap__band')).toBeNull();
+    ptr('pointerup', 1, 80, 60);
+    ptr('pointerup', 2, 200, 200);
+    expect(selected).toEqual([]);
+  });
 });

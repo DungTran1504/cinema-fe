@@ -47,6 +47,7 @@ export class HoldTimerComponent {
   protected readonly spoken = computed(() => `Còn ${Math.floor(this.left() / 60)} phút ${this.left() % 60} giây`);
 
   private prevSt: TimerState | null = null;
+  private expiredFor?: number;
 
   constructor() {
     effect((onCleanup) => {
@@ -58,8 +59,17 @@ export class HoldTimerComponent {
     // Chỉ báo ở các mốc đổi trạng thái, không đọc mỗi giây.
     effect(() => {
       const st = this.st();
+      const at = this.expiresAt();
       const prev = this.prevSt;
       this.prevSt = st;
+      // Theo expiresAt: phát expire một lần cho mỗi mốc, kể cả khi mốc đã qua từ trước lúc vẽ.
+      if (st === 'expired' && this.seconds() === undefined && at !== undefined) {
+        if (at === this.expiredFor) return;
+        this.expiredFor = at;
+        this.say.set('Hết thời gian giữ ghế');
+        this.expire.emit();
+        return;
+      }
       if (prev === null || prev === st) return;
       if (st === 'warning') this.say.set('Còn 2 phút giữ ghế');
       if (st === 'critical') {

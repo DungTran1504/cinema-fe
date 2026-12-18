@@ -55,6 +55,8 @@ export const WEB_SOCKET_FACTORY = new InjectionToken<(url: string) => WebSocket>
 const OPEN = 1;
 const PING_MS = 25_000;
 const SYNC_MS = 30_000;
+/** Gửi ping mà không nhận được tin nào trong khoảng này thì coi kết nối đã chết. */
+const PONG_WAIT_MS = 10_000;
 
 interface Entry {
   refs: number;
@@ -62,6 +64,8 @@ interface Entry {
   live: WritableSignal<{ version: number; seats: SeatsLive }>;
   connection: WritableSignal<Connection>;
   error: WritableSignal<string | null>;
+  /** Đã xin lại snapshot vì lệch phiên bản, đang chờ. */
+  resyncing: boolean;
 }
 
 type ServerMsg =
@@ -83,6 +87,8 @@ export class SeatSocket {
   private reconnectTimer?: ReturnType<typeof setTimeout>;
   private pingTimer?: ReturnType<typeof setInterval>;
   private syncTimer?: ReturnType<typeof setInterval>;
+  private pongTimer?: ReturnType<typeof setTimeout>;
+  private lastMessageAt = 0;
 
   constructor() {
     const onOffline = () => {
@@ -118,6 +124,7 @@ export class SeatSocket {
         live: signal({ version: 0, seats: {} }),
         connection: signal(this.offline ? 'offline' : 'reconnecting'),
         error: signal(null),
+        resyncing: false,
       };
       this.feeds.set(showtimeId, e);
       if (this.ws?.readyState === OPEN) this.send({ type: 'subscribe', showtimeId });
@@ -150,12 +157,21 @@ export class SeatSocket {
     this.ws = ws;
     ws.onopen = () => {
       if (ws !== this.ws) return;
+      this.lastMessageAt = Date.now();
       this.subscribeAll();
-      this.pingTimer = setInterval(() => this.send({ type: 'ping' }), PING_MS);
+      this.pingTimer = setInterval(() => {
+        const sentAt = Date.now();
+        this.send({ type: 'ping' });
+        clearTimeout(this.pongTimer);
+        this.pongTimer = setTimeout(() => {
+          if (this.lastMessageAt < sentAt) this.lost(ws, true);
+        }, PONG_WAIT_MS);
+      }, PING_MS);
       this.syncTimer = setInterval(() => this.subscribeAll(), SYNC_MS);
     };
     ws.onmessage = (ev: MessageEvent) => {
       if (ws !== this.ws) return;
+      this.lastMessageAt = Date.now();
       let msg: ServerMsg;
       try {
         msg = JSON.parse(ev.data);
@@ -164,17 +180,22 @@ export class SeatSocket {
       }
       this.handle(msg);
     };
-    ws.onclose = () => {
-      if (ws !== this.ws) return;
-      this.ws = null;
-      this.stopTimers();
-      if (!this.feeds.size) return;
-      if (this.offline) return this.setAll('offline');
-      this.setAll('reconnecting');
-      const delay = Math.min(15_000, 500 * 2 ** this.attempts) * (0.5 + Math.random() / 2);
-      this.attempts++;
-      this.reconnectTimer = setTimeout(() => this.connect(), delay);
-    };
+    ws.onclose = () => this.lost(ws, false);
+  }
+
+  /** Socket đóng hoặc chết (mạng rớt nửa chừng): bỏ socket, hẹn nối lại. */
+  private lost(ws: WebSocket, close: boolean) {
+    if (ws !== this.ws) return;
+    this.ws = null;
+    this.stopTimers();
+    if (close) ws.close();
+    this.feeds.forEach((e) => (e.resyncing = false));
+    if (!this.feeds.size) return;
+    if (this.offline) return this.setAll('offline');
+    this.setAll('reconnecting');
+    const delay = Math.min(15_000, 500 * 2 ** this.attempts) * (0.5 + Math.random() / 2);
+    this.attempts++;
+    this.reconnectTimer = setTimeout(() => this.connect(), delay);
   }
 
   private handle(msg: ServerMsg) {
@@ -187,6 +208,7 @@ export class SeatSocket {
         e.snapshot.set(msg);
         e.live.set({ version: msg.version, seats });
         e.error.set(null);
+        e.resyncing = false;
         if (!this.offline) e.connection.set('live');
         this.attempts = 0;
         return;
@@ -196,7 +218,11 @@ export class SeatSocket {
         if (!e || !e.snapshot()) return;
         const r = applyDelta(e.live(), msg);
         if (r.kind === 'applied') e.live.set(r.next!);
-        else if (r.kind === 'gap') this.send({ type: 'subscribe', showtimeId: msg.showtimeId });
+        else if (r.kind === 'gap' && !e.resyncing) {
+          // Chỉ xin một lần tới khi snapshot về: server giới hạn tin nhắn và đóng socket nếu vượt.
+          e.resyncing = true;
+          this.send({ type: 'subscribe', showtimeId: msg.showtimeId });
+        }
         return;
       }
       case 'reconnect':
@@ -226,6 +252,7 @@ export class SeatSocket {
   private stopTimers() {
     clearInterval(this.pingTimer);
     clearInterval(this.syncTimer);
+    clearTimeout(this.pongTimer);
   }
 
   private shutdown() {

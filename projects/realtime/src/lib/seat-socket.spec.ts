@@ -207,4 +207,43 @@ describe('SeatSocket', () => {
     expect(FakeSocket.all.length).toBe(1);
     expect(ws().count({ type: 'ping' })).toBe(0);
   });
+
+  it('nhiều delta nhảy cóc chỉ xin snapshot một lần', () => {
+    const { ws } = start();
+    ws().open();
+    ws().message(snapshot(5));
+    ws().message(delta(9, 'SOLD'));
+    ws().message(delta(10, 'SOLD'));
+    ws().message(delta(11, 'SOLD'));
+    expect(ws().count(SUB)).toBe(2);
+    ws().message(snapshot(11));
+    ws().message(delta(13, 'SOLD'));
+    expect(ws().count(SUB)).toBe(3);
+  });
+
+  it('kết nối chết (không trả lời ping) thì nối lại', () => {
+    const { feed, ws } = start();
+    ws().open();
+    ws().message(snapshot(5));
+    vi.advanceTimersByTime(25_000);
+    expect(ws().count({ type: 'ping' })).toBe(1);
+    vi.advanceTimersByTime(9_999);
+    expect(feed.connection()).toBe('live');
+    vi.advanceTimersByTime(1);
+    expect(feed.connection()).toBe('reconnecting');
+    expect(ws().closed).toBe(true);
+    vi.advanceTimersByTime(500);
+    expect(FakeSocket.all.length).toBe(2);
+  });
+
+  it('có pong thì vẫn live', () => {
+    const { feed, ws } = start();
+    ws().open();
+    ws().message(snapshot(5));
+    vi.advanceTimersByTime(25_000);
+    ws().message({ type: 'pong' });
+    vi.advanceTimersByTime(20_000);
+    expect(feed.connection()).toBe('live');
+    expect(FakeSocket.all.length).toBe(1);
+  });
 });

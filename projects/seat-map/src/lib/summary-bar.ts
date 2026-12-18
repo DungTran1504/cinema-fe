@@ -22,7 +22,7 @@ import { SeatData } from './model';
           <span class="cb-summary__k">Tổng</span><span class="cb-summary__v" aria-live="polite">{{ totalText() }}</span>
         </div>
         <div class="cb-summary__action">
-          @if (actionHref(); as href) {
+          @if (link(); as href) {
             <a cbButton variant="primary" size="lg" [block]="true" iconRight="arrow-right" [href]="href">{{ actionLabel() }}</a>
           } @else {
             <button
@@ -57,5 +57,9 @@ export class SummaryBarComponent {
   protected readonly timer = contentChild(HoldTimerComponent);
   protected readonly labels = computed(() => this.seats().map((s) => (typeof s === 'string' ? s : s.label)));
   protected readonly empty = computed(() => this.labels().length === 0);
+  /** Chưa chọn ghế, bị tắt hoặc đang tải thì vẽ nút tắt thay cho liên kết. */
+  protected readonly link = computed(() =>
+    this.empty() || this.actionDisabled() || this.loading() ? undefined : this.actionHref(),
+  );
   protected readonly totalText = computed(() => formatVND(this.total()));
 }

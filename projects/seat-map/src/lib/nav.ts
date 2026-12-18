@@ -2,7 +2,7 @@ import { SeatData } from './model';
 
 export type NavKey = 'ArrowLeft' | 'ArrowRight' | 'ArrowUp' | 'ArrowDown' | 'Home' | 'End';
 
-/** Ghế đích khi bấm phím; lên/xuống chọn ô có tâm gần cột hiện tại nhất (bỏ qua lối đi). */
+/** Ghế đích khi bấm phím; lên/xuống chọn ô có tâm gần cột hiện tại nhất (bỏ qua lối đi, hàng trống). */
 export function moveFocus(rows: SeatData[][], from: SeatData, key: NavKey): SeatData | null {
   const ri = rows.findIndex((r) => r.some((c) => c.id === from.id));
   if (ri < 0) return null;
@@ -15,7 +15,10 @@ export function moveFocus(rows: SeatData[][], from: SeatData, key: NavKey): Seat
   else if (key === 'Home') t = row[0];
   else if (key === 'End') t = row[row.length - 1];
   else {
-    const tr = rows[ri + (key === 'ArrowUp' ? -1 : 1)];
+    const d = key === 'ArrowUp' ? -1 : 1;
+    let r = ri + d;
+    while (rows[r] && !rows[r].length) r += d; // bỏ qua hàng không có ghế
+    const tr = rows[r];
     if (tr && tr.length)
       t = tr.reduce((b, c) => (Math.abs(c.col + c.span / 2 - center) < Math.abs(b.col + b.span / 2 - center) ? c : b));
   }

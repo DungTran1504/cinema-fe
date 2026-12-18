@@ -178,8 +178,10 @@ export class SeatMapComponent {
       ro.observe(vp);
       vp.addEventListener('wheel', this.onWheel, { passive: false });
       vp.addEventListener('click', this.onClickCapture, true);
+      vp.addEventListener('scroll', this.onScroll);
       this.destroyRef.onDestroy(() => {
         ro.disconnect();
+        vp.removeEventListener('scroll', this.onScroll);
         vp.removeEventListener('wheel', this.onWheel);
         vp.removeEventListener('click', this.onClickCapture, true);
       });
@@ -281,7 +283,7 @@ export class SeatMapComponent {
     const t = moveFocus(this.seatRows(), s, e.key as NavKey);
     if (!t) return;
     this.focusId.set(t.id);
-    this.seatEl(t.id)?.focus();
+    this.seatEl(t.id)?.focus({ preventScroll: true });
     const p = this.pos()[t.id];
     if (p && this.zoomed()) this.setView(ensureVisible(this.view(), p, this.vw(), this.vh(), this.nat()));
   }
@@ -344,6 +346,18 @@ export class SeatMapComponent {
     else this.setView(this.clamp(v.k, v.x - e.deltaX, v.y - e.deltaY));
   };
 
+  /** Trình duyệt tự cuộn khung khi focus ghế (Tab, trình đọc màn hình): đổi phần cuộn thành kéo khung nhìn. */
+  private readonly onScroll = () => {
+    const vp = this.vp().nativeElement;
+    const sl = vp.scrollLeft;
+    const st = vp.scrollTop;
+    if (!sl && !st) return;
+    vp.scrollLeft = 0;
+    vp.scrollTop = 0;
+    const v = this.view();
+    this.setView(this.clamp(v.k, v.x - sl, v.y - st));
+  };
+
   /** Vừa kéo xong thì bỏ cú click đi kèm. */
   private readonly onClickCapture = (e: MouseEvent) => {
     if (!this.dragged) return;
@@ -358,6 +372,7 @@ export class SeatMapComponent {
     this.dragged = false;
     const v = this.view();
     if (this.ptrs.size === 2) {
+      this.band.set(null);
       const [a, b] = [...this.ptrs.values()];
       this.gesture = {
         type: 'pinch',

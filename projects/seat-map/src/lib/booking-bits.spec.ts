@@ -22,6 +22,15 @@ class TimerHost {
   expired = 0;
 }
 
+@Component({
+  imports: [HoldTimerComponent],
+  template: `<cb-hold-timer [expiresAt]="expiresAt()" (expire)="expired = expired + 1" />`,
+})
+class LateTimerHost {
+  expiresAt = signal<number | undefined>(undefined);
+  expired = 0;
+}
+
 const seatOf = (label: string): SeatData => ({ id: 'u-' + label, label, row: label[0], number: 7, type: 'vip', status: 'mine', col: 0, span: 1 });
 
 @Component({
@@ -34,6 +43,8 @@ const seatOf = (label: string): SeatData => ({ id: 'u-' + label, label, row: lab
       </cb-summary-bar>
     </div>
     <div id="s3"><cb-summary-bar [seats]="['A1']" actionHref="/thanh-toan" /></div>
+    <div id="s4"><cb-summary-bar actionHref="/thanh-toan" /></div>
+    <div id="s5"><cb-summary-bar [seats]="['A1']" actionHref="/thanh-toan" [loading]="true" /></div>
   `,
 })
 class SummaryHost {
@@ -104,6 +115,26 @@ describe('HoldTimer', () => {
     expect(f.componentInstance.expired).toBe(1);
   });
 
+  it('tạo khi đã quá giờ thì expire ngay, một lần', () => {
+    TestBed.overrideTemplate(TimerHost, `<cb-hold-timer [expiresAt]="expiresAt - 700000" (expire)="expired = expired + 1" />`);
+    const { f, clock } = render();
+    expect(clock()).toBe('00:00');
+    vi.advanceTimersByTime(2000);
+    f.detectChanges();
+    expect(f.componentInstance.expired).toBe(1);
+  });
+
+  it('expiresAt đến muộn mà đã quá giờ', () => {
+    const f = TestBed.createComponent(LateTimerHost);
+    f.detectChanges();
+    expect(f.componentInstance.expired).toBe(0);
+    f.componentInstance.expiresAt.set(Date.now() - 1000);
+    f.detectChanges();
+    vi.advanceTimersByTime(500);
+    f.detectChanges();
+    expect(f.componentInstance.expired).toBe(1);
+  });
+
   it('vào critical thì rung', () => {
     const vibrate = vi.fn();
     Object.defineProperty(navigator, 'vibrate', { value: vibrate, configurable: true });
@@ -153,5 +184,13 @@ describe('SummaryBar', () => {
     const a = el.querySelector('#s3 a.cb-btn[href]')!;
     expect(a.getAttribute('href')).toBe('/thanh-toan');
     expect(el.querySelector('#s3 button.cb-btn')).toBeNull();
+  });
+
+  it('actionHref khi chưa chọn ghế hoặc đang tải vẫn là nút tắt', () => {
+    const { el } = render();
+    expect(el.querySelector('#s4 a')).toBeNull();
+    expect(el.querySelector('#s4 button.cb-btn')!.hasAttribute('disabled')).toBe(true);
+    expect(el.querySelector('#s5 a')).toBeNull();
+    expect(el.querySelector('#s5 button.cb-btn')!.getAttribute('aria-busy')).toBe('true');
   });
 });
