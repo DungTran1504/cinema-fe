@@ -1,0 +1,53 @@
+<section class="cbd-col">
+  <h2 class="cbd-label">Sơ đồ ghế</h2>
+  <div class="cbd-row">
+    <cb-tabs label="Phòng" [items]="roomItems" [(value)]="roomKey" />
+    <cb-tabs label="Chế độ" [items]="modeItems" [(value)]="modeKey" />
+    <cb-tabs label="Kết nối" [items]="connItems" [(value)]="connKey" />
+  </div>
+  <div class="cbd-row">
+    <button cbButton icon="users" (click)="otherHolds()">Người khác giữ 1 ghế</button>
+    <button cbSwitch [(checked)]="fake409" label="Giả lỗi 409 ở lần chọn tới"></button>
+  </div>
+  <cb-seat-map
+    [room]="room()"
+    [state]="state()"
+    [prices]="prices"
+    [mode]="mode()"
+    [connection]="connection()"
+    [selection]="selection()"
+    [shake]="shake()"
+    (toggle)="onToggle($event)"
+    (selectMany)="addMine($event)"
+    (limit)="onLimit()"
+    (paint)="onPaint($event)"
+  />
+  @if (mode() !== 'editor') {
+    <cb-summary-bar [seats]="mine()" [total]="total()">
+      @if (expiresAt(); as at) {
+        <cb-hold-timer [expiresAt]="at" (expire)="onExpire()" />
+      }
+    </cb-summary-bar>
+  }
+  @if (mode() === 'editor') {
+    <p class="cbd-note">Đang chọn {{ selection().size }} ô</p>
+  }
+
+  <h2 class="cbd-label">LiveIndicator</h2>
+  <div class="cbd-row">
+    @for (c of connections; track c) {
+      <cb-live-indicator [status]="c" />
+    }
+  </div>
+  @for (c of connections; track c) {
+    <cb-live-indicator [status]="c" variant="banner" />
+  }
+
+  <h2 class="cbd-label">HoldTimer</h2>
+  <div class="cbd-row">
+    @for (s of timerSamples; track s) {
+      <cb-hold-timer [seconds]="s" />
+    }
+    <cb-hold-timer [seconds]="95" size="lg" />
+  </div>
+</section>
