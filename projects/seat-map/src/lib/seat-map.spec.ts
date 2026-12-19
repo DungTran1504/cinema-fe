@@ -18,6 +18,7 @@ import { ROOMS } from './room';
       (toggle)="toggles.push($event)"
       (blocked)="blockeds.push($event)"
       (limit)="limits.push($event)"
+      (selectMany)="selects.push($event)"
     />
   `,
 })
@@ -32,6 +33,31 @@ class Host {
   toggles: { seat: SeatData; on: boolean }[] = [];
   blockeds: { seat: SeatData; reason: SeatStatus | 'offline' }[] = [];
   limits: (SeatData | undefined)[] = [];
+  selects: SeatData[][] = [];
+}
+
+function pointer(f: { detectChanges(): void }, el: HTMLElement, type: string, id: number, x: number, y: number) {
+  const vp = el.querySelector('.cb-seatmap__viewport') as HTMLElement;
+  const e = new MouseEvent(type, { clientX: x, clientY: y, bubbles: true });
+  Object.defineProperty(e, 'pointerId', { value: id });
+  vp.dispatchEvent(e);
+  f.detectChanges();
+}
+
+/** Đặt A1–A4 thành ô 36px cách nhau 40px ở hàng trên, các ghế khác cỡ 0 ở gốc. */
+function placeRowA(el: HTMLElement) {
+  ['A1', 'A2', 'A3', 'A4'].forEach((id, i) => {
+    const b = el.querySelector(`button[data-seat="${id}"]`) as HTMLElement;
+    for (const [k, v] of Object.entries({ offsetLeft: 10 + 40 * i, offsetTop: 10, offsetWidth: 36, offsetHeight: 36 }))
+      Object.defineProperty(b, k, { value: v, configurable: true });
+  });
+  observers.forEach((cb) => cb());
+}
+
+function dragOverRowA(f: { detectChanges(): void }, el: HTMLElement) {
+  pointer(f, el, 'pointerdown', 1, 5, 5);
+  pointer(f, el, 'pointermove', 1, 170, 30);
+  pointer(f, el, 'pointerup', 1, 170, 30);
 }
 
 // jsdom không có ResizeObserver: giữ callback để test tự gọi khi giả số đo.
@@ -316,5 +342,76 @@ describe('SeatMapComponent', () => {
     ptr('pointerup', 1, 80, 60);
     ptr('pointerup', 2, 200, 200);
     expect(selected).toEqual([]);
+  });
+
+  it('click bàn phím sau khi kéo không bị nuốt, click chuột kèm cú kéo thì bị bỏ', () => {
+    const { f, h, el, seat } = render();
+    pointer(f, el, 'pointerdown', 1, 10, 10);
+    pointer(f, el, 'pointermove', 1, 40, 40);
+    pointer(f, el, 'pointerup', 1, 40, 40);
+    seat('A1').dispatchEvent(new MouseEvent('click', { bubbles: true, detail: 1 }));
+    expect(h.toggles.length).toBe(0);
+    pointer(f, el, 'pointerdown', 1, 10, 10);
+    pointer(f, el, 'pointermove', 1, 40, 40);
+    pointer(f, el, 'pointerup', 1, 40, 40);
+    seat('A1').dispatchEvent(new MouseEvent('click', { bubbles: true, detail: 0 }));
+    expect(h.toggles.length).toBe(1);
+  });
+
+  it('đổi cỡ khung khi đang phóng thì kẹp lại mức phóng', () => {
+    const { f, el } = render();
+    fakeSize(el, 390, 600, 400);
+    f.detectChanges();
+    (el.querySelector('.cb-seatmap__ctl[aria-label="Phóng to"]') as HTMLButtonElement).click();
+    f.detectChanges();
+    expect(el.querySelector('.cb-seatmap__minimap')).not.toBeNull();
+    fakeSize(el, 1440, 600, 400);
+    f.detectChanges();
+    const cv = el.querySelector('.cb-seatmap__canvas') as HTMLElement;
+    expect(cv.style.transform).toBe('translate(420px, 0px) scale(1)');
+    expect(el.querySelector('.cb-seatmap__minimap')).toBeNull();
+    expect(el.querySelector('.cb-seatmap__controls')).toBeNull();
+  });
+
+  it('thu ngân kéo vùng chỉ lấy ghế trống', () => {
+    const { f, h, el } = render((x) => {
+      x.mode.set('cashier');
+      x.state.set({ A2: 'sold' });
+    });
+    placeRowA(el);
+    dragOverRowA(f, el);
+    expect(h.selects.map((g) => g.map((s) => s.id))).toEqual([['A1', 'A3', 'A4']]);
+    expect(h.limits.length).toBe(0);
+  });
+
+  it('thu ngân kéo vùng quá giới hạn chỉ lấy phần còn được chọn', () => {
+    vi.useFakeTimers();
+    const mine = Object.fromEntries(['B1', 'B2', 'B3', 'B4', 'B5', 'B6', 'B7'].map((id) => [id, 'mine' as const]));
+    const { f, h, el } = render((x) => {
+      x.mode.set('cashier');
+      x.state.set(mine);
+    });
+    placeRowA(el);
+    dragOverRowA(f, el);
+    expect(h.selects.map((g) => g.map((s) => s.id))).toEqual([['A1']]);
+    expect(h.limits).toEqual([undefined]);
+    vi.advanceTimersByTime(30);
+    f.detectChanges();
+    expect(el.querySelector('.cb-seatmap > .cb-sr')!.textContent).toBe('Bạn chỉ chọn được tối đa 8 ghế mỗi lượt');
+  });
+
+  it('thu ngân kéo vùng khi mất kết nối thì không chọn', () => {
+    vi.useFakeTimers();
+    const { f, h, el } = render((x) => {
+      x.mode.set('cashier');
+      x.connection.set('reconnecting');
+    });
+    placeRowA(el);
+    dragOverRowA(f, el);
+    expect(h.selects).toEqual([]);
+    expect(h.limits).toEqual([]);
+    vi.advanceTimersByTime(30);
+    f.detectChanges();
+    expect(el.querySelector('.cb-seatmap > .cb-sr')!.textContent).toBe('Đang kết nối lại, tạm thời chưa chọn được ghế mới');
   });
 });
