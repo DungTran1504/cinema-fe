@@ -89,6 +89,8 @@ export class SeatSocket {
   private syncTimer?: ReturnType<typeof setInterval>;
   private pongTimer?: ReturnType<typeof setTimeout>;
   private lastMessageAt = 0;
+  /** Các subscribe đang chờ trả lời: server trả lời từng cái theo thứ tự (snapshot hoặc error). */
+  private pending: string[] = [];
 
   constructor() {
     const onOffline = () => {
@@ -127,7 +129,7 @@ export class SeatSocket {
         resyncing: false,
       };
       this.feeds.set(showtimeId, e);
-      if (this.ws?.readyState === OPEN) this.send({ type: 'subscribe', showtimeId });
+      if (this.ws?.readyState === OPEN) this.subscribe(showtimeId);
       else if (!this.ws && !this.reconnectTimer) this.connect();
     }
     e.refs++;
@@ -139,7 +141,9 @@ export class SeatSocket {
       version: computed(() => entry.live().version),
       connection: entry.connection.asReadonly(),
       error: entry.error.asReadonly(),
-      resync: () => this.send({ type: 'subscribe', showtimeId }),
+      resync: () => {
+        if (!closed) this.subscribe(showtimeId);
+      },
       close: () => {
         if (closed) return;
         closed = true;
@@ -153,11 +157,18 @@ export class SeatSocket {
 
   private connect() {
     this.reconnectTimer = undefined;
-    const ws = this.create(this.url);
+    let ws: WebSocket;
+    try {
+      ws = this.create(this.url);
+    } catch {
+      this.scheduleReconnect();
+      return;
+    }
     this.ws = ws;
     ws.onopen = () => {
       if (ws !== this.ws) return;
       this.lastMessageAt = Date.now();
+      this.pending = [];
       this.subscribeAll();
       this.pingTimer = setInterval(() => {
         const sentAt = Date.now();
@@ -172,6 +183,13 @@ export class SeatSocket {
     ws.onmessage = (ev: MessageEvent) => {
       if (ws !== this.ws) return;
       this.lastMessageAt = Date.now();
+      // Socket vẫn nhận được tin: sự kiện offline của trình duyệt là báo nhầm.
+      if (this.offline) {
+        this.offline = false;
+        this.feeds.forEach((e) => {
+          if (e.connection() === 'offline') e.connection.set(e.snapshot() ? 'live' : 'reconnecting');
+        });
+      }
       let msg: ServerMsg;
       try {
         msg = JSON.parse(ev.data);
@@ -189,7 +207,12 @@ export class SeatSocket {
     this.ws = null;
     this.stopTimers();
     if (close) ws.close();
+    this.pending = [];
     this.feeds.forEach((e) => (e.resyncing = false));
+    this.scheduleReconnect();
+  }
+
+  private scheduleReconnect() {
     if (!this.feeds.size) return;
     if (this.offline) return this.setAll('offline');
     this.setAll('reconnecting');
@@ -201,6 +224,8 @@ export class SeatSocket {
   private handle(msg: ServerMsg) {
     switch (msg.type) {
       case 'snapshot': {
+        const i = this.pending.indexOf(msg.showtimeId);
+        if (i >= 0) this.pending.splice(i, 1);
         const e = this.feeds.get(msg.showtimeId);
         if (!e) return;
         const seats: SeatsLive = {};
@@ -221,19 +246,25 @@ export class SeatSocket {
         else if (r.kind === 'gap' && !e.resyncing) {
           // Chỉ xin một lần tới khi snapshot về: server giới hạn tin nhắn và đóng socket nếu vượt.
           e.resyncing = true;
-          this.send({ type: 'subscribe', showtimeId: msg.showtimeId });
+          this.subscribe(msg.showtimeId);
         }
         return;
       }
       case 'reconnect':
         this.setAll('reconnecting');
         return;
-      case 'error':
-        // Lỗi không kèm suất: ghi cho mọi suất chưa có snapshot.
-        this.feeds.forEach((e) => {
-          if (!e.snapshot()) e.error.set(msg.code);
-        });
+      case 'error': {
+        // RATE_LIMITED: server đóng socket ngay sau đó.
+        if (msg.code === 'RATE_LIMITED') return;
+        const id = this.pending.shift();
+        const e = id === undefined ? undefined : this.feeds.get(id);
+        if (!e) return;
+        e.error.set(msg.code);
+        e.resyncing = false;
+        // Server đã huỷ theo dõi suất này: sơ đồ đứng yên tới lần đồng bộ sau.
+        if (e.snapshot()) e.connection.set('reconnecting');
         return;
+      }
     }
   }
 
@@ -241,8 +272,14 @@ export class SeatSocket {
     if (this.ws?.readyState === OPEN) this.ws.send(JSON.stringify(o));
   }
 
+  private subscribe(showtimeId: string) {
+    if (this.ws?.readyState !== OPEN) return;
+    this.ws.send(JSON.stringify({ type: 'subscribe', showtimeId }));
+    this.pending.push(showtimeId);
+  }
+
   private subscribeAll() {
-    this.feeds.forEach((_, showtimeId) => this.send({ type: 'subscribe', showtimeId }));
+    this.feeds.forEach((_, showtimeId) => this.subscribe(showtimeId));
   }
 
   private setAll(c: Connection) {
@@ -259,6 +296,8 @@ export class SeatSocket {
     this.stopTimers();
     clearTimeout(this.reconnectTimer);
     this.reconnectTimer = undefined;
+    this.attempts = 0;
+    this.pending = [];
     const ws = this.ws;
     this.ws = null;
     ws?.close();
