@@ -1,10 +1,11 @@
-import { Component, computed, effect, input, output, signal } from '@angular/core';
+import { ChangeDetectionStrategy, Component, computed, effect, input, output, signal } from '@angular/core';
 import { formatClock, IconDirective } from '@cinema/ui';
 
 type TimerState = 'normal' | 'warning' | 'critical' | 'expired';
 
 /** Đồng hồ giữ ghế. Tính lại theo expiresAt − Date.now() nên tab bị treo rồi quay lại vẫn đúng. */
 @Component({
+  changeDetection: ChangeDetectionStrategy.OnPush,
   selector: 'cb-hold-timer',
   imports: [IconDirective],
   styles: ':host { display: contents; }',

@@ -1,10 +1,11 @@
-import { Component, computed, contentChild, input, output } from '@angular/core';
+import { ChangeDetectionStrategy, Component, computed, contentChild, input, output } from '@angular/core';
 import { ButtonComponent, formatVND } from '@cinema/ui';
 import { HoldTimerComponent } from './hold-timer';
 import { SeatData } from './model';
 
 /** Thanh tóm tắt: ghế đã chọn, đồng hồ (chiếu cb-hold-timer vào), tổng tiền, nút Tiếp tục. */
 @Component({
+  changeDetection: ChangeDetectionStrategy.OnPush,
   selector: 'cb-summary-bar',
   imports: [ButtonComponent],
   styles: ':host { display: contents; }',

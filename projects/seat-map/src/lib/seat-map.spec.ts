@@ -414,4 +414,21 @@ describe('SeatMapComponent', () => {
     f.detectChanges();
     expect(el.querySelector('.cb-seatmap > .cb-sr')!.textContent).toBe('Đang kết nối lại, tạm thời chưa chọn được ghế mới');
   });
+
+  it('khách chưa phóng thì vuốt dọc cuộn được trang', () => {
+    const { f, el } = render();
+    const vp = el.querySelector('.cb-seatmap__viewport') as HTMLElement;
+    expect(vp.style.touchAction).toBe('pan-y');
+    fakeSize(el, 390, 600, 400);
+    f.detectChanges();
+    expect(vp.style.touchAction).toBe('pan-y');
+    (el.querySelector('.cb-seatmap__ctl[aria-label="Phóng to"]') as HTMLButtonElement).click();
+    f.detectChanges();
+    expect(vp.style.touchAction).toBe('');
+  });
+
+  it('thu ngân giữ touch-action của CSS để kéo vùng', () => {
+    const { el } = render((x) => x.mode.set('cashier'));
+    expect((el.querySelector('.cb-seatmap__viewport') as HTMLElement).style.touchAction).toBe('');
+  });
 });

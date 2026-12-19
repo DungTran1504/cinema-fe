@@ -1,5 +1,6 @@
 import {
   afterNextRender,
+  ChangeDetectionStrategy,
   Component,
   computed,
   DestroyRef,
@@ -42,6 +43,7 @@ const NAV_KEYS: string[] = ['ArrowLeft', 'ArrowRight', 'ArrowUp', 'ArrowDown', '
 
 /** Sơ đồ ghế trực tiếp cho 3 chế độ. Chỉ nhận room + state + connection, không tự mở WebSocket. */
 @Component({
+  changeDetection: ChangeDetectionStrategy.OnPush,
   selector: 'cb-seat-map',
   imports: [SeatComponent, SeatLegendComponent, LiveIndicatorComponent, IconDirective],
   styles: ':host { display: contents; }',

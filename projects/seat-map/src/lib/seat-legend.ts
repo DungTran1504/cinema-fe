@@ -1,4 +1,4 @@
-import { Component, computed, input } from '@angular/core';
+import { ChangeDetectionStrategy, Component, computed, input } from '@angular/core';
 import { formatVND } from '@cinema/ui';
 import { HeldBy, Prices, SeatData, SeatStatus, SeatType } from './model';
 import { SEAT_TYPES } from './room';
@@ -26,6 +26,7 @@ const demo = (type: SeatType, status: SeatStatus, heldBy?: HeldBy): SeatData => 
 
 /** Chú thích sơ đồ ghế: loại ghế kèm giá và các trạng thái; ô mẫu là chính Seat. */
 @Component({
+  changeDetection: ChangeDetectionStrategy.OnPush,
   selector: 'cb-seat-legend',
   imports: [SeatComponent],
   styles: ':host { display: contents; }',

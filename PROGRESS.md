@@ -43,10 +43,13 @@
     - `SummaryBar` nhận đồng hồ bằng cách chiếu `<cb-hold-timer>` vào bên trong (thay prop `timer`).
     - `roomFromSnapshot` dựng phòng từ snapshot của gateway; `toSeatStatus/toSeatType/toHeldBy` ánh xạ mã backend.
     - SeatMap không tự mở WebSocket: màn chọn ghế (bước 4) nối `SeatSocket.watch()` vào `state` + `connection`.
+    - Chế độ khách lúc chưa phóng đặt `touch-action: pan-y` trên khung (CSS thiết kế để `none`): vuốt dọc trên sơ đồ vẫn cuộn được trang trên điện thoại, chụm 2 ngón vẫn phóng. Đang phóng, thu ngân, trình vẽ giữ `none`.
+    - Các component seat-map dùng `OnPush` (mọi trạng thái là signal).
   - Kiểm bằng Playwright (Phòng 3):
     - 390×844: cụm nút phóng không đè ghế nào (0/207); Phóng to ⇒ có bản đồ thu nhỏ; Tab vào ghế rồi → 10 lần ⇒ ghế F17 vẫn nằm trong khung; Vừa màn hình ⇒ bản đồ thu nhỏ ẩn.
     - 1440×900: không có cụm nút phóng, tỉ lệ 1.
     - Thu ngân: kéo qua 4 ghế trống ⇒ thêm 4 (2 → 6); kéo qua 12 ghế ⇒ chỉ thêm đến 8, có toast "Bạn chỉ chọn được tối đa 8 ghế mỗi lượt".
+    - Cảm ứng 390×844 (CDP): vuốt dọc trên sơ đồ vừa khung cuộn trang 243px; đang phóng thì không cuộn trang; chụm 2 ngón phóng 0,33 → 1,33; vuốt ngang khi đang phóng kéo được sơ đồ.
     - Tương phản `.cb-seat__num, .cb-legend__item, .cb-summary__v, .cb-timer`: 116 phần tử mỗi theme, không phần tử nào dưới ngưỡng.
   - So với ảnh `03-chon-ghe.{phone,desktop,dang-ket-noi-lai.phone}.png` (chỉ phần sơ đồ, chú thích, thanh tóm tắt): sơ đồ trùng từng ghế, dải "Đang kết nối lại…", cụm nút phóng, chú thích và thanh tóm tắt khớp. Còn lệch thuộc khung trang, làm ở bước 4:
     - Điện thoại: trang `/_ds` có lề 24px nên sơ đồ nhỏ hơn ảnh một chút; thanh tóm tắt trong ảnh cố định ở đáy màn.
