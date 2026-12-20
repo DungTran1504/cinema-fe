@@ -357,6 +357,66 @@ describe('SeatSelection', () => {
     expect(messages()[0]).toContain('Mất kết nối mạng');
   });
 
+  describe('khôi phục lỗi mạng rồi bấm ghế', () => {
+    const reqLines = (reqs: TestRequest[]) => reqs.map((r) => `${r.request.method} ${r.request.url}`);
+    async function offlineRestore() {
+      const t = setup();
+      saveHold('s1', { holdId: 'h1', holdToken: 't1', expiresAt: EXP });
+      const p = t.sel.init('s1', t.resync);
+      await settle();
+      t.ctrl.expectOne(`${B}/holds/h1`).error(new ProgressEvent('error'));
+      await p;
+      return t;
+    }
+
+    it('lượt giữ cũ còn ACTIVE: nhận lại rồi thêm ghế, không tạo lượt mới', async () => {
+      const { sel, holdsReqs } = await offlineRestore();
+      const p = sel.toggle(A3, true);
+      await settle();
+      const get = holdsReqs();
+      expect(reqLines(get)).toEqual([`GET ${B}/holds/h1`]);
+      expect(get[0].request.headers.get('X-Hold-Token')).toBe('t1');
+      get[0].flush(hold(['a1', 'a2'], { holdToken: null }));
+      await settle();
+      const add = holdsReqs();
+      expect(reqLines(add)).toEqual([`POST ${B}/holds/h1/seats`]);
+      expect(add[0].request.headers.get('X-Hold-Token')).toBe('t1');
+      add[0].flush(hold(['a1', 'a2', 'a3'], { holdToken: null }));
+      await p;
+      expect(sel.mine()).toEqual(new Set(['a1', 'a2', 'a3']));
+      expect(sel.expiresAt()).toBe(Date.parse(EXP));
+      expect(sel.holdId()).toBe('h1');
+      expect(loadHold('s1')?.holdToken).toBe('t1');
+    });
+
+    it('lượt giữ cũ đã hết hạn: xoá rồi tạo lượt mới', async () => {
+      const { sel, ctrl, holdsReqs } = await offlineRestore();
+      const p = sel.toggle(A3, true);
+      await settle();
+      ctrl.expectOne(`${B}/holds/h1`).flush(hold(['a1'], { holdToken: null, status: 'EXPIRED' }));
+      await settle();
+      const create = holdsReqs();
+      expect(reqLines(create)).toEqual([`POST ${B}/holds`]);
+      create[0].flush(hold(['a3'], { holdId: 'h2', holdToken: 't2' }));
+      await p;
+      expect(sel.mine()).toEqual(new Set(['a3']));
+      expect(loadHold('s1')).toMatchObject({ holdId: 'h2', holdToken: 't2' });
+    });
+
+    it('vẫn mất mạng: hoàn tác ghế vừa bấm, giữ bản lưu, không tạo lượt mới', async () => {
+      const { sel, ctrl, messages } = await offlineRestore();
+      const p = sel.toggle(A3, true);
+      await settle();
+      ctrl.expectOne(`${B}/holds/h1`).error(new ProgressEvent('error'));
+      await p;
+      ctrl.expectNone(`${B}/holds`);
+      expect(sel.mine().size).toBe(0);
+      expect(loadHold('s1')?.holdId).toBe('h1');
+      expect(messages().at(-1)).toContain('Mất kết nối mạng');
+      expect(sel.busy()).toBe(false);
+    });
+  });
+
   it('Chọn lại', async () => {
     const { sel, ctrl, holdSeats, messages } = setup();
     await holdSeats();
