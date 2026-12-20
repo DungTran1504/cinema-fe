@@ -1,0 +1,383 @@
+import { provideHttpClient } from '@angular/common/http';
+import { HttpTestingController, provideHttpClientTesting, TestRequest } from '@angular/common/http/testing';
+import { TestBed } from '@angular/core/testing';
+import { HoldResult } from '@cinema/api-client';
+import { ToastService } from '@cinema/ui';
+import { clearHold, loadHold, saveHold } from './hold.store';
+import { SeatSelection } from './seat-selection';
+
+const B = '/api/v1/booking';
+const EXP = '2026-12-12T12:40:00Z';
+const A1 = { id: 'a1', label: 'A1' };
+const A2 = { id: 'a2', label: 'A2' };
+const A3 = { id: 'a3', label: 'A3' };
+
+const hold = (seatIds: string[], extra: Partial<HoldResult> = {}): HoldResult => ({
+  holdId: 'h1',
+  holdToken: 't1',
+  expiresAt: EXP,
+  seatIds,
+  status: 'ACTIVE',
+  ...extra,
+});
+const apiErr = (status: number, code: string, details: Record<string, unknown> = {}, message = 'Lỗi từ máy chủ') => ({
+  body: { code, message, details },
+  opts: { status, statusText: String(status) },
+});
+const fail = (req: TestRequest, e: ReturnType<typeof apiErr>) => req.flush(e.body, e.opts);
+
+// Cho chuỗi promise của hàng đợi chạy hết (nhường một vòng sự kiện thật).
+const settle = () => vi.advanceTimersByTimeAsync(0);
+
+let http: HttpTestingController | undefined;
+
+function setup() {
+  TestBed.configureTestingModule({ providers: [provideHttpClient(), provideHttpClientTesting(), SeatSelection] });
+  const sel = TestBed.inject(SeatSelection);
+  const ctrl = (http = TestBed.inject(HttpTestingController));
+  const toast = TestBed.inject(ToastService);
+  const resync = vi.fn();
+  const messages = () => toast.toasts().map((t) => t.message);
+  const holdsReqs = () => ctrl.match((r) => r.url.startsWith(`${B}/holds`));
+  /** Giữ sẵn A1 (+ A2) trên lượt giữ h1. */
+  const holdSeats = async (two = false) => {
+    await sel.init('s1', resync);
+    const p1 = sel.toggle(A1, true);
+    await settle();
+    ctrl.expectOne(`${B}/holds`).flush(hold(['a1']));
+    await p1;
+    if (!two) return;
+    const p2 = sel.toggle(A2, true);
+    await settle();
+    ctrl.expectOne(`${B}/holds/h1/seats`).flush(hold(['a1', 'a2'], { holdToken: null }));
+    await p2;
+  };
+  return { sel, ctrl, toast, resync, messages, holdsReqs, holdSeats };
+}
+
+beforeEach(() => {
+  localStorage.clear();
+  vi.useFakeTimers();
+  vi.setSystemTime(new Date('2026-12-12T12:30:00Z'));
+});
+afterEach(() => {
+  http?.verify();
+  http = undefined;
+  vi.useRealTimers();
+});
+
+describe('hold.store', () => {
+  it('lưu theo suất ở cb-hold:<id>; JSON hỏng thì null', () => {
+    saveHold('s1', { holdId: 'h1', holdToken: 't1', expiresAt: EXP });
+    expect(JSON.parse(localStorage.getItem('cb-hold:s1')!)).toEqual({ holdId: 'h1', holdToken: 't1', expiresAt: EXP });
+    expect(loadHold('s1')).toEqual({ holdId: 'h1', holdToken: 't1', expiresAt: EXP });
+    expect(loadHold('s2')).toBeNull();
+    clearHold('s1');
+    expect(localStorage.getItem('cb-hold:s1')).toBeNull();
+    localStorage.setItem('cb-hold:s1', '{x');
+    expect(loadHold('s1')).toBeNull();
+    localStorage.setItem('cb-hold:s1', '{"holdId":"h1"}');
+    expect(loadHold('s1')).toBeNull();
+  });
+});
+
+describe('SeatSelection', () => {
+  it('ghế đầu tạo lượt giữ', async () => {
+    const { sel, ctrl, resync } = setup();
+    await sel.init('s1', resync);
+    const p = sel.toggle(A1, true);
+    expect([...sel.mine()]).toEqual(['a1']);
+    expect(sel.busy()).toBe(true);
+    await settle();
+    const req = ctrl.expectOne(`${B}/holds`);
+    expect(req.request.method).toBe('POST');
+    expect(req.request.body).toEqual({ showtimeId: 's1', seatIds: ['a1'] });
+    req.flush(hold(['a1']));
+    await p;
+    expect(sel.expiresAt()).toBe(Date.parse(EXP));
+    expect(loadHold('s1')?.holdToken).toBe('t1');
+    expect(sel.holdId()).toBe('h1');
+    expect(sel.busy()).toBe(false);
+  });
+
+  it('bấm nhanh 2 ghế: một lượt giữ', async () => {
+    const { sel, ctrl, resync, holdsReqs } = setup();
+    await sel.init('s1', resync);
+    void sel.toggle(A1, true);
+    const p = sel.toggle(A2, true);
+    expect(sel.mine()).toEqual(new Set(['a1', 'a2']));
+    await settle();
+    const first = holdsReqs();
+    expect(first.length).toBe(1);
+    expect(first[0].request.url).toBe(`${B}/holds`);
+    first[0].flush(hold(['a1']));
+    await settle();
+    const add = ctrl.expectOne(`${B}/holds/h1/seats`);
+    expect(add.request.method).toBe('POST');
+    expect(add.request.headers.get('X-Hold-Token')).toBe('t1');
+    expect(add.request.body).toEqual({ seatIds: ['a2'] });
+    // backend trả holdToken null khi thêm ghế; hạn không đổi
+    add.flush(hold(['a1', 'a2'], { holdToken: null, expiresAt: '2026-12-12T12:45:00Z' }));
+    await p;
+    expect(sel.expiresAt()).toBe(Date.parse(EXP));
+    expect(loadHold('s1')?.holdToken).toBe('t1');
+    expect(sel.mine()).toEqual(new Set(['a1', 'a2']));
+  });
+
+  it('409', async () => {
+    const { sel, ctrl, toast, resync, messages } = setup();
+    await sel.init('s1', resync);
+    const p = sel.toggle(A1, true);
+    await settle();
+    fail(ctrl.expectOne(`${B}/holds`), apiErr(409, 'SEAT_UNAVAILABLE', { seatIds: ['a1'] }, 'Ghế vừa có người khác chọn'));
+    await p;
+    expect(sel.mine().size).toBe(0);
+    expect(sel.taken().has('a1')).toBe(true);
+    expect(sel.shake()?.id).toBe('a1');
+    expect(messages()).toEqual(['Ghế A1 vừa có người khác chọn']);
+    expect(toast.toasts()[0].tone).toBe('warning');
+    expect(resync).toHaveBeenCalledTimes(1);
+    expect(sel.expiresAt()).toBeUndefined();
+    expect(loadHold('s1')).toBeNull();
+  });
+
+  it('bỏ một ghế / bỏ ghế cuối', async () => {
+    const { sel, ctrl, holdSeats } = setup();
+    await holdSeats(true);
+    const p1 = sel.toggle(A2, false);
+    expect(sel.mine()).toEqual(new Set(['a1']));
+    await settle();
+    const rm = ctrl.expectOne(`${B}/holds/h1/seats/a2`);
+    expect(rm.request.method).toBe('DELETE');
+    expect(rm.request.headers.get('X-Hold-Token')).toBe('t1');
+    rm.flush(hold(['a1'], { holdToken: null }));
+    await p1;
+    expect(sel.expiresAt()).toBe(Date.parse(EXP));
+
+    const p2 = sel.toggle(A1, false);
+    await settle();
+    const rel = ctrl.expectOne(`${B}/holds/h1`);
+    expect(rel.request.method).toBe('DELETE');
+    expect(rel.request.headers.get('X-Hold-Token')).toBe('t1');
+    rel.flush(null);
+    await p2;
+    expect(sel.mine().size).toBe(0);
+    expect(sel.expiresAt()).toBeUndefined();
+    expect(loadHold('s1')).toBeNull();
+    expect(sel.holdId()).toBeUndefined();
+
+    // chọn lại sau khi đã nhả thì tạo lượt giữ mới
+    void sel.toggle(A1, true);
+    await settle();
+    expect(ctrl.expectOne(`${B}/holds`).request.method).toBe('POST');
+  });
+
+  it('tắt ghế khi lượt giữ đầu chưa trả về: nhả luôn, không để lượt giữ mồ côi', async () => {
+    const { sel, ctrl, resync, holdsReqs } = setup();
+    await sel.init('s1', resync);
+    void sel.toggle(A1, true);
+    const p = sel.toggle(A1, false);
+    expect(sel.mine().size).toBe(0);
+    await settle();
+    const reqs = holdsReqs();
+    expect(reqs.length).toBe(1);
+    reqs[0].flush(hold(['a1']));
+    await settle();
+    const rel = ctrl.expectOne(`${B}/holds/h1`);
+    expect(rel.request.method).toBe('DELETE');
+    rel.flush(null);
+    await p;
+    expect(loadHold('s1')).toBeNull();
+    expect(sel.expiresAt()).toBeUndefined();
+    expect(sel.mine().size).toBe(0);
+    expect(sel.busy()).toBe(false);
+  });
+
+  it('410 khi thêm ghế', async () => {
+    const { sel, ctrl, holdSeats, messages } = setup();
+    await holdSeats();
+    const p = sel.toggle(A2, true);
+    await settle();
+    fail(ctrl.expectOne(`${B}/holds/h1/seats`), apiErr(410, 'HOLD_EXPIRED'));
+    await p;
+    expect(sel.expired()).toBe(true);
+    expect(sel.mine()).toEqual(new Set(['a1']));
+    expect(messages()).toEqual([]);
+  });
+
+  it('404 HOLD_NOT_FOUND khi bỏ ghế cũng là hết giờ', async () => {
+    const { sel, ctrl, holdSeats } = setup();
+    await holdSeats(true);
+    const p = sel.toggle(A2, false);
+    await settle();
+    fail(ctrl.expectOne(`${B}/holds/h1/seats/a2`), apiErr(404, 'HOLD_NOT_FOUND'));
+    await p;
+    expect(sel.expired()).toBe(true);
+    expect(sel.mine()).toEqual(new Set(['a1', 'a2']));
+  });
+
+  it('422', async () => {
+    const { sel, ctrl, toast, holdSeats, messages } = setup();
+    await holdSeats();
+    const p = sel.toggle(A2, true);
+    await settle();
+    fail(ctrl.expectOne(`${B}/holds/h1/seats`), apiErr(422, 'MAX_SEATS_EXCEEDED', { max: 6 }, 'Mỗi lượt chỉ giữ tối đa 6 ghế'));
+    await p;
+    expect(messages()).toEqual(['Bạn chỉ chọn được tối đa 6 ghế mỗi lượt']);
+    expect(toast.toasts()[0].tone).toBe('warning');
+    expect(sel.mine()).toEqual(new Set(['a1']));
+  });
+
+  it('mất mạng', async () => {
+    const { sel, ctrl, toast, resync } = setup();
+    await sel.init('s1', resync);
+    const p = sel.toggle(A1, true);
+    await settle();
+    ctrl.expectOne(`${B}/holds`).error(new ProgressEvent('error'));
+    await p;
+    expect(sel.mine().size).toBe(0);
+    expect(toast.toasts().length).toBe(1);
+    expect(toast.toasts()[0].tone).toBe('danger');
+    expect(toast.toasts()[0].message).toContain('Mất kết nối mạng');
+    expect(sel.busy()).toBe(false);
+  });
+
+  it('ngừng bán khi giữ ghế: báo cho màn và toast lỗi', async () => {
+    const { sel, ctrl, toast, resync } = setup();
+    await sel.init('s1', resync);
+    expect(sel.salesClosed()).toBe(false);
+    const p = sel.toggle(A1, true);
+    await settle();
+    fail(ctrl.expectOne(`${B}/holds`), apiErr(409, 'SALES_CLOSED', {}, 'Suất chiếu đã ngừng bán'));
+    await p;
+    expect(sel.salesClosed()).toBe(true);
+    expect(sel.mine().size).toBe(0);
+    expect(toast.toasts()[0]).toMatchObject({ tone: 'danger', message: 'Suất chiếu đã ngừng bán' });
+  });
+
+  it('khôi phục sau tải lại', async () => {
+    const { sel, ctrl, resync } = setup();
+    saveHold('s1', { holdId: 'h1', holdToken: 't1', expiresAt: EXP });
+    const p = sel.init('s1', resync);
+    await settle();
+    const g = ctrl.expectOne((r) => r.method === 'GET' && r.url === `${B}/holds/h1`);
+    expect(g.request.headers.get('X-Hold-Token')).toBe('t1');
+    g.flush(hold(['a1', 'a2'], { holdToken: null, expiresAt: '2026-12-12T12:38:00Z' }));
+    await p;
+    expect(sel.mine()).toEqual(new Set(['a1', 'a2']));
+    expect(sel.expiresAt()).toBe(Date.parse('2026-12-12T12:38:00Z'));
+    expect(sel.holdId()).toBe('h1');
+    expect(loadHold('s1')?.holdToken).toBe('t1');
+
+    // thêm ghế vào lượt giữ đã khôi phục (token lấy từ bộ nhớ)
+    const p2 = sel.toggle(A3, true);
+    await settle();
+    const add = ctrl.expectOne(`${B}/holds/h1/seats`);
+    expect(add.request.headers.get('X-Hold-Token')).toBe('t1');
+    add.flush(hold(['a1', 'a2', 'a3'], { holdToken: null }));
+    await p2;
+
+    // tải lại lần nữa nhưng lượt giữ đã hết hạn ⇒ xoá êm
+    const p3 = sel.init('s1', resync);
+    expect(sel.mine().size).toBe(0);
+    await settle();
+    ctrl.expectOne(`${B}/holds/h1`).flush(hold(['a1', 'a2', 'a3'], { holdToken: null, status: 'EXPIRED' }));
+    await p3;
+    expect(loadHold('s1')).toBeNull();
+    expect(sel.mine().size).toBe(0);
+    expect(sel.expiresAt()).toBeUndefined();
+    expect(sel.holdId()).toBeUndefined();
+  });
+
+  it('khôi phục: ACTIVE nhưng đã quá giờ thì xoá', async () => {
+    const { sel, ctrl, resync } = setup();
+    saveHold('s1', { holdId: 'h1', holdToken: 't1', expiresAt: EXP });
+    const p = sel.init('s1', resync);
+    await settle();
+    ctrl.expectOne(`${B}/holds/h1`).flush(hold(['a1'], { holdToken: null, expiresAt: '2026-12-12T12:29:59Z' }));
+    await p;
+    expect(loadHold('s1')).toBeNull();
+    expect(sel.mine().size).toBe(0);
+  });
+
+  it.each([
+    [403, 'HOLD_FORBIDDEN'],
+    [404, 'HOLD_NOT_FOUND'],
+  ])('khôi phục: lỗi %i thì xoá lượt giữ đã lưu', async (status, code) => {
+    const { sel, ctrl, resync, messages } = setup();
+    saveHold('s1', { holdId: 'h1', holdToken: 't1', expiresAt: EXP });
+    const p = sel.init('s1', resync);
+    await settle();
+    fail(ctrl.expectOne(`${B}/holds/h1`), apiErr(status, code));
+    await p;
+    expect(loadHold('s1')).toBeNull();
+    expect(sel.mine().size).toBe(0);
+    expect(messages()).toEqual([]);
+  });
+
+  it('khôi phục: mất mạng thì giữ lượt giữ đã lưu và báo lỗi', async () => {
+    const { sel, ctrl, resync, messages } = setup();
+    saveHold('s1', { holdId: 'h1', holdToken: 't1', expiresAt: EXP });
+    const p = sel.init('s1', resync);
+    await settle();
+    ctrl.expectOne(`${B}/holds/h1`).error(new ProgressEvent('error'));
+    await p;
+    expect(loadHold('s1')?.holdId).toBe('h1');
+    expect(sel.mine().size).toBe(0);
+    expect(messages()[0]).toContain('Mất kết nối mạng');
+  });
+
+  it('Chọn lại', async () => {
+    const { sel, ctrl, holdSeats, messages } = setup();
+    await holdSeats();
+    sel.expire();
+    expect(sel.expired()).toBe(true);
+    const p = sel.reset();
+    await settle();
+    const rel = ctrl.expectOne(`${B}/holds/h1`);
+    expect(rel.request.method).toBe('DELETE');
+    fail(rel, apiErr(410, 'HOLD_EXPIRED'));
+    await p;
+    expect(sel.expired()).toBe(false);
+    expect(sel.mine().size).toBe(0);
+    expect(sel.expiresAt()).toBeUndefined();
+    expect(sel.holdId()).toBeUndefined();
+    expect(loadHold('s1')).toBeNull();
+    expect(messages()).toEqual([]);
+  });
+
+  it('đổi suất: release nhả lượt giữ, không đụng expired; chưa có lượt giữ thì không gọi', async () => {
+    const { sel, ctrl, holdSeats } = setup();
+    await holdSeats();
+    sel.expire();
+    const p = sel.release();
+    await settle();
+    ctrl.expectOne(`${B}/holds/h1`).flush(null);
+    await p;
+    expect(sel.expired()).toBe(true);
+    expect(sel.mine().size).toBe(0);
+    expect(loadHold('s1')).toBeNull();
+    await sel.release();
+    ctrl.expectNone(() => true);
+  });
+
+  it('đổi suất khi lượt giữ đầu còn chờ: lượt giữ cũ vẫn được nhả, suất mới sạch', async () => {
+    const { sel, ctrl, resync } = setup();
+    await sel.init('s1', resync);
+    void sel.toggle(A1, true);
+    await settle();
+    const create = ctrl.expectOne(`${B}/holds`);
+    void sel.release();
+    const p = sel.init('s2', vi.fn());
+    expect(sel.mine().size).toBe(0);
+    create.flush(hold(['a1']));
+    await settle();
+    expect(sel.expiresAt()).toBeUndefined();
+    ctrl.expectOne(`${B}/holds/h1`).flush(null);
+    await p;
+    expect(loadHold('s1')).toBeNull();
+    expect(sel.mine().size).toBe(0);
+    expect(sel.holdId()).toBeUndefined();
+    expect(sel.busy()).toBe(false);
+  });
+});
