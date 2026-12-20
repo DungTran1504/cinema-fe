@@ -1,3 +1,22 @@
 import { Routes } from '@angular/router';
+import { tenantGuard } from './core/tenant.guard';
 
-export const routes: Routes = [{ path: '_ds', loadComponent: () => import('./ds/ds.page').then((m) => m.DsPage) }];
+const placeholder = () => import('./pages/placeholder.page').then((m) => m.PlaceholderPage);
+
+export const routes: Routes = [
+  { path: '_ds', loadComponent: () => import('./ds/ds.page').then((m) => m.DsPage) },
+  { path: 'khong-tim-thay-rap', loadComponent: placeholder, data: { kind: 'notfound' } },
+  { path: 'rap-tam-ngung', loadComponent: placeholder, data: { kind: 'paused' } },
+  {
+    path: '',
+    canActivateChild: [tenantGuard],
+    children: [
+      { path: '', loadComponent: () => import('./pages/home/home.page').then((m) => m.HomePage) },
+      { path: 'phim/:id', loadComponent: () => import('./pages/movie/movie.page').then((m) => m.MoviePage) },
+      { path: 'suat/:id/chon-ghe', loadComponent: () => import('./pages/seats/seats.page').then((m) => m.SeatsPage) },
+      { path: 'suat/:id/thanh-toan', loadComponent: placeholder, data: { kind: 'todo', title: 'Thông tin & thanh toán', step: '4b' } },
+      { path: 'tra-cuu', loadComponent: placeholder, data: { kind: 'todo', title: 'Tra cứu vé', step: '4c' } },
+      { path: '**', redirectTo: '' },
+    ],
+  },
+];
