@@ -33,6 +33,36 @@ export function formatDuration(min: number, style: 'short' | 'long' = 'short'): 
   return [h ? `${h} giờ` : '', m ? `${m} phút` : ''].filter(Boolean).join(' ');
 }
 
+/** 00:00 giờ Việt Nam của ngày chứa t */
+export function startOfVnDay(t: Date | number): Date {
+  const ms = typeof t === 'number' ? t : t.getTime();
+  return new Date(Math.floor((ms + OFFSET_MS) / DAY_MS) * DAY_MS - OFFSET_MS);
+}
+
+/** Ngày gửi API theo giờ Việt Nam: "2026-12-13"; ngày hỏng ⇒ "" */
+export function vnDateKey(d: Date): string {
+  if (isNaN(d.getTime())) return '';
+  const t = new Date(d.getTime() + OFFSET_MS);
+  return `${t.getUTCFullYear()}-${pad(t.getUTCMonth() + 1)}-${pad(t.getUTCDate())}`;
+}
+
+/** "2026-12-13" ⇒ 00:00 giờ Việt Nam; sai dạng hoặc ngày không có ⇒ null */
+export function parseVnDateKey(key: string | null | undefined): Date | null {
+  const m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(key ?? '');
+  if (!m) return null;
+  const [y, mo, d] = m.slice(1).map(Number);
+  const utc = new Date(Date.UTC(y, mo - 1, d));
+  if (utc.getUTCFullYear() !== y || utc.getUTCMonth() !== mo - 1 || utc.getUTCDate() !== d) return null;
+  return new Date(utc.getTime() - OFFSET_MS);
+}
+
+/** "2026-12-05" ⇒ "05/12/2026" (hoặc "05/12"); hỏng ⇒ "" */
+export function formatDateKey(key: string | null | undefined, withYear = true): string {
+  if (!parseVnDateKey(key)) return '';
+  const [y, mo, d] = key!.split('-');
+  return withYear ? `${d}/${mo}/${y}` : `${d}/${mo}`;
+}
+
 /** Nhãn ngày: dow "Hôm nay" / "Ngày mai" / "T7", day "12/12", full "T7 · 12/12" */
 export function formatDayLabel(date: Date, today: Date = new Date()): { dow: string; day: string; full: string } {
   const p = vnParts(date);
