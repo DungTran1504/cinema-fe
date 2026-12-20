@@ -1,13 +1,16 @@
 import { provideHttpClient } from '@angular/common/http';
 import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
+import { Provider } from '@angular/core';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { provideRouter, Router } from '@angular/router';
-import { CinemaView, MovieView, ShowtimeView } from '@cinema/api-client';
+import { CinemaView, MovieView, ShowtimeView, TENANT_SLUG } from '@cinema/api-client';
+import { TenantStore } from '../../core/tenant.store';
 import { provideFakeTenant } from '../../core/tenant.store.fake';
 import { MoviePage } from './movie.page';
 
 const CORE = '/api/v1/core/public';
 const AVAIL = '/api/v1/booking/showtimes/availability';
+const TENANT = `${CORE}/tenant`;
 
 const CINEMAS: CinemaView[] = [
   { id: 'c1', name: 'Mây Xanh Quận 1', address: 'Quận 1, TP Hồ Chí Minh', openingHours: null },
@@ -45,8 +48,8 @@ const st = (id: string, cinemaId: string, startsAt: string, format = '2D', langu
   prices: {},
 });
 
-function setup(inputs: { id: string; ngay?: string } = { id: 'm1' }) {
-  TestBed.configureTestingModule({ providers: [provideRouter([]), provideHttpClient(), provideHttpClientTesting(), provideFakeTenant()] });
+function setup(inputs: { id: string; ngay?: string } = { id: 'm1' }, tenant: Provider = provideFakeTenant()) {
+  TestBed.configureTestingModule({ providers: [provideRouter([]), provideHttpClient(), provideHttpClientTesting(), tenant] });
   const nav = vi.spyOn(TestBed.inject(Router), 'navigate').mockResolvedValue(true);
   const ctrl = TestBed.inject(HttpTestingController);
   const f: ComponentFixture<MoviePage> = TestBed.createComponent(MoviePage);
@@ -182,5 +185,23 @@ describe('MoviePage', () => {
     retry.click();
     await settle();
     ctrl.expectOne(`${CORE}/movies/m1`);
+  });
+
+  it('thử lại cũng tải lại rạp khi lần đầu lỗi', async () => {
+    const { el, ctrl, settle } = setup({ id: 'm1' }, { provide: TENANT_SLUG, useValue: 'may-xanh' });
+    const store = TestBed.inject(TenantStore);
+    const p = store.ensure();
+    ctrl.expectOne(TENANT).error(new ProgressEvent('error'));
+    expect(await p).toBe('error');
+    await settle();
+    ctrl.expectOne(`${CORE}/movies/m1`).error(new ProgressEvent('error'));
+    ctrl.expectOne(`${CORE}/cinemas`).flush(CINEMAS);
+    await settle();
+    (el.querySelector('.cb-state button') as HTMLButtonElement).click();
+    await settle();
+    ctrl.expectOne(TENANT).flush({ name: 'Rạp Mây Xanh', slug: 'may-xanh', logoUrl: null, brandColor: null });
+    ctrl.expectOne(`${CORE}/movies/m1`);
+    await settle();
+    expect(store.state()).toBe('ready');
   });
 });

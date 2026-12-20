@@ -2,7 +2,7 @@ import { computed, inject, Injectable, signal } from '@angular/core';
 import { ApiError, BookingApi, ServerClock, toApiError } from '@cinema/api-client';
 import { ToastService } from '@cinema/ui';
 import { firstValueFrom } from 'rxjs';
-import { clearHold, loadHold, saveHold, StoredHold } from './hold.store';
+import { clearHold, loadHold, purgeStaleHolds, saveHold, StoredHold } from './hold.store';
 
 export const maxSeatsText = (max: number) => `Bạn chỉ chọn được tối đa ${max} ghế mỗi lượt`;
 
@@ -51,6 +51,7 @@ export class SeatSelection {
   private seq = 0;
 
   init(showtimeId: string, resync: () => void): Promise<void> {
+    purgeStaleHolds((iso) => this.clock.toClientMs(iso));
     const s = this.open(showtimeId, resync);
     this.mineSig.set(new Set());
     this.takenSig.set(new Set());
@@ -126,29 +127,47 @@ export class SeatSelection {
     const saved = loadHold(s.showtimeId);
     if (!saved) return;
     try {
+      await this.reconcileStoredHold(s, saved);
+    } catch (e) {
+      if (s === this.session) this.toast.show({ tone: 'danger', message: toApiError(e).message });
+    }
+  }
+
+  /** Lượt giữ đã lưu còn ACTIVE thì nhận lại (true); không còn thì xoá (false); lỗi khác (mạng…) ném ra, giữ bản lưu. */
+  private async reconcileStoredHold(s: Session, saved: StoredHold): Promise<boolean> {
+    try {
       const r = await firstValueFrom(this.api.getHold(saved.holdId, saved.holdToken));
       // Server tự trả EXPIRED khi quá hạn; không so với đồng hồ máy (có thể lệch).
       if (r.status !== 'ACTIVE') {
         clearHold(s.showtimeId);
-        return;
+        return false;
       }
       s.hold = { ...saved, expiresAt: r.expiresAt };
       s.held = new Set(r.seatIds);
       saveHold(s.showtimeId, s.hold);
-      if (s !== this.session) return;
-      // giữ cả ghế khách vừa bấm trong lúc chờ khôi phục
-      this.mineSig.update((m) => new Set([...r.seatIds, ...m]));
-      this.expiresAtSig.set(this.clock.toClientMs(r.expiresAt));
+      if (s === this.session) {
+        // giữ cả ghế khách vừa bấm trong lúc chờ khôi phục
+        this.mineSig.update((m) => new Set([...r.seatIds, ...m]));
+        this.expiresAtSig.set(this.clock.toClientMs(r.expiresAt));
+      }
+      return true;
     } catch (e) {
       const err = toApiError(e);
-      if (err.status === 403 || err.status === 404) clearHold(s.showtimeId);
-      else if (s === this.session) this.toast.show({ tone: 'danger', message: err.message });
+      if (err.status !== 403 && err.status !== 404) throw err;
+      clearHold(s.showtimeId);
+      return false;
     }
   }
 
   private async apply(s: Session, id: string, on: boolean): Promise<void> {
     const h = s.hold;
     if (on && !h) {
+      // Còn bản lưu (khôi phục lỗi mạng): đối soát trước, đừng tạo lượt mới đè lên lượt cũ.
+      const saved = loadHold(s.showtimeId);
+      if (saved && (await this.reconcileStoredHold(s, saved))) {
+        if (!s.held.has(id)) await this.apply(s, id, on);
+        return;
+      }
       const r = await firstValueFrom(this.api.createHold(s.showtimeId, [id]));
       s.hold = { holdId: r.holdId, holdToken: r.holdToken ?? '', expiresAt: r.expiresAt };
       s.held = new Set(r.seatIds);

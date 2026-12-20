@@ -17,7 +17,7 @@
             <cb-poster [title]="d.movie.title" [src]="d.movie.posterUrl" />
           </div>
           <div class="seats-info seats-info--lg">
-            <span class="seats-micro">{{ tenant()?.name }} · {{ d.cinemaName }}</span>
+            <span class="seats-micro">{{ deskMicro() }}</span>
             <h1 class="seats-title seats-title--lg">{{ d.movie.title }}</h1>
             <div class="seats-meta seats-meta--lg">
               <cb-age-rating [rating]="rating()" size="lg" />
@@ -43,7 +43,7 @@
         }
       </div>
     </aside>
-    <main class="seats-board">
+    <main class="seats-board" [attr.aria-busy]="view().kind === 'loading' || null">
       @switch (view().kind) {
         @case ('ready') {
           <div class="seats-board__head">
@@ -114,7 +114,7 @@
         }
       </div>
     }
-    <main class="seats-main">
+    <main class="seats-main" [attr.aria-busy]="view().kind === 'loading' || null">
       @switch (view().kind) {
         @case ('ready') {
           <ng-container [ngTemplateOutlet]="mapT" [ngTemplateOutletContext]="{ $implicit: 320 }" />

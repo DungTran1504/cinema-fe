@@ -1,17 +1,20 @@
 import { provideHttpClient } from '@angular/common/http';
 import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
-import { signal } from '@angular/core';
+import { Provider, signal } from '@angular/core';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { provideRouter, Router } from '@angular/router';
-import { MovieView, SeatMapSnapshot, SeatStateDto, ShowtimeDetail, ShowtimeView } from '@cinema/api-client';
+import { MovieView, SeatMapSnapshot, SeatStateDto, ShowtimeDetail, ShowtimeView, TENANT_SLUG } from '@cinema/api-client';
 import { Connection, SeatSocket, SeatsLive, SnapshotMsg } from '@cinema/realtime';
 import { formatVND, ToastService } from '@cinema/ui';
+import { TenantStore } from '../../core/tenant.store';
 import { provideFakeTenant } from '../../core/tenant.store.fake';
 import { SeatSelection } from './seat-selection';
 import { SeatsPage } from './seats.page';
 
 const CORE = '/api/v1/core/public';
 const B = '/api/v1/booking';
+const TENANT = `${CORE}/tenant`;
+const REAL_TENANT: Provider = { provide: TENANT_SLUG, useValue: 'may-xanh' };
 
 // jsdom không có ResizeObserver (SeatMap dùng để đo khung).
 beforeAll(() => {
@@ -125,7 +128,7 @@ function fakeFeed(id: string): FakeFeed {
   };
 }
 
-function setup(id = 's1', maxSeatsPerHold = 8) {
+function setup(id = 's1', maxSeatsPerHold = 8, tenant: Provider = provideFakeTenant({ maxSeatsPerHold })) {
   const feeds: FakeFeed[] = [];
   const socket = {
     watch: vi.fn((sid: string) => {
@@ -135,7 +138,7 @@ function setup(id = 's1', maxSeatsPerHold = 8) {
     }),
   };
   TestBed.configureTestingModule({
-    providers: [provideRouter([]), provideHttpClient(), provideHttpClientTesting(), provideFakeTenant({ maxSeatsPerHold }), { provide: SeatSocket, useValue: socket }],
+    providers: [provideRouter([]), provideHttpClient(), provideHttpClientTesting(), tenant, { provide: SeatSocket, useValue: socket }],
   });
   const nav = vi.spyOn(TestBed.inject(Router), 'navigate').mockResolvedValue(true);
   const ctrl = TestBed.inject(HttpTestingController);
@@ -184,6 +187,17 @@ function setup(id = 's1', maxSeatsPerHold = 8) {
 }
 
 const text = (e: Element | null | undefined) => e?.textContent?.trim() ?? '';
+
+/** TenantStore thật, lần tải đầu (ở guard) lỗi mạng. */
+async function failTenant(ctrl: HttpTestingController): Promise<TenantStore> {
+  const store = TestBed.inject(TenantStore);
+  const p = store.ensure();
+  ctrl.expectOne(TENANT).error(new ProgressEvent('error'));
+  expect(await p).toBe('error');
+  return store;
+}
+
+const desktop = () => vi.stubGlobal('matchMedia', () => ({ matches: true, addEventListener: () => undefined, removeEventListener: () => undefined }));
 
 describe('SeatsPage', () => {
   beforeEach(() => {
@@ -369,6 +383,49 @@ describe('SeatsPage', () => {
     await settle();
     expect(el.querySelector('[aria-busy="true"]')).not.toBeNull();
     expect(el.querySelector('.cb-skel')).not.toBeNull();
+    expect(el.querySelector('main')!.getAttribute('aria-busy')).toBe('true');
+  });
+
+  it('máy tính: khung xương ở main có aria-busy', async () => {
+    desktop();
+    try {
+      const { el, settle, boot } = setup();
+      await settle();
+      expect(el.querySelector('main')!.getAttribute('aria-busy')).toBe('true');
+      await boot();
+      expect(el.querySelector('main')!.hasAttribute('aria-busy')).toBe(false);
+    } finally {
+      vi.unstubAllGlobals();
+    }
+  });
+
+  it('đổi suất bằng chip: đầu trang + chip giữ nguyên khi tải, focus không rơi về body', async () => {
+    const { f, el, settle, boot } = setup();
+    await boot();
+    vi.spyOn(TestBed.inject(Router), 'navigateByUrl').mockResolvedValue(true);
+    const s2 = el.querySelector<HTMLAnchorElement>('a[href="/suat/s2/chon-ghe"]')!;
+    s2.focus();
+    s2.click();
+    f.componentRef.setInput('id', 's2');
+    await settle();
+    expect(text(el.querySelector('h1'))).toBe('Hành Tinh Cuối Cùng');
+    expect(document.activeElement).not.toBe(document.body);
+    expect(document.activeElement).toBe(s2);
+    expect(s2.getAttribute('aria-current')).toBe('true');
+    expect(el.querySelector('main')!.getAttribute('aria-busy')).toBe('true');
+  });
+
+  it('chuyển ngừng bán khi đang ở ghế: focus về chip suất đang xem', async () => {
+    const { el, ctrl, seatEl, settle, boot, goLive } = setup();
+    await boot();
+    await goLive();
+    seatEl('a1').focus();
+    seatEl('a1').click();
+    await settle();
+    ctrl.expectOne(`${B}/holds`).flush({ code: 'SALES_CLOSED', message: 'Suất chiếu đã ngừng bán', details: {} }, { status: 409, statusText: 'Conflict' });
+    await settle();
+    expect(el.querySelector('.cb-seatmap')).toBeNull();
+    expect(document.activeElement).toBe(el.querySelector('[aria-current="true"]'));
   });
 
   it('đổi suất', async () => {
@@ -379,6 +436,56 @@ describe('SeatsPage', () => {
     expect(feeds[0].close).toHaveBeenCalledTimes(1);
     expect(socket.watch).toHaveBeenLastCalledWith('s2');
     expect(feeds.length).toBe(2);
+  });
+
+  describe('nhả lượt giữ khi đổi suất', () => {
+    const HOLD = { holdId: 'h1', holdToken: 't1', expiresAt: '2026-12-12T11:10:00Z', seatIds: ['a1'], status: 'ACTIVE' };
+    async function holding() {
+      const t = setup();
+      await t.boot();
+      await t.goLive();
+      t.seatEl('a1').click();
+      await t.settle();
+      t.ctrl.expectOne(`${B}/holds`).flush(HOLD);
+      await t.settle();
+      vi.spyOn(TestBed.inject(Router), 'navigateByUrl').mockResolvedValue(true);
+      // jsdom không điều hướng thật khi RouterLink để trình duyệt tự xử lý (ctrl/meta-click)
+      t.el.addEventListener('click', (e) => e.preventDefault());
+      return t;
+    }
+
+    it('bấm chip suất khác thì nhả', async () => {
+      const { el, ctrl, settle } = await holding();
+      el.querySelector<HTMLAnchorElement>('a[href="/suat/s2/chon-ghe"]')!.click();
+      await settle();
+      const rel = ctrl.expectOne(`${B}/holds/h1`);
+      expect(rel.request.method).toBe('DELETE');
+      expect(rel.request.headers.get('X-Hold-Token')).toBe('t1');
+      rel.flush(null);
+    });
+
+    it('ctrl/meta-click chip khác hoặc bấm chip suất đang xem thì không nhả', async () => {
+      const { el, ctrl, settle, selection } = await holding();
+      const s2 = el.querySelector<HTMLAnchorElement>('a[href="/suat/s2/chon-ghe"]')!;
+      s2.dispatchEvent(new MouseEvent('click', { bubbles: true, cancelable: true, button: 0, ctrlKey: true }));
+      s2.dispatchEvent(new MouseEvent('click', { bubbles: true, cancelable: true, button: 0, metaKey: true }));
+      el.querySelector<HTMLAnchorElement>('a[aria-current="true"]')!.click();
+      await settle();
+      ctrl.expectNone(`${B}/holds/h1`);
+      expect(selection().holdId()).toBe('h1');
+    });
+  });
+
+  it('huỷ màn: đóng feed và dọn hẹn giờ ân hạn', async () => {
+    vi.useFakeTimers({ toFake: ['Date', 'setTimeout', 'clearTimeout'], shouldAdvanceTime: true });
+    vi.setSystemTime(new Date('2026-12-12T11:00:00Z'));
+    const { f, feeds, boot } = setup();
+    await boot();
+    // còn hẹn giờ qua ngày của TodayService (dùng chung cả app), không thuộc màn
+    const before = vi.getTimerCount();
+    f.destroy();
+    expect(feeds[0].close).toHaveBeenCalledTimes(1);
+    expect(vi.getTimerCount()).toBe(before - 1);
   });
 
   it('máy tính: aside + Chọn ghế', async () => {
@@ -398,6 +505,33 @@ describe('SeatsPage', () => {
       expect(el.querySelector('.cb-summary--floating')).not.toBeNull();
       expect(el.querySelector('.cb-legend--stack')).not.toBeNull();
       expect(el.querySelector('.cb-showtime--sm')).toBeNull();
+    } finally {
+      vi.unstubAllGlobals();
+    }
+  });
+
+  it('thử lại cũng tải lại rạp khi lần đầu lỗi', async () => {
+    const { el, ctrl, settle } = setup('s1', 8, REAL_TENANT);
+    const store = await failTenant(ctrl);
+    await settle();
+    ctrl.expectOne(`${CORE}/showtimes/s1`).error(new ProgressEvent('error'));
+    ctrl.expectOne(`${B}/showtimes/s1/seats`).flush(snap());
+    await settle();
+    [...el.querySelectorAll<HTMLButtonElement>('.cb-state button')].find((b) => text(b).includes('Thử lại'))!.click();
+    await settle();
+    ctrl.expectOne(TENANT).flush({ name: 'Rạp Mây Xanh', slug: 'may-xanh', logoUrl: null, brandColor: null });
+    ctrl.expectOne(`${CORE}/showtimes/s1`);
+    await settle();
+    expect(store.state()).toBe('ready');
+  });
+
+  it('máy tính: chưa có tên rạp thì không có dấu phân cách thừa', async () => {
+    desktop();
+    try {
+      const { el, ctrl, boot } = setup('s1', 8, REAL_TENANT);
+      await failTenant(ctrl);
+      await boot();
+      expect(text(el.querySelector('.seats-info--lg .seats-micro'))).toBe('Mây Xanh Quận 1');
     } finally {
       vi.unstubAllGlobals();
     }

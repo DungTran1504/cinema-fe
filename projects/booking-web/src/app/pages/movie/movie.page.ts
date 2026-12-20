@@ -65,7 +65,8 @@ export class MoviePage {
   private readonly booking = inject(BookingApi);
   private readonly router = inject(Router);
   private readonly todaySvc = inject(TodayService);
-  protected readonly tenant = inject(TenantStore).tenant;
+  private readonly tenantStore = inject(TenantStore);
+  protected readonly tenant = this.tenantStore.tenant;
 
   private readonly movieL = createLoader<MovieView>();
   private readonly cinemasL = createLoader<CinemaView[]>();
@@ -164,6 +165,7 @@ export class MoviePage {
   }
 
   protected retry(): void {
+    void this.tenantStore.ensure(); // lần đầu lỗi thì tải lại rạp
     if (this.movieL.state().status === 'error') this.reloadMovie.update((n) => n + 1);
     if (this.cinemasL.state().status === 'error') this.loadCinemas();
     if (this.scheduleL.state().status === 'error') this.reloadSchedule.update((n) => n + 1);

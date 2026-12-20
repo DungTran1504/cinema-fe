@@ -25,7 +25,7 @@ export class CatalogApi {
   }
 
   movie(id: string): Observable<MovieView> {
-    return this.http.get<MovieView>(`${BASE}/movies/${id}`).pipe(mapApiError());
+    return this.http.get<MovieView>(`${BASE}/movies/${encodeURIComponent(id)}`).pipe(mapApiError());
   }
 
   /** `date` là ngày giờ VN dạng YYYY-MM-DD (vnDateKey). */
@@ -36,6 +36,6 @@ export class CatalogApi {
   }
 
   showtime(id: string): Observable<ShowtimeDetail> {
-    return this.http.get<ShowtimeDetail>(`${BASE}/showtimes/${id}`).pipe(mapApiError());
+    return this.http.get<ShowtimeDetail>(`${BASE}/showtimes/${encodeURIComponent(id)}`).pipe(mapApiError());
   }
 }

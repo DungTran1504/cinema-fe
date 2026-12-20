@@ -5,6 +5,8 @@ import {
   ROOM_SPECS,
   daySchedule,
   isMonday,
+  missingShowtimes,
+  needsSampleSale,
   pickSeats,
   roomLayout,
   vnDateKeys,
@@ -77,4 +79,35 @@ test('chọn ghế bán mẫu', () => {
   assert.equal(pickSeats(l, 'all').length, n);
   const ratio = pickSeats(l, 'half').length / n;
   assert.ok(ratio >= 0.5 && ratio <= 0.6, String(ratio));
+});
+
+test('suất còn thiếu của ngày: so theo giờ bắt đầu, bỏ qua suất chồng giờ', () => {
+  const plan = daySchedule('Phòng 3', MOVIES, '2026-12-13');
+  const utc = (iso) => new Date(iso).toISOString();
+  const later = (iso, min) => new Date(at(iso) + min * 60_000).toISOString();
+  const existing = [
+    // suất seed đã tạo (API trả giờ UTC)
+    { startsAt: utc(plan[0].startsAt), endsAt: later(plan[0].startsAt, 143), status: 'ON_SALE' },
+    // đã huỷ vẫn tính là có, không tạo lại
+    { startsAt: utc(plan[1].startsAt), endsAt: later(plan[1].startsAt, 120), status: 'CANCELLED' },
+    // suất tạo tay lệch 30 phút, chồng giờ suất thứ 3 (core-api sẽ từ chối)
+    {
+      startsAt: later(plan[2].startsAt, 30),
+      endsAt: later(plan[2].startsAt, 100),
+      status: 'DRAFT',
+    },
+  ];
+  assert.ok(plan.length > 4);
+  assert.deepEqual(missingShowtimes(plan, existing, MOVIES), plan.slice(3));
+  assert.deepEqual(missingShowtimes(plan, [], MOVIES), plan);
+  // suất tạo tay đã huỷ không chặn
+  assert.deepEqual(missingShowtimes(plan, [{ ...existing[2], status: 'CANCELLED' }], MOVIES), plan);
+});
+
+test('bán mẫu: chỉ suất chưa có ghế nào bán hay đang giữ', () => {
+  const seats = (...st) => st.map((status, i) => ({ label: `A${i + 1}`, status }));
+  assert.equal(needsSampleSale(seats('AVAILABLE', 'BLOCKED', 'AVAILABLE')), true);
+  assert.equal(needsSampleSale(seats('AVAILABLE', 'SOLD')), false);
+  assert.equal(needsSampleSale(seats('AVAILABLE', 'HELD')), false);
+  assert.equal(needsSampleSale(seats('PENDING_PAYMENT', 'AVAILABLE')), false);
 });

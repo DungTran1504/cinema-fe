@@ -74,4 +74,22 @@ describe('CatalogApi, BookingApi', () => {
     catalog.tenant().subscribe();
     ctrl.expectOne('/api/v1/core/public/tenant');
   });
+
+  it('mã hoá tham số đường dẫn: id lạ không đẩy request sang đường dẫn khác', () => {
+    const { booking, catalog, ctrl } = setup();
+    catalog.movie('../../x').subscribe();
+    ctrl.expectOne('/api/v1/core/public/movies/..%2F..%2Fx');
+    catalog.showtime('../x').subscribe();
+    ctrl.expectOne('/api/v1/core/public/showtimes/..%2Fx');
+    booking.seats('../x').subscribe();
+    ctrl.expectOne('/api/v1/booking/showtimes/..%2Fx/seats');
+    booking.addSeats('h/1', 't1', ['y']).subscribe();
+    ctrl.expectOne('/api/v1/booking/holds/h%2F1/seats');
+    booking.removeSeat('h/1', 't1', '../y').subscribe();
+    ctrl.expectOne('/api/v1/booking/holds/h%2F1/seats/..%2Fy');
+    booking.releaseHold('h?1', 't1').subscribe();
+    ctrl.expectOne((r) => r.method === 'DELETE' && r.url === '/api/v1/booking/holds/h%3F1');
+    booking.getHold('h#1', 't1').subscribe();
+    ctrl.expectOne((r) => r.method === 'GET' && r.url === '/api/v1/booking/holds/h%231');
+  });
 });

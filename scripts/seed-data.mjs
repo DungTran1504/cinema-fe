@@ -227,6 +227,30 @@ export function daySchedule(roomName, movies, dateKey) {
   return out;
 }
 
+const CLEANUP_MIN = 15; // như CLEANUP của core-api: suất kết thúc = bắt đầu + thời lượng + 15 phút
+
+/**
+ * Suất trong lịch của một phòng còn thiếu so với các suất đang có của phòng đó trong ngày:
+ * cùng giờ bắt đầu (kể cả đã huỷ) là đã có; chồng giờ suất chưa huỷ thì bỏ qua (core-api từ chối).
+ */
+export function missingShowtimes(plan, existing, movies) {
+  const duration = new Map(movies.map((m) => [m.title, m.durationMinutes]));
+  return plan.filter((p) => {
+    const start = Date.parse(p.startsAt);
+    const end = start + (duration.get(p.movieTitle) + CLEANUP_MIN) * 60_000;
+    return !existing.some(
+      (e) =>
+        Date.parse(e.startsAt) === start ||
+        (e.status !== 'CANCELLED' && Date.parse(e.startsAt) < end && start < Date.parse(e.endsAt)),
+    );
+  });
+}
+
+/** Suất mẫu cần bán: chưa có ghế nào bán hay đang giữ (lần trước lỗi giữa chừng thì bù). */
+export function needsSampleSale(seats) {
+  return seats.every((s) => s.status === 'AVAILABLE' || s.status === 'BLOCKED');
+}
+
 // FNV-1a: thứ tự ghế cố định giữa các lần chạy
 function hash(s) {
   let h = 0x811c9dc5;

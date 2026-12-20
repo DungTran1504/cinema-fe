@@ -270,6 +270,25 @@ describe('SeatSelection', () => {
     expect(sel.busy()).toBe(false);
   });
 
+  it('giữ ghế treo quá 15 giây: coi như mất mạng, hàng đợi chạy tiếp', async () => {
+    const { sel, ctrl, resync, messages } = setup();
+    await sel.init('s1', resync);
+    const p = sel.toggle(A1, true);
+    await settle();
+    const stuck = ctrl.expectOne(`${B}/holds`);
+    await vi.advanceTimersByTimeAsync(15_000);
+    expect(sel.busy()).toBe(false);
+    expect(stuck.cancelled).toBe(true);
+    expect(sel.mine().size).toBe(0);
+    expect(messages()[0]).toContain('Mất kết nối mạng');
+    await p;
+    const p2 = sel.toggle(A2, true);
+    await settle();
+    ctrl.expectOne(`${B}/holds`).flush(hold(['a2']));
+    await p2;
+    expect(sel.mine()).toEqual(new Set(['a2']));
+  });
+
   it('ngừng bán khi giữ ghế: báo cho màn và toast lỗi', async () => {
     const { sel, ctrl, toast, resync } = setup();
     await sel.init('s1', resync);
@@ -355,6 +374,84 @@ describe('SeatSelection', () => {
     expect(loadHold('s1')?.holdId).toBe('h1');
     expect(sel.mine().size).toBe(0);
     expect(messages()[0]).toContain('Mất kết nối mạng');
+  });
+
+  describe('khôi phục lỗi mạng rồi bấm ghế', () => {
+    const reqLines = (reqs: TestRequest[]) => reqs.map((r) => `${r.request.method} ${r.request.url}`);
+    async function offlineRestore() {
+      const t = setup();
+      saveHold('s1', { holdId: 'h1', holdToken: 't1', expiresAt: EXP });
+      const p = t.sel.init('s1', t.resync);
+      await settle();
+      t.ctrl.expectOne(`${B}/holds/h1`).error(new ProgressEvent('error'));
+      await p;
+      return t;
+    }
+
+    it('lượt giữ cũ còn ACTIVE: nhận lại rồi thêm ghế, không tạo lượt mới', async () => {
+      const { sel, holdsReqs } = await offlineRestore();
+      const p = sel.toggle(A3, true);
+      await settle();
+      const get = holdsReqs();
+      expect(reqLines(get)).toEqual([`GET ${B}/holds/h1`]);
+      expect(get[0].request.headers.get('X-Hold-Token')).toBe('t1');
+      get[0].flush(hold(['a1', 'a2'], { holdToken: null }));
+      await settle();
+      const add = holdsReqs();
+      expect(reqLines(add)).toEqual([`POST ${B}/holds/h1/seats`]);
+      expect(add[0].request.headers.get('X-Hold-Token')).toBe('t1');
+      add[0].flush(hold(['a1', 'a2', 'a3'], { holdToken: null }));
+      await p;
+      expect(sel.mine()).toEqual(new Set(['a1', 'a2', 'a3']));
+      expect(sel.expiresAt()).toBe(Date.parse(EXP));
+      expect(sel.holdId()).toBe('h1');
+      expect(loadHold('s1')?.holdToken).toBe('t1');
+    });
+
+    it('lượt giữ cũ đã hết hạn: xoá rồi tạo lượt mới', async () => {
+      const { sel, ctrl, holdsReqs } = await offlineRestore();
+      const p = sel.toggle(A3, true);
+      await settle();
+      ctrl.expectOne(`${B}/holds/h1`).flush(hold(['a1'], { holdToken: null, status: 'EXPIRED' }));
+      await settle();
+      const create = holdsReqs();
+      expect(reqLines(create)).toEqual([`POST ${B}/holds`]);
+      create[0].flush(hold(['a3'], { holdId: 'h2', holdToken: 't2' }));
+      await p;
+      expect(sel.mine()).toEqual(new Set(['a3']));
+      expect(loadHold('s1')).toMatchObject({ holdId: 'h2', holdToken: 't2' });
+    });
+
+    it('vẫn mất mạng: hoàn tác ghế vừa bấm, giữ bản lưu, không tạo lượt mới', async () => {
+      const { sel, ctrl, messages } = await offlineRestore();
+      const p = sel.toggle(A3, true);
+      await settle();
+      ctrl.expectOne(`${B}/holds/h1`).error(new ProgressEvent('error'));
+      await p;
+      ctrl.expectNone(`${B}/holds`);
+      expect(sel.mine().size).toBe(0);
+      expect(loadHold('s1')?.holdId).toBe('h1');
+      expect(messages().at(-1)).toContain('Mất kết nối mạng');
+      expect(sel.busy()).toBe(false);
+    });
+  });
+
+  it('init dọn các lượt giữ đã lưu hết hạn lâu hoặc hỏng', async () => {
+    const { sel, resync } = setup();
+    const keep = { holdId: 'h2', holdToken: 't2', expiresAt: EXP };
+    // vừa hết hạn 5 phút: còn trong biên an toàn (giờ máy có thể lệch) nên chưa xoá
+    const recent = { holdId: 'h5', holdToken: 't5', expiresAt: '2026-12-12T12:25:00Z' };
+    saveHold('s2', keep);
+    saveHold('s5', recent);
+    saveHold('s3', { holdId: 'h3', holdToken: 't3', expiresAt: '2026-12-10T12:40:00Z' });
+    localStorage.setItem('cb-hold:s4', '{x');
+    localStorage.setItem('khac', '1');
+    await sel.init('s1', resync);
+    expect(loadHold('s2')).toEqual(keep);
+    expect(loadHold('s5')).toEqual(recent);
+    expect(localStorage.getItem('cb-hold:s3')).toBeNull();
+    expect(localStorage.getItem('cb-hold:s4')).toBeNull();
+    expect(localStorage.getItem('khac')).toBe('1');
   });
 
   it('Chọn lại', async () => {
