@@ -3,7 +3,12 @@ import { formatClock, formatDayLabel, formatDuration, formatTime, formatVND } fr
 
 type DateInput = Date | string | number | null | undefined;
 
-const toDate = (v: Date | string | number) => (v instanceof Date ? v : new Date(v));
+/** null khi rỗng hoặc không đọc được, để không hiện "NaN" */
+const toDate = (v: DateInput): Date | null => {
+  if (v == null || v === '') return null;
+  const d = v instanceof Date ? v : new Date(v);
+  return isNaN(d.getTime()) ? null : d;
+};
 
 @Pipe({ name: 'vnd' })
 export class VndPipe implements PipeTransform {
@@ -21,8 +26,9 @@ export class DurationPipe implements PipeTransform {
 
 @Pipe({ name: 'dayLabel' })
 export class DayLabelPipe implements PipeTransform {
-  transform(date: DateInput, part: 'full' | 'dow' | 'day' = 'full'): string {
-    return date == null ? '' : formatDayLabel(toDate(date))[part];
+  transform(date: DateInput, part: 'full' | 'dow' | 'day' = 'full', today?: Date): string {
+    const d = toDate(date);
+    return d ? formatDayLabel(d, today)[part] : '';
   }
 }
 
@@ -36,6 +42,7 @@ export class ClockPipe implements PipeTransform {
 @Pipe({ name: 'time' })
 export class TimePipe implements PipeTransform {
   transform(date: DateInput): string {
-    return date == null ? '' : formatTime(toDate(date));
+    const d = toDate(date);
+    return d ? formatTime(d) : '';
   }
 }

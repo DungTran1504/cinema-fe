@@ -1,0 +1,205 @@
+<!-- Không đặt data-theme trên .dirB: <html> đã dark, đặt lại sẽ ghi đè màu rạp của applyBrand. -->
+@if (desktop()) {
+  <div class="dirB seats seats--desk">
+    <aside class="seats-aside">
+      <div class="dirB-backdrop" aria-hidden="true">
+        @if (detail(); as d) {
+          <cb-poster [title]="d.movie.title" [src]="d.movie.posterUrl" />
+        }
+      </div>
+      <div class="dirB-fade dirB-fade--tall" aria-hidden="true"></div>
+      <div class="seats-aside__in">
+        <a class="seats-change" routerLink="/" [queryParams]="homeParams()">
+          <svg cbIcon name="chevron-left" [size]="20"></svg>Đổi phim
+        </a>
+        @if (detail(); as d) {
+          <div class="dirB-thumb seats-thumb seats-thumb--lg">
+            <cb-poster [title]="d.movie.title" [src]="d.movie.posterUrl" />
+          </div>
+          <div class="seats-info seats-info--lg">
+            <span class="seats-micro">{{ tenant()?.name }} · {{ d.cinemaName }}</span>
+            <h1 class="seats-title seats-title--lg">{{ d.movie.title }}</h1>
+            <div class="seats-meta seats-meta--lg">
+              <cb-age-rating [rating]="rating()" size="lg" />
+              <span>{{ deskMeta() }}</span>
+            </div>
+          </div>
+          <div class="seats-switch" role="group" aria-label="Đổi suất trong ngày">
+            <span class="seats-micro">{{ deskDay() }}</span>
+            <div class="seats-chiprow">
+              <ng-container [ngTemplateOutlet]="chipsT" [ngTemplateOutletContext]="{ $implicit: 'md' }" />
+            </div>
+          </div>
+          @if (view().kind === 'ready') {
+            <div class="seats-aside__legend"><cb-seat-legend [prices]="prices()" [stack]="true" /></div>
+          }
+        } @else if (view().kind === 'loading') {
+          <div class="seats-info seats-info--lg" aria-busy="true" aria-label="Đang tải suất chiếu">
+            <div class="seats-thumb--lg seats-thumb--skel"><cb-skeleton shape="rect" width="100%" height="100%" radius="var(--radius-sm)" /></div>
+            <cb-skeleton width="60%" />
+            <cb-skeleton width="90%" height="40px" />
+            <cb-skeleton width="50%" />
+          </div>
+        }
+      </div>
+    </aside>
+    <main class="seats-board">
+      @switch (view().kind) {
+        @case ('ready') {
+          <div class="seats-board__head">
+            <h2 class="seats-h2">Chọn ghế</h2>
+            <span class="seats-hint">{{ hint() }}</span>
+          </div>
+          <ng-container [ngTemplateOutlet]="mapT" [ngTemplateOutletContext]="{ $implicit: 620 }" />
+          <ng-container [ngTemplateOutlet]="summaryT" [ngTemplateOutletContext]="{ $implicit: true }" />
+        }
+        @case ('loading') {
+          <div class="seats-board__head"><cb-skeleton width="220px" height="28px" /></div>
+          <cb-skeleton shape="rect" width="100%" height="620px" radius="var(--radius-md)" />
+        }
+        @default {
+          <ng-container [ngTemplateOutlet]="stateT" />
+        }
+      }
+    </main>
+  </div>
+} @else {
+  <div class="dirB seats">
+    <section class="seats-hero">
+      <div class="dirB-backdrop" aria-hidden="true">
+        @if (detail(); as d) {
+          <cb-poster [title]="d.movie.title" [src]="d.movie.posterUrl" />
+        }
+      </div>
+      <div class="dirB-fade" aria-hidden="true"></div>
+      <div class="seats-hero__in">
+        <a class="seats-back" [routerLink]="backLink()" [queryParams]="backParams()" aria-label="Quay lại chọn suất">
+          <svg cbIcon name="chevron-left" [size]="22"></svg>
+        </a>
+        @if (detail(); as d) {
+          <div class="seats-head">
+            <div class="dirB-thumb seats-thumb">
+              <cb-poster [title]="d.movie.title" [src]="d.movie.posterUrl" />
+            </div>
+            <div class="seats-info">
+              <span class="seats-micro">{{ d.cinemaName }} · {{ d.roomName }}</span>
+              <h1 class="seats-title">{{ d.movie.title }}</h1>
+              <div class="seats-meta">
+                <cb-age-rating [rating]="rating()" />
+                <span>{{ phoneMeta() }}</span>
+              </div>
+            </div>
+          </div>
+        } @else if (view().kind === 'loading') {
+          <div class="seats-head" aria-busy="true" aria-label="Đang tải suất chiếu">
+            <div class="seats-thumb seats-thumb--skel"><cb-skeleton shape="rect" width="100%" height="100%" radius="var(--radius-sm)" /></div>
+            <div class="seats-info seats-info--skel">
+              <cb-skeleton width="60%" />
+              <cb-skeleton width="90%" height="28px" />
+              <cb-skeleton width="50%" />
+            </div>
+          </div>
+        }
+      </div>
+    </section>
+    @if (detail()) {
+      <div class="seats-chips" role="group" aria-label="Đổi suất trong ngày">
+        <span class="seats-day">{{ dayFull() }}</span>
+        <ng-container [ngTemplateOutlet]="chipsT" [ngTemplateOutletContext]="{ $implicit: 'sm' }" />
+      </div>
+    } @else if (view().kind === 'loading') {
+      <div class="seats-chips">
+        @for (i of skeletonChips; track i) {
+          <cb-skeleton shape="rect" width="88px" height="40px" radius="var(--radius-sm)" />
+        }
+      </div>
+    }
+    <main class="seats-main">
+      @switch (view().kind) {
+        @case ('ready') {
+          <ng-container [ngTemplateOutlet]="mapT" [ngTemplateOutletContext]="{ $implicit: 320 }" />
+          <cb-seat-legend [prices]="prices()" />
+        }
+        @case ('loading') {
+          <cb-skeleton shape="rect" width="100%" height="320px" radius="var(--radius-md)" />
+          <cb-skeleton width="80%" />
+          <cb-skeleton width="60%" />
+        }
+        @default {
+          <ng-container [ngTemplateOutlet]="stateT" />
+        }
+      }
+    </main>
+    @if (view().kind === 'ready') {
+      <ng-container [ngTemplateOutlet]="summaryT" [ngTemplateOutletContext]="{ $implicit: false }" />
+    }
+  </div>
+}
+
+<cb-dialog
+  [open]="selection.expired()"
+  tone="warning"
+  [dismissible]="false"
+  title="Hết thời gian giữ ghế"
+  description="Ghế bạn chọn đã được nhả. Bạn chọn lại ghế nhé."
+>
+  <button cbButton cbActions variant="primary" (click)="selection.reset()">Chọn lại</button>
+</cb-dialog>
+
+<ng-template #chipsT let-size>
+  @for (t of chips(); track t.id) {
+    @if (bookable(t)) {
+      <a cbShowtime [routerLink]="t.href" [time]="t.time" [seatsLeft]="t.seatsLeft" [capacity]="t.capacity" [status]="t.status"
+        [format]="t.format" [selected]="t.id === id()" [size]="size" (click)="switchTo(t, $event)"></a>
+    } @else {
+      <button cbShowtime [time]="t.time" [seatsLeft]="t.seatsLeft" [capacity]="t.capacity" [status]="t.status" [format]="t.format"
+        [size]="size"></button>
+    }
+  }
+</ng-template>
+
+<ng-template #mapT let-height>
+  @if (room(); as r) {
+    <cb-seat-map
+      [room]="r"
+      [state]="state()"
+      [prices]="prices()"
+      [connection]="connection()"
+      [maxSeats]="maxSeats()"
+      [legend]="false"
+      [height]="height"
+      [shake]="selection.shake()"
+      (toggle)="onToggle($event)"
+      (limit)="onLimit()"
+    />
+  }
+</ng-template>
+
+<ng-template #summaryT let-floating>
+  <cb-summary-bar [seats]="mineLabels()" [total]="total()" [floating]="floating" [actionDisabled]="selection.busy()" (action)="next()">
+    @if (selection.expiresAt(); as at) {
+      <cb-hold-timer [expiresAt]="at" (expire)="selection.expire()" />
+    }
+  </cb-summary-bar>
+</ng-template>
+
+<ng-template #stateT>
+  <div class="fl-card seats-state">
+    @switch (view().kind) {
+      @case ('closed') {
+        <cb-empty-state icon="lock" title="Suất này đã ngừng bán vé online" [description]="closedDesc()">
+          <a cbButton cbActions variant="primary" size="lg" [routerLink]="backLink()" [queryParams]="backParams()">Xem suất khác</a>
+        </cb-empty-state>
+      }
+      @case ('notfound') {
+        <cb-error-state kind="notfound" icon="ticket" title="Không tìm thấy suất chiếu"
+          description="Suất này không còn trên trang bán vé. Bạn chọn suất khác nhé.">
+          <a cbButton cbActions variant="secondary" icon="arrow-left" routerLink="/">Về trang chủ rạp</a>
+        </cb-error-state>
+      }
+      @default {
+        <cb-error-state [kind]="offline(view()) ? 'offline' : 'error'" [showRetry]="true" (retry)="retry()" />
+      }
+    }
+  </div>
+</ng-template>

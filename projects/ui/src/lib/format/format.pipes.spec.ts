@@ -19,3 +19,16 @@ describe('pipe định dạng', () => {
 
   it('duration', () => expect(new DurationPipe().transform(128, 'long')).toBe('2 giờ 8 phút'));
 });
+
+describe('pipe ngày an toàn', () => {
+  it('ngày rỗng/hỏng không ra NaN', () => {
+    expect(new DayLabelPipe().transform('')).toBe('');
+    expect(new DayLabelPipe().transform('abc')).toBe('');
+    expect(new TimePipe().transform('')).toBe('');
+    expect(new TimePipe().transform(NaN)).toBe('');
+  });
+
+  it('dayLabel nhận today', () => {
+    expect(new DayLabelPipe().transform('2026-12-12T17:30:00Z', 'dow', new Date('2026-12-12T17:00:00Z'))).toBe('Hôm nay');
+  });
+});

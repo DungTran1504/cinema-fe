@@ -1,0 +1,228 @@
+import { computed, inject, Injectable, signal } from '@angular/core';
+import { ApiError, BookingApi, ServerClock, toApiError } from '@cinema/api-client';
+import { ToastService } from '@cinema/ui';
+import { firstValueFrom } from 'rxjs';
+import { clearHold, loadHold, saveHold, StoredHold } from './hold.store';
+
+export const maxSeatsText = (max: number) => `Bạn chỉ chọn được tối đa ${max} ghế mỗi lượt`;
+
+interface Seat {
+  id: string;
+  label: string;
+}
+
+/** Lượt giữ của một suất. Đổi suất / Chọn lại thì mở phiên mới; phiên cũ chạy nốt lời gọi đang dở nhưng không đụng signal. */
+interface Session {
+  showtimeId: string;
+  resync: () => void;
+  hold?: StoredHold;
+  /** Ghế server đang giữ trong lượt giữ này. */
+  held: ReadonlySet<string>;
+  /** Lượt bấm cuối của từng ghế: lỗi của lượt bấm cũ hơn thì không hoàn tác. */
+  last: Map<string, number>;
+}
+
+/** Ghế "của tôi" và lượt giữ: cập nhật ngay, gọi API nối đuôi nhau, xử lý 409/410/422. Cung cấp ở SeatsPage. */
+@Injectable()
+export class SeatSelection {
+  private readonly api = inject(BookingApi);
+  private readonly clock = inject(ServerClock);
+  private readonly toast = inject(ToastService);
+
+  private readonly mineSig = signal<ReadonlySet<string>>(new Set());
+  private readonly takenSig = signal<ReadonlySet<string>>(new Set());
+  private readonly expiresAtSig = signal<number | undefined>(undefined);
+  private readonly expiredSig = signal(false);
+  private readonly shakeSig = signal<{ id: string; key: number } | undefined>(undefined);
+  private readonly salesClosedSig = signal(false);
+  private readonly pending = signal(0);
+
+  readonly mine = this.mineSig.asReadonly();
+  readonly taken = this.takenSig.asReadonly();
+  readonly expiresAt = this.expiresAtSig.asReadonly();
+  readonly expired = this.expiredSig.asReadonly();
+  readonly shake = this.shakeSig.asReadonly();
+  /** Server trả SALES_CLOSED khi giữ ghế. */
+  readonly salesClosed = this.salesClosedSig.asReadonly();
+  readonly busy = computed(() => this.pending() > 0);
+
+  private session?: Session;
+  private queue: Promise<void> = Promise.resolve();
+  private seq = 0;
+
+  init(showtimeId: string, resync: () => void): Promise<void> {
+    const s = this.open(showtimeId, resync);
+    this.mineSig.set(new Set());
+    this.takenSig.set(new Set());
+    this.expiresAtSig.set(undefined);
+    this.expiredSig.set(false);
+    this.shakeSig.set(undefined);
+    this.salesClosedSig.set(false);
+    return this.enqueue(s, () => this.restore(s));
+  }
+
+  toggle(seat: Seat, on: boolean): Promise<void> {
+    const s = this.session;
+    if (!s || this.mineSig().has(seat.id) === on) return Promise.resolve();
+    this.mark(seat.id, on);
+    const n = ++this.seq;
+    s.last.set(seat.id, n);
+    return this.enqueue(s, async () => {
+      if (s !== this.session) return;
+      try {
+        await this.apply(s, seat.id, on);
+      } catch (e) {
+        if (s !== this.session) return;
+        if (s.last.get(seat.id) === n) this.mark(seat.id, !on);
+        this.fail(s, seat, toApiError(e));
+      }
+    });
+  }
+
+  expire(): void {
+    this.expiredSig.set(true);
+  }
+
+  /** Realtime đã báo các ghế 409 này: bỏ khỏi taken để lần về AVAILABLE sau hiện đúng. */
+  forgetTaken(ids: Iterable<string>): void {
+    const t = this.takenSig();
+    const drop = [...ids].filter((id) => t.has(id));
+    if (drop.length) this.takenSig.set(new Set([...t].filter((id) => !drop.includes(id))));
+  }
+
+  reset(): Promise<void> {
+    this.expiredSig.set(false);
+    return this.drop();
+  }
+
+  release(): Promise<void> {
+    return this.drop();
+  }
+
+  holdId(): string | undefined {
+    return this.session?.hold?.holdId;
+  }
+
+  private open(showtimeId: string, resync: () => void): Session {
+    this.session = { showtimeId, resync, held: new Set(), last: new Map() };
+    this.pending.set(0);
+    return this.session;
+  }
+
+  private enqueue(s: Session, job: () => Promise<void>): Promise<void> {
+    this.pending.update((n) => n + 1);
+    const run = this.queue
+      .then(job)
+      .catch(() => undefined) // giữ hàng đợi sống
+      .finally(() => {
+        if (s === this.session) this.pending.update((n) => n - 1);
+      });
+    this.queue = run;
+    return run;
+  }
+
+  private async restore(s: Session): Promise<void> {
+    if (s !== this.session) return;
+    const saved = loadHold(s.showtimeId);
+    if (!saved) return;
+    try {
+      const r = await firstValueFrom(this.api.getHold(saved.holdId, saved.holdToken));
+      // Server tự trả EXPIRED khi quá hạn; không so với đồng hồ máy (có thể lệch).
+      if (r.status !== 'ACTIVE') {
+        clearHold(s.showtimeId);
+        return;
+      }
+      s.hold = { ...saved, expiresAt: r.expiresAt };
+      s.held = new Set(r.seatIds);
+      saveHold(s.showtimeId, s.hold);
+      if (s !== this.session) return;
+      // giữ cả ghế khách vừa bấm trong lúc chờ khôi phục
+      this.mineSig.update((m) => new Set([...r.seatIds, ...m]));
+      this.expiresAtSig.set(this.clock.toClientMs(r.expiresAt));
+    } catch (e) {
+      const err = toApiError(e);
+      if (err.status === 403 || err.status === 404) clearHold(s.showtimeId);
+      else if (s === this.session) this.toast.show({ tone: 'danger', message: err.message });
+    }
+  }
+
+  private async apply(s: Session, id: string, on: boolean): Promise<void> {
+    const h = s.hold;
+    if (on && !h) {
+      const r = await firstValueFrom(this.api.createHold(s.showtimeId, [id]));
+      s.hold = { holdId: r.holdId, holdToken: r.holdToken ?? '', expiresAt: r.expiresAt };
+      s.held = new Set(r.seatIds);
+      saveHold(s.showtimeId, s.hold);
+      if (s === this.session) this.expiresAtSig.set(this.clock.toClientMs(r.expiresAt));
+    } else if (on && h) {
+      s.held = new Set((await firstValueFrom(this.api.addSeats(h.holdId, h.holdToken, [id]))).seatIds);
+    } else if (h && s.held.has(id)) {
+      if (s.held.size > 1) {
+        s.held = new Set((await firstValueFrom(this.api.removeSeat(h.holdId, h.holdToken, id))).seatIds);
+        return;
+      }
+      // bỏ ghế cuối = nhả cả lượt giữ
+      await firstValueFrom(this.api.releaseHold(h.holdId, h.holdToken), { defaultValue: undefined });
+      s.hold = undefined;
+      s.held = new Set();
+      clearHold(s.showtimeId);
+      if (s === this.session) this.expiresAtSig.set(undefined);
+    }
+  }
+
+  /** Nhả lượt giữ hiện tại sau các lời gọi đang dở; lỗi thì bỏ qua (server tự nhả khi hết hạn). */
+  private drop(): Promise<void> {
+    const old = this.session;
+    if (!old) return Promise.resolve();
+    const s = this.open(old.showtimeId, old.resync);
+    this.mineSig.set(new Set());
+    this.expiresAtSig.set(undefined);
+    return this.enqueue(s, async () => {
+      const h = old.hold ?? loadHold(old.showtimeId);
+      old.hold = undefined;
+      clearHold(old.showtimeId);
+      if (!h) return;
+      try {
+        await firstValueFrom(this.api.releaseHold(h.holdId, h.holdToken), { defaultValue: undefined });
+      } catch {
+        // đã hết hạn / không còn
+      }
+    });
+  }
+
+  private fail(s: Session, seat: Seat, e: ApiError): void {
+    switch (e.code) {
+      case 'SEAT_UNAVAILABLE': {
+        const raw = e.details['seatIds'];
+        const ids = Array.isArray(raw) ? raw.filter((x): x is string => typeof x === 'string') : [];
+        this.takenSig.update((t) => new Set([...t, ...(ids.length ? ids : [seat.id])]));
+        this.shakeSig.set({ id: seat.id, key: Date.now() });
+        this.toast.show({ tone: 'warning', message: `Ghế ${seat.label} vừa có người khác chọn` });
+        s.resync();
+        return;
+      }
+      case 'HOLD_EXPIRED':
+      case 'HOLD_NOT_FOUND':
+        this.expiredSig.set(true);
+        return;
+      case 'MAX_SEATS_EXCEEDED': {
+        const max = e.details['max'];
+        this.toast.show({ tone: 'warning', message: typeof max === 'number' ? maxSeatsText(max) : e.message });
+        return;
+      }
+      case 'SALES_CLOSED':
+        this.salesClosedSig.set(true);
+        break;
+    }
+    this.toast.show({ tone: 'danger', message: e.message });
+  }
+
+  private mark(id: string, on: boolean): void {
+    this.mineSig.update((m) => {
+      const next = new Set(m);
+      if (on) next.add(id);
+      else next.delete(id);
+      return next;
+    });
+  }
+}

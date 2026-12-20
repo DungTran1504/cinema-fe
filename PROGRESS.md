@@ -56,9 +56,67 @@
     - Máy tính: ảnh đặt chú thích dạng cột (`stack`) ở cột trái và thanh tóm tắt `floating`; `/_ds` để chú thích dưới sơ đồ, thanh tóm tắt không nổi.
 
 ## Bước 4 — booking-web (điện thoại 390 + máy tính 1440)
-- [ ] 1 · Trang chủ rạp (+ đang tải, ngày không có suất)
-- [ ] 2 · Chi tiết phim
-- [ ] 3 · Chọn ghế (+ đang kết nối lại, rạp Hải Đăng)
+- [x] 1 · Trang chủ rạp (+ đang tải, ngày không có suất)
+  - Chạy trên backend thật: cụm từ `/public/cinemas`, phim từ `/public/movies`, giờ chiếu từ `/public/showtimes?cinemaId&date` + số ghế còn từ `/booking/showtimes/availability`. `?cum=&ngay=` giữ trên địa chỉ (cụm lạ ⇒ cụm đầu; ngày hỏng/ngoài 7 ngày ⇒ hôm nay); đổi ngày/cụm liên tục thì chỉ lượt cuối được hiện.
+  - Khác nguồn `.dc.html`:
+    - Không đặt `data-theme="dark"` trên `.fl`: `<html>` đã `dark`, đặt lại thì `[data-theme="dark"]` của `tokens.css` khai lại `--brand` và che màu rạp của `applyBrand` (Hải Đăng hiện màu xanh). Trang tạm `PlaceholderPage` cũng đã bỏ.
+    - Số ở tab "Đang chiếu" chỉ hiện khi lịch ngày đó đã tải xong (ảnh "đang tải" vẽ sẵn 4); ngày không có suất hiện `0`.
+    - Nhóm định dạng xếp theo suất sớm nhất của nhóm; thẻ phim xếp theo suất sớm nhất trong ngày.
+  - Kiểm bằng Playwright (Mây Xanh, ngày mai 21/12):
+    - 390×844 và 1440×900 so với `01-trang-chu.phone/.desktop`: đầu trang, ô cụm rộng 320px, dải 7 ngày, tabs, lưới 1 cột / 2 cột (558px × 2) khớp.
+    - Đang tải (hoãn `/public/showtimes` 3 giây) so với `01-trang-chu.dang-tai.phone`: 3 khung xương, `aria-busy`, nhãn "Đang tải lịch chiếu" khớp.
+    - Ngày không có suất (Thủ Đức, T2 21/12) so với `01-trang-chu.khong-co-suat.phone`: khớp; nút "Xem CN · 20/12" về hôm nay, giữ cụm.
+    - Phòng 3 Quận 1: chip 11:45 "Sắp hết" (còn 6), 13:45 "Hết vé" (nút bị tắt).
+    - Bàn phím: Tra cứu vé → ô cụm → 7 chip ngày → tab đang chọn (mũi tên trái/phải đổi tab) → tên phim → phân loại tuổi (có chú giải nên nhận Tab) → chip giờ; mọi điểm dừng có vòng focus (ô cụm vẽ vòng ở khung `cb-field__control`). Enter trên chip giờ ⇒ `/suat/:id/chon-ghe`.
+    - Tương phản `.cb-logo__name, .fl-link, .cb-date__*, .cb-tab, .cb-movie__*, .cb-showtime__*, .cb-state__*, .cb-field__label`: 79 phần tử (danh sách), 21 (Sắp chiếu), 21 (ngày trống), 21 (lỗi), 63 (Hải Đăng), không phần tử nào dưới ngưỡng.
+    - Không tràn ngang ở 390px.
+  - Chênh lệch còn lại so với ảnh:
+    - Màu poster và nền mờ đầu trang vẽ theo băm tên phim: API không có `hue/art`, phim seed chưa có ảnh.
+    - Chip ngày không khóa trước các ngày không có suất (muốn biết phải gọi lịch cả 7 ngày); bấm vào mới hiện trạng thái trống.
+    - Dữ liệu seed khác ảnh (giờ, số ghế, nhóm định dạng, ngày khởi chiếu).
+- [x] 2 · Chi tiết phim
+  - Chạy trên backend thật: phim từ `/public/movies/{id}`; lịch ngày đang chọn = `/public/cinemas` + `/public/showtimes?cinemaId&date&movieId` từng cụm (song song) + `/booking/showtimes/availability`, tải song song với phim. `?ngay=` giữ trên địa chỉ (hỏng/ngoài 7 ngày ⇒ hôm nay); nút về `/?ngay=<ngày đang xem>`.
+  - Khác nguồn `.dc.html`:
+    - Không đặt `data-theme="dark"` trên `.fl` (cùng lý do màn 1).
+    - "Định dạng" suy từ suất của ngày đang xem (API phim không có); ngày không có suất thì dòng này ẩn. Dòng thông tin rỗng (vd. phim không có diễn viên) bị bỏ.
+    - `id` sai dạng UUID (backend trả 400) cũng hiện "Không tìm thấy phim", không hiện lỗi chung.
+    - Có thêm trạng thái chưa có trong nguồn: đang tải (khung xương đầu trang + 2 thẻ cụm, nhãn "Đang tải lịch chiếu"), ngày không có suất (cùng chữ màn 1), lỗi + Thử lại.
+  - Kiểm bằng Playwright (Mây Xanh, "Hành Tinh Cuối Cùng", ngày mai 21/12 và T3 22/12):
+    - 390×844 và 1440×900 so với `02-chi-tiet-phim.phone/.desktop`: poster 116px / 220px, tiêu đề 28px / 44px, bảng thông tin cột nhãn 104px, cột 360px + lịch chiếu, thẻ cụm và vị trí các khối khớp (lệch ≤ 4px).
+    - Đổi ngày cập nhật `?ngay=`, link về trang chủ và dòng "Định dạng".
+    - Bàn phím: nút về → phân loại tuổi (có chú giải nên nhận Tab) → 7 chip ngày → chip giờ; mọi điểm dừng có vòng focus. Enter trên chip giờ ⇒ `/suat/:id/chon-ghe`.
+    - Tương phản `.fl-micro, .fl-display, .fl-p, .fl-dl dt/dd, .fl-h2, .fl-cap, .cb-rating-desc, .cb-showtime__*, .cb-date__*, .cb-logo__name, .cb-state__*`: 51 phần tử (390 và 1440, 2 cụm), 40 (phim khác), 30 (ngày trống), 3 (không tìm thấy phim), 39 (Hải Đăng, chip ngày màu rạp `#d93b0c`), không phần tử nào dưới ngưỡng.
+    - Không tràn ngang ở 390px; console chỉ có lỗi tải tài nguyên 404/400 của các id cố ý sai.
+  - Chênh lệch còn lại so với ảnh:
+    - Màu poster và nền mờ đầu trang vẽ theo băm tên phim (như màn 1).
+    - Dữ liệu seed khác ảnh: Thủ Đức không có suất ngày thứ Hai nên 21/12 chỉ có 1 cụm (22/12 đủ 2 cụm); 21–22/12 phim này không có suất "Sắp hết/Hết vé/Ngừng bán"; nhóm định dạng xếp theo suất sớm nhất.
+    - Chip ngày không khóa trước các ngày không có suất (như màn 1).
+- [x] 3 · Chọn ghế (+ đang kết nối lại, rạp Hải Đăng)
+  - Chạy trên backend thật: đầu trang từ `/public/showtimes/{id}`; sơ đồ REST `/booking/showtimes/{id}/seats` vẽ trước, có snapshot WebSocket thì theo WebSocket (snapshot + delta). Chưa có snapshot WS thì 5 giây đầu vẫn hiện "Trực tiếp" (ân hạn), quá 5 giây mới hiện dải vàng. Trực tiếp → rớt → trực tiếp lại ⇒ toast `Đã cập nhật sơ đồ ghế` một lần. Chip đổi suất = `/public/showtimes?cinemaId&date&movieId` + `availability`.
+  - Lượt giữ: ghế cập nhật ngay, gọi API nối đuôi (bấm nhanh nhiều ghế chỉ tạo một lượt giữ); đồng hồ theo `expiresAt` của server; lượt giữ lưu `localStorage` theo suất (`cb-hold:<id>`) nên tải lại hay quay lại từ màn 4 vẫn là ghế của tôi, đồng hồ chạy tiếp. Bỏ ghế cuối = nhả cả lượt giữ. Đổi suất (chip) thì nhả lượt giữ rồi điều hướng; nút quay lại (`Quay lại chọn suất` / `Đổi phim`) thì giữ. Màn 4 tạm ở `/suat/:id/thanh-toan` (bước 4b).
+  - Khác nguồn `.dc.html`:
+    - Không đặt `data-theme` trên `.dirB` (cùng lý do màn 1).
+    - Điện thoại: hàng chip cuộn ngang khi nhiều suất; tự cuộn suất đang xem vào giữa một lần mỗi suất, nhãn ngày dính trái (điện thoại không hiện ngày ở chỗ khác).
+    - Chip suất đang xem đếm ghế còn theo sơ đồ sống (như `left` của nguồn), các chip khác theo `availability`. Chip suất đang xem luôn là link (kể cả khi hết ghế).
+    - Ghế vừa 409 hiện "đang giữ" tới khi realtime báo ghế đó không còn trống; sau đó theo realtime (lượt giữ người kia hết hạn thì trống lại).
+    - Có thêm trạng thái chưa có trong nguồn: đang tải (khung xương đầu trang, chip, sơ đồ), không tìm thấy suất (404/400, nút `Về trang chủ rạp`), lỗi + Thử lại. Ngừng bán (`salesStatus ≠ ON_SALE` hoặc giữ ghế bị `SALES_CLOSED`) giữ đầu trang + chip, thay sơ đồ bằng `cb-empty-state icon="lock"` chữ `d2-Special` kind `stopped`, nút `Xem suất khác` → `/phim/<id>?ngay=`; màn 10 đầy đủ ở bước 4c.
+  - Kiểm bằng Playwright (Mây Xanh Quận 1 Phòng 3 suất 22:15 ngày 21/12; Hải Đăng Phòng 3 09:45):
+    - 390×844 so với `03-chon-ghe.phone`: hero 196px, hàng chip 59px, sơ đồ 320px (+viền), chú thích, thanh tóm tắt 121px dính đáy (chạm đáy 844) khớp. 1440×900 so với `.desktop`: aside 440px (poster 150px, h1 40px, chip, chú thích dọc ở đáy), `Chọn ghế` + câu tối đa ghế, sơ đồ 620px, thanh nổi 74px khớp.
+    - Giữ ghế thật: bấm 2 ghế ⇒ 1 `POST /holds` + 1 `POST /holds/:id/seats`, đồng hồ `10:00` rồi đếm; `curl GET /holds/:id` (X-Tenant + X-Hold-Token) ⇒ ACTIVE, 2 `seatIds`. Tải lại ⇒ vẫn 2 ghế của tôi, đồng hồ chạy tiếp.
+    - Tab thứ hai (ngữ cảnh riêng): ghế tab 1 vừa giữ nhấp sáng (`cb-seat--flash`) rồi thành "đang giữ" — nhưng tới qua đồng bộ 30 giây, **không phải delta**: ở Compose hiện tại booking-service không phát delta (xem dưới).
+    - Đang kết nối lại (`docker compose stop realtime-gateway`): dải vàng khớp `03-chon-ghe.dang-ket-noi-lai.phone`; bấm ghế trống bị chặn (không gọi API, trình đọc màn hình báo), bỏ ghế của mình vẫn được. `start` lại ⇒ ~13 giây sau lệnh (gateway tự khởi động ~7 giây) về `Trực tiếp`, toast `Đã cập nhật sơ đồ ghế` đúng 1 lần.
+    - 409 bằng route giả (`page.route('**/api/v1/booking/holds')` trả `SEAT_UNAVAILABLE`): ghế có `cb-seat--shake`, toast `Ghế A5 vừa có người khác chọn`. 409 thật đã có test ở Task 9.
+    - Hết giờ (`page.clock.install()`, tua `10:01`): dialog `Hết thời gian giữ ghế`, không có nút Đóng, focus ở `Chọn lại`, Esc không đóng; `Chọn lại` ⇒ `DELETE /holds/:id`, không còn ghế của tôi.
+    - Giới hạn: bấm liền 8 ghế ⇒ 1 lượt giữ + 7 lần thêm; ghế thứ 9 ⇒ toast `Bạn chỉ chọn được tối đa 8 ghế mỗi lượt`, không gọi API.
+    - Hải Đăng 390 so với `03-chon-ghe.rap-hai-dang.phone`: `--brand` `#d93b0c` (cả `<html>` và `.dirB`), ghế đang chọn + nút Tiếp tục màu rạp, khớp.
+    - Bàn phím: Tab đi nút quay lại → phân loại tuổi → chip → đúng một ghế (`tabindex=0`); mũi tên di chuyển; Enter giữ ghế; Tab tới `Tiếp tục`, Enter ⇒ trang tạm `thanh-toan`.
+    - Tương phản `.cb-seat__num, .cb-legend__item, .cb-summary__v, .cb-summary__k, .cb-timer, .cb-showtime__time, .cb-showtime__meta, .cb-live` + chữ đầu trang (`.seats-micro, .seats-title, .seats-meta, .seats-day`, `Đổi phim`, `Chọn ghế`, câu tối đa ghế): 121 phần tử (Mây Xanh 390), 124 (1440), 232 (Hải Đăng 390), không phần tử nào dưới ngưỡng. Không tràn ngang ở 390px.
+    - Đã nhả mọi lượt giữ tạo khi kiểm; 3 suất đã chạm về đúng số ghế seed.
+  - Chênh lệch còn lại so với ảnh:
+    - Màu poster và nền mờ đầu trang vẽ theo băm tên phim (như màn 1).
+    - Dữ liệu seed khác ảnh (phim, giờ, số suất trong ngày, ghế đã bán).
+  - Phát hiện ở backend (chưa sửa, ngoài phạm vi FE): Compose local không có delta realtime. Mỗi lần giữ/bỏ ghế `booking_publish_failures_total` tăng 1, Redis không nhận `PUBLISH seat:*` (nghe `PSUBSCRIBE` thấy rỗng), không có log WARN ⇒ nghi `SeatChangePublisher` bỏ qua ở nhánh `!guard.available()` (cầu dao `RedisGuard` mở; chưa rõ lời gọi nào bật, các `guard.call` không ghi log). FE vẫn đúng nhờ đồng bộ 30 giây + `resync` sau 409.
+  - Sửa sau review (20/12): (1) đồng hồ giữ ghế không phụ thuộc giờ máy — `ServerClock` + `serverTimeInterceptor` (`@cinema/api-client`) đo độ lệch từ header `Date`, `expiresAt` đổi sang giờ máy; khôi phục chỉ tin `status` của server (máy nhanh 20 phút: đồng hồ `09:58` sau 2,5 giây, tải lại vẫn khôi phục). (2) Đổi ngày/cụm ở màn 1–2 không cuộn về đầu trang (`scroll: 'manual'` khi đồng bộ query; 390px: `scrollY` 375 → 375).
 - [ ] 4 · Thông tin & thanh toán
 - [ ] Cổng thanh toán thử nghiệm (payment-mock)
 - [ ] 5 · Đang xác nhận (+ quá 30 giây)

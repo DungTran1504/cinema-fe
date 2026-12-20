@@ -1,0 +1,89 @@
+<!-- Không đặt data-theme trên .fl: <html> đã dark, đặt lại sẽ ghi đè màu rạp của applyBrand. -->
+<div class="fl home">
+  <section class="fl-hero">
+    <div class="fl-backdrop" aria-hidden="true">
+      @if (hero(); as h) {
+        <cb-poster [title]="h.title" [src]="h.poster" />
+      }
+    </div>
+    <div class="fl-fade" aria-hidden="true"></div>
+    <div class="fl-wrap home-hero">
+      <header class="fl-head">
+        <cb-cinema-logo [name]="tenant()?.name ?? ''" [src]="tenant()?.logoUrl" />
+        <span class="fl-spacer"></span>
+        <a class="fl-link home-lookup" routerLink="/tra-cuu"><svg cbIcon name="ticket" [size]="18"></svg>Tra cứu vé</a>
+      </header>
+      <div class="home-filters">
+        <div class="home-cinema">
+          <cb-select label="Cụm rạp" size="lg">
+            <select #sel cbInput [disabled]="!cinemas().length" (change)="pickCinema(sel.value)">
+              @for (c of cinemas(); track c.id) {
+                <option [value]="c.id" [selected]="c.id === cinemaId()">{{ c.name }}</option>
+              }
+            </select>
+          </cb-select>
+        </div>
+        <div class="home-dates">
+          <cb-date-strip [dates]="dates()" [value]="day()" (valueChange)="pickDay($event)" label="Chọn ngày chiếu" />
+        </div>
+      </div>
+    </div>
+  </section>
+  <main class="fl-wrap home-main">
+    <cb-tabs label="Danh sách phim" [items]="tabs()" [value]="tab()" (valueChange)="pickTab($event)" />
+    @switch (view().kind) {
+      @case ('loading') {
+        <div class="fl-grid2" aria-busy="true" aria-label="Đang tải lịch chiếu">
+          @for (i of skeletons; track i) {
+            <div class="cb-movie">
+              <div class="cb-movie__grid">
+                <cb-skeleton shape="rect" height="138px" radius="var(--radius-sm)" />
+                <div class="home-skel-text">
+                  <cb-skeleton width="70%" height="18px" />
+                  <cb-skeleton [lines]="2" />
+                </div>
+                <div class="cb-movie__times">
+                  <div class="home-skel-chips">
+                    <cb-skeleton shape="rect" width="88px" height="48px" radius="var(--radius-sm)" />
+                    <cb-skeleton shape="rect" width="88px" height="48px" radius="var(--radius-sm)" />
+                    <cb-skeleton shape="rect" width="88px" height="48px" radius="var(--radius-sm)" />
+                  </div>
+                </div>
+              </div>
+            </div>
+          }
+        </div>
+      }
+      @case ('error') {
+        <div class="fl-card home-state">
+          <cb-error-state [kind]="offline() ? 'offline' : 'error'" [showRetry]="true" (retry)="retry()" />
+        </div>
+      }
+      @default {
+        @if (rows().length) {
+          <div class="fl-grid2">
+            @for (m of rows(); track m.id) {
+              <cb-movie-card [title]="m.title" [rating]="m.rating" [genre]="m.genre" [duration]="m.duration" [poster]="m.poster"
+                [href]="m.href" [showtimes]="m.groups">
+                @if (m.releaseText) {
+                  <cb-status-badge tone="info" icon="calendar">{{ m.releaseText }}</cb-status-badge>
+                }
+              </cb-movie-card>
+            }
+          </div>
+        } @else if (tab() === 'now') {
+          <div class="fl-card home-state">
+            <cb-empty-state icon="calendar-clock" [title]="'Chưa có suất chiếu cho ' + dayFull()"
+              description="Rạp chưa mở bán lịch chiếu ngày này. Bạn xem ngày khác nhé — lịch thường có trước 3 ngày.">
+              <button cbButton cbActions variant="secondary" icon="calendar" (click)="pickDay(altDay())">Xem {{ altFull() }}</button>
+            </cb-empty-state>
+          </div>
+        } @else {
+          <div class="fl-card home-state">
+            <cb-empty-state icon="film" title="Chưa có phim sắp chiếu" />
+          </div>
+        }
+      }
+    }
+  </main>
+</div>

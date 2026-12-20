@@ -1,0 +1,40 @@
+import { provideHttpClient } from '@angular/common/http';
+import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
+import { TestBed } from '@angular/core/testing';
+import { ActivatedRouteSnapshot, provideRouter, Router, RouterStateSnapshot } from '@angular/router';
+import { TENANT_SLUG } from '@cinema/api-client';
+import { tenantGuard } from './tenant.guard';
+
+function setup(slug: string | null) {
+  TestBed.configureTestingModule({
+    providers: [provideRouter([]), provideHttpClient(), provideHttpClientTesting(), { provide: TENANT_SLUG, useValue: slug }],
+  });
+  const nav = vi.spyOn(TestBed.inject(Router), 'navigate').mockResolvedValue(true);
+  const run = () =>
+    TestBed.runInInjectionContext(() => tenantGuard({} as ActivatedRouteSnapshot, {} as RouterStateSnapshot)) as Promise<boolean>;
+  return { nav, run, ctrl: TestBed.inject(HttpTestingController) };
+}
+
+describe('tenantGuard', () => {
+  it('không tìm thấy rạp', async () => {
+    const { nav, run } = setup(null);
+    expect(await run()).toBe(false);
+    expect(nav).toHaveBeenCalledWith(['/khong-tim-thay-rap'], { skipLocationChange: true });
+  });
+
+  it('rạp tạm ngưng', async () => {
+    const { nav, run, ctrl } = setup('may-xanh');
+    const p = run();
+    ctrl.expectOne('/api/v1/core/public/tenant').flush({ code: 'TENANT_LOCKED', message: 'x', details: {} }, { status: 403, statusText: 'Forbidden' });
+    expect(await p).toBe(false);
+    expect(nav).toHaveBeenCalledWith(['/rap-tam-ngung'], { skipLocationChange: true });
+  });
+
+  it('rạp có thật', async () => {
+    const { nav, run, ctrl } = setup('may-xanh');
+    const p = run();
+    ctrl.expectOne('/api/v1/core/public/tenant').flush({ name: 'R', slug: 'may-xanh', logoUrl: null, brandColor: null });
+    expect(await p).toBe(true);
+    expect(nav).not.toHaveBeenCalled();
+  });
+});

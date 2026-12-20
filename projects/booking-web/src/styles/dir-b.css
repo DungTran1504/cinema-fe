@@ -1,0 +1,11 @@
+/* Hướng B — Điện ảnh: chỉ thêm không khí phòng chiếu; mọi màu vẫn lấy từ token của hệ thống Cinema Booking. */
+.dirB .cb-seatmap__stage { border-color: transparent; background: radial-gradient(85% 60% at 50% 0%, var(--brand-soft) 0%, var(--surface-sunken) 72%); }
+.dirB .cb-seatmap__screen-glow { stroke-width: 24; opacity: 0.3; }
+.dirB .cb-seatmap__screen-line { stroke-width: 4; }
+.dirB .cb-seatmap__screen-label { color: var(--ink); letter-spacing: 0.32em; }
+.dirB .cb-summary { border-top: 1px dashed var(--line-strong); }
+.dirB-backdrop { position: absolute; inset: -48px; filter: blur(28px) saturate(1.25); opacity: 0.55; }
+.dirB-backdrop .cb-poster { width: 100%; height: 100%; aspect-ratio: auto; border-radius: 0; }
+.dirB-fade { position: absolute; inset: 0; background: linear-gradient(180deg, transparent 0%, var(--surface) 94%); }
+.dirB-fade--tall { background: linear-gradient(180deg, transparent 0%, var(--surface) 62%); }
+.dirB-thumb .cb-poster { box-shadow: var(--shadow-lg); }

@@ -1,0 +1,39 @@
+/* Bố cục theo B-phone.dc.html / B-desktop.dc.html (dir-b.css lo phần không khí phòng chiếu). */
+.seats { position: relative; display: flex; flex-direction: column; min-height: 100dvh; box-sizing: border-box; background: var(--surface); color: var(--ink); font-family: var(--font-sans); }
+.seats-micro { font-size: 11px; line-height: 14px; font-weight: 700; letter-spacing: 0.12em; text-transform: uppercase; color: var(--ink-muted); }
+.seats-info { display: flex; flex-direction: column; gap: 6px; min-width: 0; }
+.seats-title { margin: 0; font-size: 26px; line-height: 30px; font-weight: 800; letter-spacing: -0.02em; text-wrap: balance; }
+.seats-meta { display: flex; align-items: center; gap: var(--space-2); font-size: 13px; line-height: 18px; color: var(--ink-muted); }
+.seats-thumb { width: 68px; flex: none; }
+.seats-thumb--skel { aspect-ratio: 2 / 3; }
+.seats-state { padding: 0; }
+.seats-back:focus-visible, .seats-change:focus-visible { outline: none; box-shadow: var(--focus-ring); }
+
+/* Điện thoại */
+.seats-hero { position: relative; height: 196px; flex: none; overflow: hidden; }
+.seats-hero__in { position: absolute; inset: 0; display: flex; flex-direction: column; padding: var(--space-2) var(--space-4) 10px; }
+.seats-back { display: grid; place-items: center; width: 44px; height: 44px; flex: none; margin-left: calc(-1 * var(--space-1)); border-radius: 50%; background: var(--scrim); color: var(--ink); }
+.seats-head { display: flex; align-items: flex-end; gap: 14px; margin-top: auto; }
+.seats-info--skel { flex: 1; }
+.seats-chips { display: flex; align-items: center; gap: var(--space-2); padding: 2px var(--space-4) 10px; flex: none; overflow-x: auto; scrollbar-width: none; }
+/* Nhãn ngày dính trái khi hàng chip cuộn (điện thoại không hiện ngày ở chỗ khác). */
+.seats-day { position: sticky; left: calc(-1 * var(--space-4)); z-index: 1; align-self: stretch; display: flex; align-items: center; margin: 0 0 0 calc(-1 * var(--space-4)); padding: 0 var(--space-1) 0 var(--space-4); background: var(--surface); font-size: 13px; line-height: 18px; font-weight: 700; white-space: nowrap; }
+.seats-chips .cb-showtime { flex: none; }
+.seats-main { flex: 1; min-height: 0; display: flex; flex-direction: column; gap: var(--space-3); padding: 0 var(--space-4) var(--space-3); }
+
+/* Máy tính */
+.seats--desk { flex-direction: row; }
+.seats-aside { position: relative; width: 440px; flex: none; display: flex; flex-direction: column; overflow: hidden; border-right: 1px solid var(--line); }
+.seats-aside__in { position: relative; flex: 1; box-sizing: border-box; padding: 28px var(--space-8) var(--space-8); display: flex; flex-direction: column; gap: var(--space-5); }
+.seats-change { display: inline-flex; align-items: center; gap: var(--space-1); align-self: flex-start; min-height: 44px; padding-right: var(--space-2); font-size: 14px; line-height: 20px; font-weight: 600; color: var(--ink); text-decoration: none; border-radius: var(--radius-sm); }
+.seats-thumb--lg { width: 150px; }
+.seats-info--lg { gap: var(--space-2); }
+.seats-title--lg { font-size: 40px; line-height: 44px; }
+.seats-meta--lg { gap: 10px; font-size: 14px; line-height: 20px; }
+.seats-switch { display: flex; flex-direction: column; gap: var(--space-2); }
+.seats-chiprow { display: flex; flex-wrap: wrap; gap: var(--space-2); }
+.seats-aside__legend { margin-top: auto; }
+.seats-board { flex: 1; min-width: 0; box-sizing: border-box; padding: 28px 40px var(--space-6); display: flex; flex-direction: column; gap: var(--space-4); }
+.seats-board__head { display: flex; align-items: baseline; gap: var(--space-4); }
+.seats-h2 { margin: 0; font-size: 22px; line-height: 28px; font-weight: 700; }
+.seats-hint { font-size: 13px; line-height: 18px; color: var(--ink-muted); }

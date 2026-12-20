@@ -2,6 +2,11 @@ import { NgTemplateOutlet } from '@angular/common';
 import { Component, computed, input, signal } from '@angular/core';
 import { Rating } from '../types';
 
+/** Mã phân loại từ API; giá trị lạ ⇒ "P" */
+export function toRating(s: string | null | undefined): Rating {
+  return s && s in RATINGS ? (s as Rating) : 'P';
+}
+
 export const RATINGS: Record<Rating, { short: string; text: string }> = {
   P: { short: 'Mọi lứa tuổi', text: 'Phim được phổ biến đến người xem ở mọi độ tuổi.' },
   K: { short: 'Dưới 13 tuổi, có người giám hộ', text: 'Phim được phổ biến đến người xem dưới 13 tuổi khi xem cùng cha, mẹ hoặc người giám hộ.' },

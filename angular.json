@@ -27,6 +27,8 @@
             "styles": [
               "projects/ui/styles/tokens.css",
               "projects/ui/styles/bundle.css",
+              "projects/booking-web/src/styles/flow.css",
+              "projects/booking-web/src/styles/dir-b.css",
               "projects/booking-web/src/styles.css"
             ]
           },

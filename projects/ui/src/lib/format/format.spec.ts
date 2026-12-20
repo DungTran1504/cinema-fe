@@ -1,4 +1,16 @@
-import { formatClock, formatDayLabel, formatDuration, formatTime, formatVND, nextDays, speakVND } from './format';
+import {
+  formatClock,
+  formatDateKey,
+  formatDayLabel,
+  formatDuration,
+  formatTime,
+  formatVND,
+  nextDays,
+  parseVnDateKey,
+  speakVND,
+  startOfVnDay,
+  vnDateKey,
+} from './format';
 
 describe('formatVND', () => {
   it('chấm phân cách nghìn, khoảng trắng không ngắt trước ₫', () => {
@@ -65,5 +77,30 @@ describe('giờ Việt Nam, không theo múi giờ máy', () => {
       '2026-12-13T17:00:00.000Z',
       '2026-12-14T17:00:00.000Z',
     ]);
+  });
+});
+
+describe('ngày theo giờ VN cho API', () => {
+  it('vnDateKey theo giờ VN', () => {
+    expect(vnDateKey(new Date('2026-12-12T17:30:00Z'))).toBe('2026-12-13');
+    expect(vnDateKey(new Date('2026-12-12T16:59:59Z'))).toBe('2026-12-12');
+    expect(vnDateKey(new Date(NaN))).toBe('');
+  });
+
+  it('parseVnDateKey', () => {
+    expect(parseVnDateKey('2026-12-13')!.toISOString()).toBe('2026-12-12T17:00:00.000Z');
+    for (const bad of ['2026-02-30', '13-12-2026', '', null, undefined]) expect(parseVnDateKey(bad)).toBeNull();
+  });
+
+  it('formatDateKey', () => {
+    expect(formatDateKey('2026-12-05')).toBe('05/12/2026');
+    expect(formatDateKey('2026-12-05', false)).toBe('05/12');
+    expect(formatDateKey('x')).toBe('');
+    expect(formatDateKey(null)).toBe('');
+  });
+
+  it('startOfVnDay', () => {
+    expect(startOfVnDay(new Date('2026-12-12T20:00:00Z')).toISOString()).toBe('2026-12-12T17:00:00.000Z');
+    expect(startOfVnDay(Date.parse('2026-12-12T16:59:59Z')).toISOString()).toBe('2026-12-11T17:00:00.000Z');
   });
 });
