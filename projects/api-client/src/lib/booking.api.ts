@@ -13,7 +13,7 @@ export class BookingApi {
   private readonly http = inject(HttpClient);
 
   seats(showtimeId: string): Observable<SeatMapSnapshot> {
-    return this.http.get<SeatMapSnapshot>(`${BASE}/showtimes/${showtimeId}/seats`).pipe(mapApiError());
+    return this.http.get<SeatMapSnapshot>(`${BASE}/showtimes/${encodeURIComponent(showtimeId)}/seats`).pipe(mapApiError());
   }
 
   availability(ids: string[]): Observable<Availability[]> {
@@ -27,18 +27,18 @@ export class BookingApi {
   }
 
   addSeats(holdId: string, token: string, seatIds: string[]): Observable<HoldResult> {
-    return this.http.post<HoldResult>(`${BASE}/holds/${holdId}/seats`, { seatIds }, { headers: holdHeaders(token) }).pipe(mapApiError());
+    return this.http.post<HoldResult>(`${BASE}/holds/${encodeURIComponent(holdId)}/seats`, { seatIds }, { headers: holdHeaders(token) }).pipe(mapApiError());
   }
 
   removeSeat(holdId: string, token: string, seatId: string): Observable<HoldResult> {
-    return this.http.delete<HoldResult>(`${BASE}/holds/${holdId}/seats/${seatId}`, { headers: holdHeaders(token) }).pipe(mapApiError());
+    return this.http.delete<HoldResult>(`${BASE}/holds/${encodeURIComponent(holdId)}/seats/${encodeURIComponent(seatId)}`, { headers: holdHeaders(token) }).pipe(mapApiError());
   }
 
   releaseHold(holdId: string, token: string): Observable<void> {
-    return this.http.delete<void>(`${BASE}/holds/${holdId}`, { headers: holdHeaders(token) }).pipe(mapApiError());
+    return this.http.delete<void>(`${BASE}/holds/${encodeURIComponent(holdId)}`, { headers: holdHeaders(token) }).pipe(mapApiError());
   }
 
   getHold(holdId: string, token: string): Observable<HoldResult> {
-    return this.http.get<HoldResult>(`${BASE}/holds/${holdId}`, { headers: holdHeaders(token) }).pipe(mapApiError());
+    return this.http.get<HoldResult>(`${BASE}/holds/${encodeURIComponent(holdId)}`, { headers: holdHeaders(token) }).pipe(mapApiError());
   }
 }
