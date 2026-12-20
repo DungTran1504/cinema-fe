@@ -82,6 +82,13 @@ export class SeatSelection {
     this.expiredSig.set(true);
   }
 
+  /** Realtime đã báo các ghế 409 này: bỏ khỏi taken để lần về AVAILABLE sau hiện đúng. */
+  forgetTaken(ids: Iterable<string>): void {
+    const t = this.takenSig();
+    const drop = [...ids].filter((id) => t.has(id));
+    if (drop.length) this.takenSig.set(new Set([...t].filter((id) => !drop.includes(id))));
+  }
+
   reset(): Promise<void> {
     this.expiredSig.set(false);
     return this.drop();

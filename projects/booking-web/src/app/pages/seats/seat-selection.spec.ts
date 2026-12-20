@@ -141,6 +141,20 @@ describe('SeatSelection', () => {
     expect(loadHold('s1')).toBeNull();
   });
 
+  it('forgetTaken: realtime đã báo ghế 409 thì thôi giữ trong taken', async () => {
+    const { sel, ctrl, resync } = setup();
+    await sel.init('s1', resync);
+    const p = sel.toggle(A1, true);
+    await settle();
+    fail(ctrl.expectOne(`${B}/holds`), apiErr(409, 'SEAT_UNAVAILABLE', { seatIds: ['a1', 'a2'] }));
+    await p;
+    const before = sel.taken();
+    sel.forgetTaken(['zz']);
+    expect(sel.taken()).toBe(before);
+    sel.forgetTaken(['a1']);
+    expect([...sel.taken()]).toEqual(['a2']);
+  });
+
   it('bỏ một ghế / bỏ ghế cuối', async () => {
     const { sel, ctrl, holdSeats } = setup();
     await holdSeats(true);

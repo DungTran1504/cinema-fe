@@ -1,0 +1,405 @@
+import { provideHttpClient } from '@angular/common/http';
+import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
+import { signal } from '@angular/core';
+import { ComponentFixture, TestBed } from '@angular/core/testing';
+import { provideRouter, Router } from '@angular/router';
+import { MovieView, SeatMapSnapshot, SeatStateDto, ShowtimeDetail, ShowtimeView } from '@cinema/api-client';
+import { Connection, SeatSocket, SeatsLive, SnapshotMsg } from '@cinema/realtime';
+import { formatVND, ToastService } from '@cinema/ui';
+import { provideFakeTenant } from '../../core/tenant.store.fake';
+import { SeatSelection } from './seat-selection';
+import { SeatsPage } from './seats.page';
+
+const CORE = '/api/v1/core/public';
+const B = '/api/v1/booking';
+
+// jsdom không có ResizeObserver (SeatMap dùng để đo khung).
+beforeAll(() => {
+  (globalThis as { ResizeObserver?: unknown }).ResizeObserver ??= class {
+    observe() {
+      return;
+    }
+    unobserve() {
+      return;
+    }
+    disconnect() {
+      return;
+    }
+  };
+});
+
+const MOVIE: MovieView = {
+  id: 'm1',
+  title: 'Hành Tinh Cuối Cùng',
+  durationMinutes: 128,
+  ageRating: 'T13',
+  genres: ['Khoa học viễn tưởng', 'phiêu lưu'],
+  language: null,
+  description: null,
+  director: null,
+  castNames: null,
+  posterUrl: null,
+  releaseDate: '2026-12-05',
+  status: 'NOW_SHOWING',
+};
+
+const detail = (id = 's1', extra: Partial<ShowtimeDetail> = {}): ShowtimeDetail => ({
+  id,
+  movie: MOVIE,
+  cinemaId: 'c1',
+  cinemaName: 'Mây Xanh Quận 1',
+  roomName: 'Phòng 3',
+  startsAt: '2026-12-12T12:30:00Z', // 19:30 T7 12/12 giờ VN
+  endsAt: '2026-12-12T14:38:00Z',
+  salesCloseAt: '2026-12-12T12:45:00Z',
+  format: '2D',
+  language: 'SUB',
+  status: 'ON_SALE',
+  prices: { NORMAL: 75000, VIP: 95000, COUPLE: 180000 },
+  ...extra,
+});
+
+const seat = (seatId: string, label: string, col: number, status = 'AVAILABLE', price = 75000): SeatStateDto => ({
+  seatId,
+  label,
+  type: 'NORMAL',
+  price,
+  status,
+  heldBy: null,
+  row: 0,
+  col,
+  span: 1,
+});
+
+const snap = (extra: Partial<SeatMapSnapshot> = {}): SeatMapSnapshot => ({
+  showtimeId: 's1',
+  version: 1,
+  salesStatus: 'ON_SALE',
+  salesCloseAt: '2026-12-12T12:45:00Z',
+  startsAt: '2026-12-12T12:30:00Z',
+  movieTitle: 'Hành Tinh Cuối Cùng',
+  cinemaName: 'Mây Xanh Quận 1',
+  roomName: 'Phòng 3',
+  rows: 1,
+  cols: 3,
+  rowLabels: ['A'],
+  seats: [seat('a1', 'A1', 0), seat('a2', 'A2', 1, 'AVAILABLE', 95000), seat('a3', 'A3', 2, 'SOLD')],
+  ...extra,
+});
+
+const wsSnap = (seats: SeatStateDto[] = snap().seats): SnapshotMsg => ({ type: 'snapshot', ...snap(), seats });
+
+const day = (id: string, startsAt: string): ShowtimeView => ({
+  id,
+  cinemaId: 'c1',
+  roomId: 'r3',
+  roomName: 'Phòng 3',
+  movieId: 'm1',
+  movieTitle: 'Hành Tinh Cuối Cùng',
+  startsAt,
+  endsAt: startsAt,
+  salesCloseAt: null,
+  format: '2D',
+  language: 'SUB',
+  status: 'ON_SALE',
+  prices: {},
+});
+
+interface FakeFeed {
+  id: string;
+  snapshot: ReturnType<typeof signal<SnapshotMsg | null>>;
+  seats: ReturnType<typeof signal<SeatsLive>>;
+  connection: ReturnType<typeof signal<Connection>>;
+  resync: ReturnType<typeof vi.fn>;
+  close: ReturnType<typeof vi.fn>;
+}
+
+function fakeFeed(id: string): FakeFeed {
+  return {
+    id,
+    snapshot: signal<SnapshotMsg | null>(null),
+    seats: signal<SeatsLive>({}),
+    connection: signal<Connection>('reconnecting'),
+    resync: vi.fn(),
+    close: vi.fn(),
+  };
+}
+
+function setup(id = 's1', maxSeatsPerHold = 8) {
+  const feeds: FakeFeed[] = [];
+  const socket = {
+    watch: vi.fn((sid: string) => {
+      const f = fakeFeed(sid);
+      feeds.push(f);
+      return { ...f, version: signal(0), error: signal(null) };
+    }),
+  };
+  TestBed.configureTestingModule({
+    providers: [provideRouter([]), provideHttpClient(), provideHttpClientTesting(), provideFakeTenant({ maxSeatsPerHold }), { provide: SeatSocket, useValue: socket }],
+  });
+  const nav = vi.spyOn(TestBed.inject(Router), 'navigate').mockResolvedValue(true);
+  const ctrl = TestBed.inject(HttpTestingController);
+  const toast = TestBed.inject(ToastService);
+  const f: ComponentFixture<SeatsPage> = TestBed.createComponent(SeatsPage);
+  f.componentRef.setInput('id', id);
+  const el = f.nativeElement as HTMLElement;
+  const settle = async () => {
+    await new Promise((r) => setTimeout(r));
+    await f.whenStable();
+  };
+  /** REST suất + sơ đồ, rồi các suất trong ngày + số ghế còn. */
+  const boot = async (d = detail(), s = snap()) => {
+    await settle();
+    ctrl.expectOne(`${CORE}/showtimes/${d.id}`).flush(d);
+    ctrl.expectOne(`${B}/showtimes/${d.id}/seats`).flush(s);
+    await settle();
+    const list = ctrl.match((r) => r.url === `${CORE}/showtimes`);
+    for (const r of list) {
+      expect(r.request.params.get('cinemaId')).toBe('c1');
+      expect(r.request.params.get('date')).toBe('2026-12-12');
+      expect(r.request.params.get('movieId')).toBe('m1');
+      r.flush([day('s0', '2026-12-12T09:30:00Z'), day(d.id, d.startsAt), day('s2', '2026-12-12T14:45:00Z')]);
+    }
+    await settle();
+    for (const r of ctrl.match((r) => r.url === `${B}/showtimes/availability`))
+      r.flush([
+        { showtimeId: 's0', available: 0, total: 200 },
+        { showtimeId: d.id, available: 100, total: 200 },
+        { showtimeId: 's2', available: 180, total: 200 },
+      ]);
+    await settle();
+  };
+  /** Feed đã có snapshot WebSocket và đang trực tiếp. */
+  const goLive = async (seats = snap().seats) => {
+    const feed = feeds[feeds.length - 1];
+    feed.snapshot.set(wsSnap(seats));
+    feed.seats.set(Object.fromEntries(seats.map((x) => [x.seatId, { status: x.status, heldBy: x.heldBy }])));
+    feed.connection.set('live');
+    await settle();
+  };
+  const seatEl = (sid: string) => el.querySelector<HTMLButtonElement>(`button[data-seat="${sid}"]`)!;
+  const messages = () => toast.toasts().map((t) => t.message);
+  const selection = () => f.debugElement.injector.get(SeatSelection);
+  return { f, el, ctrl, nav, socket, feeds, settle, boot, goLive, seatEl, messages, selection };
+}
+
+const text = (e: Element | null | undefined) => e?.textContent?.trim() ?? '';
+
+describe('SeatsPage', () => {
+  beforeEach(() => {
+    localStorage.clear();
+    vi.useFakeTimers({ toFake: ['Date'] });
+    vi.setSystemTime(new Date('2026-12-12T11:00:00Z')); // 18:00 T7 12/12 giờ VN
+  });
+  afterEach(() => vi.useRealTimers());
+
+  it('tiêu đề từ suất chiếu', async () => {
+    const { el, socket, boot } = setup();
+    await boot();
+    expect(socket.watch).toHaveBeenCalledWith('s1');
+    expect(text(el.querySelector('h1'))).toBe('Hành Tinh Cuối Cùng');
+    expect(el.textContent).toContain('Mây Xanh Quận 1 · Phòng 3');
+    expect(el.textContent).toContain('128 phút · 2D Phụ đề');
+    const back = el.querySelector('a[aria-label="Quay lại chọn suất"]')!;
+    expect(back.getAttribute('href')).toBe('/phim/m1?ngay=2026-12-12');
+    // data-theme khai lại --brand, che màu rạp applyBrand đặt ở <html>.
+    expect(el.querySelector('.dirB')).not.toBeNull();
+    expect(el.querySelector('[data-theme]')).toBeNull();
+  });
+
+  it('chip đổi suất trong ngày', async () => {
+    const { el, boot } = setup();
+    await boot();
+    const group = el.querySelector('[role="group"][aria-label="Đổi suất trong ngày"]')!;
+    expect(text(group)).toContain('T7 · 12/12');
+    const chips = [...group.querySelectorAll('.cb-showtime')];
+    expect(chips.map((c) => text(c.querySelector('.cb-showtime__time')))).toEqual(['16:30', '19:30', '21:45']);
+    expect(chips[0].tagName).toBe('BUTTON');
+    expect(chips[0].classList).toContain('cb-showtime--soldout');
+    expect(chips[1].getAttribute('aria-current')).toBe('true');
+    expect(chips[1].classList).toContain('cb-showtime--sm');
+    expect(chips[2].getAttribute('href')).toBe('/suat/s2/chon-ghe');
+  });
+
+  it('REST trước, WebSocket sau', async () => {
+    const { seatEl, boot, goLive } = setup();
+    await boot();
+    expect(seatEl('a1').classList).toContain('cb-seat--available');
+    await goLive([seat('a1', 'A1', 0, 'SOLD'), seat('a2', 'A2', 1), seat('a3', 'A3', 2, 'SOLD')]);
+    expect(seatEl('a1').classList).toContain('cb-seat--sold');
+  });
+
+  it('ân hạn 5 giây', async () => {
+    vi.useFakeTimers({ toFake: ['Date', 'setTimeout', 'clearTimeout'], shouldAdvanceTime: true });
+    vi.setSystemTime(new Date('2026-12-12T11:00:00Z'));
+    const { el, boot } = setup();
+    await boot();
+    expect(el.querySelector('.cb-live-banner')).toBeNull();
+    expect(el.querySelector('.cb-live')).not.toBeNull();
+    vi.advanceTimersByTime(5000);
+    await vi.advanceTimersByTimeAsync(20);
+    expect(text(el.querySelector('.cb-live-banner'))).toContain('Đang kết nối lại');
+  });
+
+  it('nối lại thì báo một lần', async () => {
+    const { feeds, messages, settle, boot, goLive } = setup();
+    await boot();
+    await goLive();
+    feeds[0].connection.set('reconnecting');
+    await settle();
+    expect(messages()).toEqual([]);
+    feeds[0].connection.set('live');
+    await settle();
+    feeds[0].connection.set('live');
+    await settle();
+    expect(messages()).toEqual(['Đã cập nhật sơ đồ ghế']);
+  });
+
+  it('bấm ghế thì giữ', async () => {
+    const { el, ctrl, seatEl, settle, boot, goLive } = setup();
+    await boot();
+    await goLive();
+    expect(el.querySelector('.cb-timer')).toBeNull();
+    seatEl('a2').click();
+    await settle();
+    const req = ctrl.expectOne(`${B}/holds`);
+    expect(req.request.method).toBe('POST');
+    expect(req.request.body).toEqual({ showtimeId: 's1', seatIds: ['a2'] });
+    req.flush({ holdId: 'h1', holdToken: 't1', expiresAt: '2026-12-12T11:10:00Z', seatIds: ['a2'], status: 'ACTIVE' });
+    await settle();
+    expect(text(el.querySelector('.cb-timer [role="timer"]'))).toBe('10:00');
+    expect(seatEl('a2').classList).toContain('cb-seat--mine');
+    expect(text(el.querySelector('.cb-summary__seats .cb-summary__v'))).toBe('A2');
+    expect(text(el.querySelector('.cb-summary__total .cb-summary__v'))).toBe(formatVND(95000));
+  });
+
+  it('Tiếp tục', async () => {
+    const { el, ctrl, nav, seatEl, settle, boot, goLive } = setup();
+    await boot();
+    await goLive();
+    seatEl('a1').click();
+    await settle();
+    ctrl.expectOne(`${B}/holds`).flush({ holdId: 'h1', holdToken: 't1', expiresAt: '2026-12-12T11:10:00Z', seatIds: ['a1'], status: 'ACTIVE' });
+    await settle();
+    const btn = el.querySelector<HTMLButtonElement>('.cb-summary__action button')!;
+    expect(text(btn)).toBe('Tiếp tục');
+    expect(btn.disabled).toBe(false);
+    btn.click();
+    expect(nav).toHaveBeenCalledWith(['/suat', 's1', 'thanh-toan']);
+  });
+
+  it('hết giờ', async () => {
+    const { el, selection, settle, boot } = setup();
+    await boot();
+    selection().expire();
+    await settle();
+    expect(text(el.querySelector('.cb-dialog__title'))).toBe('Hết thời gian giữ ghế');
+    expect(text(el.querySelector('.cb-dialog__desc'))).toBe('Ghế bạn chọn đã được nhả. Bạn chọn lại ghế nhé.');
+    expect(el.querySelector('.cb-dialog [aria-label="Đóng"]')).toBeNull();
+    const again = [...el.querySelectorAll<HTMLButtonElement>('.cb-dialog button')].find((b) => text(b) === 'Chọn lại')!;
+    again.click();
+    await settle();
+    expect(el.querySelector('.cb-dialog')).toBeNull();
+  });
+
+  it('giới hạn ghế mỗi lượt', async () => {
+    const { ctrl, seatEl, messages, settle, boot, goLive } = setup('s1', 1);
+    await boot();
+    await goLive();
+    seatEl('a1').click();
+    await settle();
+    ctrl.expectOne(`${B}/holds`).flush({ holdId: 'h1', holdToken: 't1', expiresAt: '2026-12-12T11:10:00Z', seatIds: ['a1'], status: 'ACTIVE' });
+    await settle();
+    seatEl('a2').click();
+    await settle();
+    ctrl.expectNone(`${B}/holds/h1/seats`);
+    expect(messages()).toEqual(['Bạn chỉ chọn được tối đa 1 ghế mỗi lượt']);
+  });
+
+  it('ghế 409 trống lại khi realtime báo', async () => {
+    const { ctrl, feeds, seatEl, selection, messages, settle, boot, goLive } = setup();
+    await boot();
+    await goLive();
+    seatEl('a1').click();
+    await settle();
+    ctrl
+      .expectOne(`${B}/holds`)
+      .flush({ code: 'SEAT_UNAVAILABLE', message: 'Ghế vừa có người khác chọn', details: { seatIds: ['a1'] } }, { status: 409, statusText: 'Conflict' });
+    await settle();
+    expect(messages()).toEqual(['Ghế A1 vừa có người khác chọn']);
+    expect(feeds[0].resync).toHaveBeenCalledTimes(1);
+    expect(seatEl('a1').classList).toContain('cb-seat--held');
+    // realtime bắt kịp: ghế người kia giữ
+    feeds[0].seats.update((s) => ({ ...s, a1: { status: 'HELD', heldBy: 'ONLINE' } }));
+    await settle();
+    expect(seatEl('a1').classList).toContain('cb-seat--held');
+    expect(selection().taken().size).toBe(0);
+    // lượt giữ người kia hết hạn
+    feeds[0].seats.update((s) => ({ ...s, a1: { status: 'AVAILABLE', heldBy: null } }));
+    await settle();
+    expect(seatEl('a1').classList).toContain('cb-seat--available');
+  });
+
+  it('ngừng bán', async () => {
+    const { el, boot } = setup();
+    await boot(detail(), snap({ salesStatus: 'CLOSED' }));
+    expect(text(el.querySelector('.cb-state__title'))).toBe('Suất này đã ngừng bán vé online');
+    expect(text(el.querySelector('.cb-state__desc'))).toBe(
+      'Suất 19:30 · Hành Tinh Cuối Cùng đã đóng bán trên trang này. Bạn chọn suất khác, hoặc hỏi quầy của rạp nếu còn ghế.',
+    );
+    const other = el.querySelector('.cb-state__actions a')!;
+    expect(text(other)).toBe('Xem suất khác');
+    expect(other.getAttribute('href')).toBe('/phim/m1?ngay=2026-12-12');
+    expect(el.querySelector('.cb-seatmap')).toBeNull();
+  });
+
+  it('không tìm thấy suất', async () => {
+    const { el, ctrl, settle } = setup('x');
+    await settle();
+    ctrl.expectOne(`${CORE}/showtimes/x`).flush({ code: 'NOT_FOUND', message: 'x' }, { status: 404, statusText: 'Not Found' });
+    ctrl.expectOne(`${B}/showtimes/x/seats`).flush({ code: 'NOT_FOUND', message: 'x' }, { status: 404, statusText: 'Not Found' });
+    await settle();
+    expect(text(el.querySelector('.cb-state__title'))).toBe('Không tìm thấy suất chiếu');
+    expect(text(el.querySelector('.cb-state__desc'))).toBe('Suất này không còn trên trang bán vé. Bạn chọn suất khác nhé.');
+    expect(el.querySelector('.cb-seatmap')).toBeNull();
+  });
+
+  it('đang tải giữ khung', async () => {
+    const { el, settle } = setup();
+    await settle();
+    expect(el.querySelector('[aria-busy="true"]')).not.toBeNull();
+    expect(el.querySelector('.cb-skel')).not.toBeNull();
+  });
+
+  it('đổi suất', async () => {
+    const { f, socket, feeds, settle, boot } = setup();
+    await boot();
+    f.componentRef.setInput('id', 's2');
+    await settle();
+    expect(feeds[0].close).toHaveBeenCalledTimes(1);
+    expect(socket.watch).toHaveBeenLastCalledWith('s2');
+    expect(feeds.length).toBe(2);
+  });
+
+  it('máy tính: aside + Chọn ghế', async () => {
+    vi.stubGlobal('matchMedia', () => ({ matches: true, addEventListener: () => undefined, removeEventListener: () => undefined }));
+    try {
+      const { el, boot } = setup();
+      await boot();
+      expect(el.querySelector('aside')).not.toBeNull();
+      expect(text(el.querySelector('h1'))).toBe('Hành Tinh Cuối Cùng');
+      expect(el.textContent).toContain('Rạp Mây Xanh · Mây Xanh Quận 1');
+      expect(el.textContent).toContain('128 phút · Khoa học viễn tưởng');
+      expect(el.textContent).toContain('T7 · 12/12 · Phòng 3 · 2D Phụ đề');
+      expect(text(el.querySelector('h2'))).toBe('Chọn ghế');
+      expect(el.textContent).toContain('Chạm vào ghế để giữ · tối đa 8 ghế mỗi lượt');
+      const change = [...el.querySelectorAll('a')].find((a) => text(a) === 'Đổi phim')!;
+      expect(change.getAttribute('href')).toBe('/?cum=c1&ngay=2026-12-12');
+      expect(el.querySelector('.cb-summary--floating')).not.toBeNull();
+      expect(el.querySelector('.cb-legend--stack')).not.toBeNull();
+      expect(el.querySelector('.cb-showtime--sm')).toBeNull();
+    } finally {
+      vi.unstubAllGlobals();
+    }
+  });
+});
