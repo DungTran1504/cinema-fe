@@ -56,7 +56,24 @@
     - Máy tính: ảnh đặt chú thích dạng cột (`stack`) ở cột trái và thanh tóm tắt `floating`; `/_ds` để chú thích dưới sơ đồ, thanh tóm tắt không nổi.
 
 ## Bước 4 — booking-web (điện thoại 390 + máy tính 1440)
-- [ ] 1 · Trang chủ rạp (+ đang tải, ngày không có suất)
+- [x] 1 · Trang chủ rạp (+ đang tải, ngày không có suất)
+  - Chạy trên backend thật: cụm từ `/public/cinemas`, phim từ `/public/movies`, giờ chiếu từ `/public/showtimes?cinemaId&date` + số ghế còn từ `/booking/showtimes/availability`. `?cum=&ngay=` giữ trên địa chỉ (cụm lạ ⇒ cụm đầu; ngày hỏng/ngoài 7 ngày ⇒ hôm nay); đổi ngày/cụm liên tục thì chỉ lượt cuối được hiện.
+  - Khác nguồn `.dc.html`:
+    - Không đặt `data-theme="dark"` trên `.fl`: `<html>` đã `dark`, đặt lại thì `[data-theme="dark"]` của `tokens.css` khai lại `--brand` và che màu rạp của `applyBrand` (Hải Đăng hiện màu xanh). Trang tạm `PlaceholderPage` (bước 4a Task 6) còn mắc lỗi này.
+    - Số ở tab "Đang chiếu" chỉ hiện khi lịch ngày đó đã tải xong (ảnh "đang tải" vẽ sẵn 4); ngày không có suất hiện `0`.
+    - Nhóm định dạng xếp theo suất sớm nhất của nhóm; thẻ phim xếp theo suất sớm nhất trong ngày.
+  - Kiểm bằng Playwright (Mây Xanh, ngày mai 21/12):
+    - 390×844 và 1440×900 so với `01-trang-chu.phone/.desktop`: đầu trang, ô cụm rộng 320px, dải 7 ngày, tabs, lưới 1 cột / 2 cột (558px × 2) khớp.
+    - Đang tải (hoãn `/public/showtimes` 3 giây) so với `01-trang-chu.dang-tai.phone`: 3 khung xương, `aria-busy`, nhãn "Đang tải lịch chiếu" khớp.
+    - Ngày không có suất (Thủ Đức, T2 21/12) so với `01-trang-chu.khong-co-suat.phone`: khớp; nút "Xem CN · 20/12" về hôm nay, giữ cụm.
+    - Phòng 3 Quận 1: chip 11:45 "Sắp hết" (còn 6), 13:45 "Hết vé" (nút bị tắt).
+    - Bàn phím: Tra cứu vé → ô cụm → 7 chip ngày → tab đang chọn (mũi tên trái/phải đổi tab) → tên phim → phân loại tuổi (có chú giải nên nhận Tab) → chip giờ; mọi điểm dừng có vòng focus (ô cụm vẽ vòng ở khung `cb-field__control`). Enter trên chip giờ ⇒ `/suat/:id/chon-ghe`.
+    - Tương phản `.cb-logo__name, .fl-link, .cb-date__*, .cb-tab, .cb-movie__*, .cb-showtime__*, .cb-state__*, .cb-field__label`: 79 phần tử (danh sách), 21 (Sắp chiếu), 21 (ngày trống), 21 (lỗi), 63 (Hải Đăng), không phần tử nào dưới ngưỡng.
+    - Không tràn ngang ở 390px.
+  - Chênh lệch còn lại so với ảnh:
+    - Màu poster và nền mờ đầu trang vẽ theo băm tên phim: API không có `hue/art`, phim seed chưa có ảnh.
+    - Chip ngày không khóa trước các ngày không có suất (muốn biết phải gọi lịch cả 7 ngày); bấm vào mới hiện trạng thái trống.
+    - Dữ liệu seed khác ảnh (giờ, số ghế, nhóm định dạng, ngày khởi chiếu).
 - [ ] 2 · Chi tiết phim
 - [ ] 3 · Chọn ghế (+ đang kết nối lại, rạp Hải Đăng)
 - [ ] 4 · Thông tin & thanh toán
