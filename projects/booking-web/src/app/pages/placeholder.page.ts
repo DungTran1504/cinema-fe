@@ -6,7 +6,7 @@ import { EmptyStateComponent, ErrorStateComponent } from '@cinema/ui';
   selector: 'app-placeholder-page',
   imports: [EmptyStateComponent, ErrorStateComponent],
   template: `
-    <div class="fl" data-theme="dark">
+    <div class="fl">
       @switch (kind()) {
         @case ('notfound') {
           <cb-error-state kind="notfound" description="Địa chỉ này không khớp với rạp nào. Kiểm tra lại tên rạp trong đường dẫn, ví dụ mayxanh.«tên-miền»." />

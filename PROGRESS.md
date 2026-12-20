@@ -59,7 +59,7 @@
 - [x] 1 · Trang chủ rạp (+ đang tải, ngày không có suất)
   - Chạy trên backend thật: cụm từ `/public/cinemas`, phim từ `/public/movies`, giờ chiếu từ `/public/showtimes?cinemaId&date` + số ghế còn từ `/booking/showtimes/availability`. `?cum=&ngay=` giữ trên địa chỉ (cụm lạ ⇒ cụm đầu; ngày hỏng/ngoài 7 ngày ⇒ hôm nay); đổi ngày/cụm liên tục thì chỉ lượt cuối được hiện.
   - Khác nguồn `.dc.html`:
-    - Không đặt `data-theme="dark"` trên `.fl`: `<html>` đã `dark`, đặt lại thì `[data-theme="dark"]` của `tokens.css` khai lại `--brand` và che màu rạp của `applyBrand` (Hải Đăng hiện màu xanh). Trang tạm `PlaceholderPage` (bước 4a Task 6) còn mắc lỗi này.
+    - Không đặt `data-theme="dark"` trên `.fl`: `<html>` đã `dark`, đặt lại thì `[data-theme="dark"]` của `tokens.css` khai lại `--brand` và che màu rạp của `applyBrand` (Hải Đăng hiện màu xanh). Trang tạm `PlaceholderPage` cũng đã bỏ.
     - Số ở tab "Đang chiếu" chỉ hiện khi lịch ngày đó đã tải xong (ảnh "đang tải" vẽ sẵn 4); ngày không có suất hiện `0`.
     - Nhóm định dạng xếp theo suất sớm nhất của nhóm; thẻ phim xếp theo suất sớm nhất trong ngày.
   - Kiểm bằng Playwright (Mây Xanh, ngày mai 21/12):
