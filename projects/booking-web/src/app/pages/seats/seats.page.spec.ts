@@ -438,6 +438,56 @@ describe('SeatsPage', () => {
     expect(feeds.length).toBe(2);
   });
 
+  describe('nhả lượt giữ khi đổi suất', () => {
+    const HOLD = { holdId: 'h1', holdToken: 't1', expiresAt: '2026-12-12T11:10:00Z', seatIds: ['a1'], status: 'ACTIVE' };
+    async function holding() {
+      const t = setup();
+      await t.boot();
+      await t.goLive();
+      t.seatEl('a1').click();
+      await t.settle();
+      t.ctrl.expectOne(`${B}/holds`).flush(HOLD);
+      await t.settle();
+      vi.spyOn(TestBed.inject(Router), 'navigateByUrl').mockResolvedValue(true);
+      // jsdom không điều hướng thật khi RouterLink để trình duyệt tự xử lý (ctrl/meta-click)
+      t.el.addEventListener('click', (e) => e.preventDefault());
+      return t;
+    }
+
+    it('bấm chip suất khác thì nhả', async () => {
+      const { el, ctrl, settle } = await holding();
+      el.querySelector<HTMLAnchorElement>('a[href="/suat/s2/chon-ghe"]')!.click();
+      await settle();
+      const rel = ctrl.expectOne(`${B}/holds/h1`);
+      expect(rel.request.method).toBe('DELETE');
+      expect(rel.request.headers.get('X-Hold-Token')).toBe('t1');
+      rel.flush(null);
+    });
+
+    it('ctrl/meta-click chip khác hoặc bấm chip suất đang xem thì không nhả', async () => {
+      const { el, ctrl, settle, selection } = await holding();
+      const s2 = el.querySelector<HTMLAnchorElement>('a[href="/suat/s2/chon-ghe"]')!;
+      s2.dispatchEvent(new MouseEvent('click', { bubbles: true, cancelable: true, button: 0, ctrlKey: true }));
+      s2.dispatchEvent(new MouseEvent('click', { bubbles: true, cancelable: true, button: 0, metaKey: true }));
+      el.querySelector<HTMLAnchorElement>('a[aria-current="true"]')!.click();
+      await settle();
+      ctrl.expectNone(`${B}/holds/h1`);
+      expect(selection().holdId()).toBe('h1');
+    });
+  });
+
+  it('huỷ màn: đóng feed và dọn hẹn giờ ân hạn', async () => {
+    vi.useFakeTimers({ toFake: ['Date', 'setTimeout', 'clearTimeout'], shouldAdvanceTime: true });
+    vi.setSystemTime(new Date('2026-12-12T11:00:00Z'));
+    const { f, feeds, boot } = setup();
+    await boot();
+    // còn hẹn giờ qua ngày của TodayService (dùng chung cả app), không thuộc màn
+    const before = vi.getTimerCount();
+    f.destroy();
+    expect(feeds[0].close).toHaveBeenCalledTimes(1);
+    expect(vi.getTimerCount()).toBe(before - 1);
+  });
+
   it('máy tính: aside + Chọn ghế', async () => {
     vi.stubGlobal('matchMedia', () => ({ matches: true, addEventListener: () => undefined, removeEventListener: () => undefined }));
     try {
