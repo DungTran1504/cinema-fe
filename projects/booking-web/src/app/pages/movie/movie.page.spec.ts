@@ -146,7 +146,7 @@ describe('MoviePage', () => {
     expect(text(btn)).toBe('Xem T7 · 12/12');
     btn.click();
     await settle();
-    expect(nav).toHaveBeenCalledWith([], { queryParams: { ngay: '2026-12-12' }, replaceUrl: true });
+    expect(nav).toHaveBeenCalledWith([], { queryParams: { ngay: '2026-12-12' }, replaceUrl: true, scroll: 'manual' });
     expect(ctrl.match((r) => r.url === `${CORE}/showtimes` && r.params.get('date') === '2026-12-12').length).toBe(2);
   });
 

@@ -116,6 +116,7 @@
     - Màu poster và nền mờ đầu trang vẽ theo băm tên phim (như màn 1).
     - Dữ liệu seed khác ảnh (phim, giờ, số suất trong ngày, ghế đã bán).
   - Phát hiện ở backend (chưa sửa, ngoài phạm vi FE): Compose local không có delta realtime. Mỗi lần giữ/bỏ ghế `booking_publish_failures_total` tăng 1, Redis không nhận `PUBLISH seat:*` (nghe `PSUBSCRIBE` thấy rỗng), không có log WARN ⇒ nghi `SeatChangePublisher` bỏ qua ở nhánh `!guard.available()` (cầu dao `RedisGuard` mở; chưa rõ lời gọi nào bật, các `guard.call` không ghi log). FE vẫn đúng nhờ đồng bộ 30 giây + `resync` sau 409.
+  - Sửa sau review (20/12): (1) đồng hồ giữ ghế không phụ thuộc giờ máy — `ServerClock` + `serverTimeInterceptor` (`@cinema/api-client`) đo độ lệch từ header `Date`, `expiresAt` đổi sang giờ máy; khôi phục chỉ tin `status` của server (máy nhanh 20 phút: đồng hồ `09:58` sau 2,5 giây, tải lại vẫn khôi phục). (2) Đổi ngày/cụm ở màn 1–2 không cuộn về đầu trang (`scroll: 'manual'` khi đồng bộ query; 390px: `scrollY` 375 → 375).
 - [ ] 4 · Thông tin & thanh toán
 - [ ] Cổng thanh toán thử nghiệm (payment-mock)
 - [ ] 5 · Đang xác nhận (+ quá 30 giây)

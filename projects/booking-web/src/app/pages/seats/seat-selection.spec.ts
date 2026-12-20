@@ -1,13 +1,16 @@
-import { provideHttpClient } from '@angular/common/http';
+import { provideHttpClient, withInterceptors } from '@angular/common/http';
 import { HttpTestingController, provideHttpClientTesting, TestRequest } from '@angular/common/http/testing';
 import { TestBed } from '@angular/core/testing';
-import { HoldResult } from '@cinema/api-client';
+import { HoldResult, serverTimeInterceptor } from '@cinema/api-client';
 import { ToastService } from '@cinema/ui';
 import { clearHold, loadHold, saveHold } from './hold.store';
 import { SeatSelection } from './seat-selection';
 
 const B = '/api/v1/booking';
 const EXP = '2026-12-12T12:40:00Z';
+const MIN = 60_000;
+// Giờ server lúc trả lời; dùng khi máy lệch giờ.
+const SERVER_NOW = { headers: { Date: 'Sat, 12 Dec 2026 12:30:00 GMT' } };
 const A1 = { id: 'a1', label: 'A1' };
 const A2 = { id: 'a2', label: 'A2' };
 const A3 = { id: 'a3', label: 'A3' };
@@ -32,7 +35,7 @@ const settle = () => vi.advanceTimersByTimeAsync(0);
 let http: HttpTestingController | undefined;
 
 function setup() {
-  TestBed.configureTestingModule({ providers: [provideHttpClient(), provideHttpClientTesting(), SeatSelection] });
+  TestBed.configureTestingModule({ providers: [provideHttpClient(withInterceptors([serverTimeInterceptor])), provideHttpClientTesting(), SeatSelection] });
   const sel = TestBed.inject(SeatSelection);
   const ctrl = (http = TestBed.inject(HttpTestingController));
   const toast = TestBed.inject(ToastService);
@@ -98,6 +101,17 @@ describe('SeatSelection', () => {
     expect(loadHold('s1')?.holdToken).toBe('t1');
     expect(sel.holdId()).toBe('h1');
     expect(sel.busy()).toBe(false);
+  });
+
+  it('máy nhanh 20 phút: đồng hồ đếm theo giờ server, không về 00:00', async () => {
+    vi.setSystemTime(new Date('2026-12-12T12:50:00Z'));
+    const { sel, ctrl, resync } = setup();
+    await sel.init('s1', resync);
+    const p = sel.toggle(A1, true);
+    await settle();
+    ctrl.expectOne(`${B}/holds`).flush(hold(['a1']), SERVER_NOW);
+    await p;
+    expect(Math.abs(sel.expiresAt()! - (Date.now() + 10 * MIN))).toBeLessThanOrEqual(1000);
   });
 
   it('bấm nhanh 2 ghế: một lượt giữ', async () => {
@@ -303,15 +317,17 @@ describe('SeatSelection', () => {
     expect(sel.holdId()).toBeUndefined();
   });
 
-  it('khôi phục: ACTIVE nhưng đã quá giờ thì xoá', async () => {
+  it('khôi phục: máy đã qua hạn nhưng server còn ACTIVE thì vẫn khôi phục', async () => {
+    vi.setSystemTime(new Date('2026-12-12T12:50:00Z'));
     const { sel, ctrl, resync } = setup();
     saveHold('s1', { holdId: 'h1', holdToken: 't1', expiresAt: EXP });
     const p = sel.init('s1', resync);
     await settle();
-    ctrl.expectOne(`${B}/holds/h1`).flush(hold(['a1'], { holdToken: null, expiresAt: '2026-12-12T12:29:59Z' }));
+    ctrl.expectOne(`${B}/holds/h1`).flush(hold(['a1'], { holdToken: null }), SERVER_NOW);
     await p;
-    expect(loadHold('s1')).toBeNull();
-    expect(sel.mine().size).toBe(0);
+    expect(sel.mine()).toEqual(new Set(['a1']));
+    expect(loadHold('s1')?.holdId).toBe('h1');
+    expect(Math.abs(sel.expiresAt()! - (Date.now() + 10 * MIN))).toBeLessThanOrEqual(1000);
   });
 
   it.each([

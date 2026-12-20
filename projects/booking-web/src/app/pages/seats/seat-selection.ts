@@ -1,5 +1,5 @@
 import { computed, inject, Injectable, signal } from '@angular/core';
-import { ApiError, BookingApi, toApiError } from '@cinema/api-client';
+import { ApiError, BookingApi, ServerClock, toApiError } from '@cinema/api-client';
 import { ToastService } from '@cinema/ui';
 import { firstValueFrom } from 'rxjs';
 import { clearHold, loadHold, saveHold, StoredHold } from './hold.store';
@@ -26,6 +26,7 @@ interface Session {
 @Injectable()
 export class SeatSelection {
   private readonly api = inject(BookingApi);
+  private readonly clock = inject(ServerClock);
   private readonly toast = inject(ToastService);
 
   private readonly mineSig = signal<ReadonlySet<string>>(new Set());
@@ -126,8 +127,8 @@ export class SeatSelection {
     if (!saved) return;
     try {
       const r = await firstValueFrom(this.api.getHold(saved.holdId, saved.holdToken));
-      const until = Date.parse(r.expiresAt);
-      if (r.status !== 'ACTIVE' || !(until > Date.now())) {
+      // Server tự trả EXPIRED khi quá hạn; không so với đồng hồ máy (có thể lệch).
+      if (r.status !== 'ACTIVE') {
         clearHold(s.showtimeId);
         return;
       }
@@ -137,7 +138,7 @@ export class SeatSelection {
       if (s !== this.session) return;
       // giữ cả ghế khách vừa bấm trong lúc chờ khôi phục
       this.mineSig.update((m) => new Set([...r.seatIds, ...m]));
-      this.expiresAtSig.set(until);
+      this.expiresAtSig.set(this.clock.toClientMs(r.expiresAt));
     } catch (e) {
       const err = toApiError(e);
       if (err.status === 403 || err.status === 404) clearHold(s.showtimeId);
@@ -152,7 +153,7 @@ export class SeatSelection {
       s.hold = { holdId: r.holdId, holdToken: r.holdToken ?? '', expiresAt: r.expiresAt };
       s.held = new Set(r.seatIds);
       saveHold(s.showtimeId, s.hold);
-      if (s === this.session) this.expiresAtSig.set(Date.parse(r.expiresAt));
+      if (s === this.session) this.expiresAtSig.set(this.clock.toClientMs(r.expiresAt));
     } else if (on && h) {
       s.held = new Set((await firstValueFrom(this.api.addSeats(h.holdId, h.holdToken, [id]))).seatIds);
     } else if (h && s.held.has(id)) {

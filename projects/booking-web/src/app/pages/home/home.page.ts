@@ -195,7 +195,8 @@ export class HomePage {
   }
 
   private syncUrl(): void {
-    this.router.navigate([], { queryParams: { cum: this.cinemaId() ?? this.pickedCum(), ngay: this.dayKey() }, replaceUrl: true });
+    // Chỉ đổi query: giữ vị trí cuộn (app cuộn về đầu ở mọi điều hướng).
+    this.router.navigate([], { queryParams: { cum: this.cinemaId() ?? this.pickedCum(), ngay: this.dayKey() }, replaceUrl: true, scroll: 'manual' });
   }
 }
 

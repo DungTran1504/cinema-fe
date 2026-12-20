@@ -150,7 +150,8 @@ export class MoviePage {
   protected pickDay(d: Date | undefined): void {
     if (!d) return;
     this.pickedDay.set(vnDateKey(d));
-    this.router.navigate([], { queryParams: { ngay: this.dayKey() }, replaceUrl: true });
+    // Chỉ đổi query: giữ vị trí cuộn (app cuộn về đầu ở mọi điều hướng).
+    this.router.navigate([], { queryParams: { ngay: this.dayKey() }, replaceUrl: true, scroll: 'manual' });
   }
 
   /** Suất hết vé/ngừng bán vẽ bằng button bị tắt, không có link. */

@@ -130,7 +130,7 @@ describe('HomePage', () => {
     expect(btn.textContent!.trim()).toBe('Xem T7 · 12/12');
     btn.click();
     await settle();
-    expect(nav).toHaveBeenCalledWith([], { queryParams: { cum: 'c1', ngay: '2026-12-12' }, replaceUrl: true });
+    expect(nav).toHaveBeenCalledWith([], { queryParams: { cum: 'c1', ngay: '2026-12-12' }, replaceUrl: true, scroll: 'manual' });
     showtimesReq('2026-12-12');
   });
 
