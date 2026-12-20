@@ -18,10 +18,14 @@ export class ApiError extends Error {
   }
 }
 
+export function networkError(): ApiError {
+  return new ApiError(0, 'NETWORK', NETWORK_MESSAGE);
+}
+
 export function toApiError(e: unknown): ApiError {
   if (e instanceof ApiError) return e;
   if (!(e instanceof HttpErrorResponse)) return new ApiError(0, 'UNKNOWN', GENERIC_MESSAGE);
-  if (e.status === 0) return new ApiError(0, 'NETWORK', NETWORK_MESSAGE);
+  if (e.status === 0) return networkError();
   const body = e.error as { code?: unknown; message?: unknown; details?: unknown } | null;
   if (body && typeof body === 'object' && typeof body.code === 'string')
     return new ApiError(

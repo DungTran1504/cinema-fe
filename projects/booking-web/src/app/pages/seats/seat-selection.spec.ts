@@ -270,6 +270,25 @@ describe('SeatSelection', () => {
     expect(sel.busy()).toBe(false);
   });
 
+  it('giữ ghế treo quá 15 giây: coi như mất mạng, hàng đợi chạy tiếp', async () => {
+    const { sel, ctrl, resync, messages } = setup();
+    await sel.init('s1', resync);
+    const p = sel.toggle(A1, true);
+    await settle();
+    const stuck = ctrl.expectOne(`${B}/holds`);
+    await vi.advanceTimersByTimeAsync(15_000);
+    expect(sel.busy()).toBe(false);
+    expect(stuck.cancelled).toBe(true);
+    expect(sel.mine().size).toBe(0);
+    expect(messages()[0]).toContain('Mất kết nối mạng');
+    await p;
+    const p2 = sel.toggle(A2, true);
+    await settle();
+    ctrl.expectOne(`${B}/holds`).flush(hold(['a2']));
+    await p2;
+    expect(sel.mine()).toEqual(new Set(['a2']));
+  });
+
   it('ngừng bán khi giữ ghế: báo cho màn và toast lỗi', async () => {
     const { sel, ctrl, toast, resync } = setup();
     await sel.init('s1', resync);
