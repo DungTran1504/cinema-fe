@@ -1,5 +1,5 @@
 import { NgTemplateOutlet } from '@angular/common';
-import { afterRenderEffect, ChangeDetectionStrategy, Component, computed, effect, ElementRef, inject, input, signal, untracked } from '@angular/core';
+import { afterRenderEffect, ChangeDetectionStrategy, Component, computed, effect, ElementRef, inject, input, linkedSignal, signal, untracked } from '@angular/core';
 import { Router, RouterLink } from '@angular/router';
 import { Availability, BookingApi, CatalogApi, SeatMapSnapshot, ShowtimeDetail, ShowtimeView } from '@cinema/api-client';
 import { SeatFeed, SeatsLive, SeatSocket } from '@cinema/realtime';
@@ -98,8 +98,14 @@ export class SeatsPage {
   private wasLive = false;
   private dropped = false;
   private chipsScrolledFor?: string;
+  /** Phần tử cuối nhận focus trong màn. */
+  private lastFocus?: Element;
 
-  protected readonly detail = computed(() => value(this.detailL.state()));
+  /** Đang tải suất mới (đổi suất) thì giữ suất cũ: đầu trang + chip không bị thay bằng khung xương, chip đang focus không mất. */
+  protected readonly detail = linkedSignal<LoadState<ShowtimeDetail>, ShowtimeDetail | undefined>({
+    source: () => this.detailL.state(),
+    computation: (s, prev) => (s.status === 'loading' ? prev?.value : value(s)),
+  });
   private readonly rest = computed(() => value(this.seatsL.state()));
   protected readonly snap = computed(() => this.feed()?.snapshot() ?? this.rest());
   protected readonly room = computed(() => {
@@ -249,6 +255,17 @@ export class SeatsPage {
       const r = row.getBoundingClientRect();
       const c = cur.getBoundingClientRect();
       row.scrollLeft += c.left - r.left - (r.width - c.width) / 2;
+    });
+    // Phần tử đang focus bị huỷ khi vẽ lại (vd. sơ đồ → ngừng bán) thì focus rơi về body: đưa về chip suất đang xem.
+    this.host.addEventListener('focusin', (e) => (this.lastFocus = e.target as Element));
+    afterRenderEffect(() => {
+      this.view();
+      const last = this.lastFocus;
+      if (!last || last.isConnected || document.activeElement !== document.body) return;
+      const cur = this.host.querySelector<HTMLElement>('[aria-current="true"]');
+      if (!cur) return;
+      this.lastFocus = undefined;
+      cur.focus();
     });
     // Trực tiếp → rớt → trực tiếp lại: báo một lần.
     effect(() => {

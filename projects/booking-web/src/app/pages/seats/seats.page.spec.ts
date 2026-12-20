@@ -383,6 +383,49 @@ describe('SeatsPage', () => {
     await settle();
     expect(el.querySelector('[aria-busy="true"]')).not.toBeNull();
     expect(el.querySelector('.cb-skel')).not.toBeNull();
+    expect(el.querySelector('main')!.getAttribute('aria-busy')).toBe('true');
+  });
+
+  it('máy tính: khung xương ở main có aria-busy', async () => {
+    desktop();
+    try {
+      const { el, settle, boot } = setup();
+      await settle();
+      expect(el.querySelector('main')!.getAttribute('aria-busy')).toBe('true');
+      await boot();
+      expect(el.querySelector('main')!.hasAttribute('aria-busy')).toBe(false);
+    } finally {
+      vi.unstubAllGlobals();
+    }
+  });
+
+  it('đổi suất bằng chip: đầu trang + chip giữ nguyên khi tải, focus không rơi về body', async () => {
+    const { f, el, settle, boot } = setup();
+    await boot();
+    vi.spyOn(TestBed.inject(Router), 'navigateByUrl').mockResolvedValue(true);
+    const s2 = el.querySelector<HTMLAnchorElement>('a[href="/suat/s2/chon-ghe"]')!;
+    s2.focus();
+    s2.click();
+    f.componentRef.setInput('id', 's2');
+    await settle();
+    expect(text(el.querySelector('h1'))).toBe('Hành Tinh Cuối Cùng');
+    expect(document.activeElement).not.toBe(document.body);
+    expect(document.activeElement).toBe(s2);
+    expect(s2.getAttribute('aria-current')).toBe('true');
+    expect(el.querySelector('main')!.getAttribute('aria-busy')).toBe('true');
+  });
+
+  it('chuyển ngừng bán khi đang ở ghế: focus về chip suất đang xem', async () => {
+    const { el, ctrl, seatEl, settle, boot, goLive } = setup();
+    await boot();
+    await goLive();
+    seatEl('a1').focus();
+    seatEl('a1').click();
+    await settle();
+    ctrl.expectOne(`${B}/holds`).flush({ code: 'SALES_CLOSED', message: 'Suất chiếu đã ngừng bán', details: {} }, { status: 409, statusText: 'Conflict' });
+    await settle();
+    expect(el.querySelector('.cb-seatmap')).toBeNull();
+    expect(document.activeElement).toBe(el.querySelector('[aria-current="true"]'));
   });
 
   it('đổi suất', async () => {
