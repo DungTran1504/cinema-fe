@@ -19,10 +19,12 @@ Node **20.19.0** (`.nvmrc`). Luôn gọi CLI bằng `npx ng` (bản trong `node_
 | Test ở múi giờ khác (kiểm giờ Việt Nam) | `npm run test:tz` |
 | Lint | `npm run lint` |
 | Build 3 app | `npm run build` |
+| Nạp dữ liệu mẫu (2 rạp, 3 cụm, 5 phim, suất 7 ngày, nhân viên) vào backend local, chạy lại được | `npm run seed:dev` |
 
 - booking-web **phải** chạy cổng 4200: backend chỉ nhận `returnUrl` trỏ về `http://localhost:4200/` hoặc `http://{slug}.localhost:4200/`.
 - Mở trang của một rạp bằng tên miền con: `http://may-xanh.localhost:4200` (trình duyệt tự hiểu `*.localhost` là máy mình).
 - `proxy.conf.json` chuyển `/api/v1/core` → 18081, `/api/v1/booking` → 18082, `/ws` → 18083 (Docker Compose của `cinema-be`). Mở Docker Desktop phải hỏi người dùng trước.
+- Bật backend: trong `../cinema-be` chạy `export JAVA_HOME=$(/usr/libexec/java_home -v 21) && ./mvnw -q -DskipTests package jib:dockerBuild && docker compose --profile apps up -d`, chờ `curl -s localhost:1808{1,2,3}/actuator/health/readiness` đều `UP`, rồi `npm run seed:dev`. Mật khẩu dev ở `scripts/seed-dev.example.env`.
 
 ## Cấu trúc
 

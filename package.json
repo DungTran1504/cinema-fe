@@ -7,9 +7,11 @@
     "start:admin": "ng serve cinema-admin",
     "start:platform": "ng serve platform-admin",
     "build": "ng build booking-web && ng build cinema-admin && ng build platform-admin",
-    "test": "ng test booking-web --watch=false && ng test cinema-admin --watch=false && ng test platform-admin --watch=false && ng test ui --watch=false && ng test seat-map --watch=false && ng test realtime --watch=false && ng test api-client --watch=false",
+    "test": "ng test booking-web --watch=false && ng test cinema-admin --watch=false && ng test platform-admin --watch=false && ng test ui --watch=false && ng test seat-map --watch=false && ng test realtime --watch=false && ng test api-client --watch=false && npm run test:scripts",
     "test:tz": "TZ=America/Los_Angeles npm test",
-    "lint": "ng lint"
+    "test:scripts": "node --test scripts/seed-data.test.mjs",
+    "lint": "ng lint",
+    "seed:dev": "bash scripts/seed-dev.sh"
   },
   "private": true,
   "packageManager": "npm@10.8.2",

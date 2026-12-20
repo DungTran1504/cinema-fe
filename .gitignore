@@ -42,3 +42,6 @@ __screenshots__/
 # System files
 .DS_Store
 Thumbs.db
+
+# Cấu hình seed-dev riêng của máy
+scripts/seed-dev.env
