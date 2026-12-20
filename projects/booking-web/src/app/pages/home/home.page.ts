@@ -73,7 +73,8 @@ export class HomePage {
   private readonly booking = inject(BookingApi);
   private readonly router = inject(Router);
   private readonly todaySvc = inject(TodayService);
-  protected readonly tenant = inject(TenantStore).tenant;
+  private readonly tenantStore = inject(TenantStore);
+  protected readonly tenant = this.tenantStore.tenant;
 
   private readonly cinemasL = createLoader<CinemaView[]>();
   private readonly moviesL = createLoader<MovieView[]>();
@@ -175,6 +176,7 @@ export class HomePage {
   }
 
   protected retry(): void {
+    void this.tenantStore.ensure(); // lần đầu lỗi thì tải lại rạp
     if (this.cinemasL.state().status === 'error') this.loadCinemas();
     if (this.moviesL.state().status === 'error') this.loadMovies();
     if (this.scheduleL.state().status === 'error') this.reload.update((n) => n + 1);

@@ -17,7 +17,7 @@
             <cb-poster [title]="d.movie.title" [src]="d.movie.posterUrl" />
           </div>
           <div class="seats-info seats-info--lg">
-            <span class="seats-micro">{{ tenant()?.name }} · {{ d.cinemaName }}</span>
+            <span class="seats-micro">{{ deskMicro() }}</span>
             <h1 class="seats-title seats-title--lg">{{ d.movie.title }}</h1>
             <div class="seats-meta seats-meta--lg">
               <cb-age-rating [rating]="rating()" size="lg" />

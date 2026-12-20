@@ -160,6 +160,7 @@ export class SeatsPage {
     const d = this.detail();
     return d ? formatDayLabel(new Date(d.startsAt), this.todaySvc.today()).full : '';
   });
+  protected readonly deskMicro = computed(() => [this.tenant()?.name, this.detail()?.cinemaName].filter(Boolean).join(' · '));
   protected readonly deskDay = computed(() => {
     const d = this.detail();
     return d ? `${this.dayFull()} · ${d.roomName} · ${this.fmt()}` : '';
@@ -291,6 +292,7 @@ export class SeatsPage {
   }
 
   protected retry(): void {
+    void this.tenantStore.ensure(); // lần đầu lỗi thì tải lại rạp
     this.reload.update((n) => n + 1);
   }
 

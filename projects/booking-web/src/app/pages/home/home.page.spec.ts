@@ -1,13 +1,16 @@
 import { provideHttpClient } from '@angular/common/http';
 import { HttpTestingController, provideHttpClientTesting, TestRequest } from '@angular/common/http/testing';
+import { Provider } from '@angular/core';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { provideRouter, Router } from '@angular/router';
-import { CinemaView, MovieView, ShowtimeView } from '@cinema/api-client';
+import { CinemaView, MovieView, ShowtimeView, TENANT_SLUG } from '@cinema/api-client';
+import { TenantStore } from '../../core/tenant.store';
 import { provideFakeTenant } from '../../core/tenant.store.fake';
 import { HomePage } from './home.page';
 
 const CORE = '/api/v1/core/public';
 const AVAIL = '/api/v1/booking/showtimes/availability';
+const TENANT = `${CORE}/tenant`;
 
 const CINEMAS: CinemaView[] = [
   { id: 'c1', name: 'Mây Xanh Quận 1', address: 'Quận 1', openingHours: null },
@@ -52,8 +55,8 @@ const st = (id: string, movieId: string, startsAt: string): ShowtimeView => ({
   prices: {},
 });
 
-function setup(inputs: { cum?: string; ngay?: string } = {}) {
-  TestBed.configureTestingModule({ providers: [provideRouter([]), provideHttpClient(), provideHttpClientTesting(), provideFakeTenant()] });
+function setup(inputs: { cum?: string; ngay?: string } = {}, tenant: Provider = provideFakeTenant()) {
+  TestBed.configureTestingModule({ providers: [provideRouter([]), provideHttpClient(), provideHttpClientTesting(), tenant] });
   const nav = vi.spyOn(TestBed.inject(Router), 'navigate').mockResolvedValue(true);
   const ctrl = TestBed.inject(HttpTestingController);
   const f: ComponentFixture<HomePage> = TestBed.createComponent(HomePage);
@@ -166,6 +169,23 @@ describe('HomePage', () => {
     retry.click();
     await settle();
     showtimesReq('2026-12-12');
+  });
+
+  it('thử lại cũng tải lại rạp khi lần đầu lỗi', async () => {
+    const { el, ctrl, boot, showtimesReq, settle } = setup({}, { provide: TENANT_SLUG, useValue: 'may-xanh' });
+    const store = TestBed.inject(TenantStore);
+    const p = store.ensure();
+    ctrl.expectOne(TENANT).error(new ProgressEvent('error'));
+    expect(await p).toBe('error');
+    await boot();
+    showtimesReq('2026-12-12').error(new ProgressEvent('error'));
+    await settle();
+    [...el.querySelectorAll<HTMLButtonElement>('.cb-state button')].find((b) => b.textContent!.includes('Thử lại'))!.click();
+    await settle();
+    ctrl.expectOne(TENANT).flush({ name: 'Rạp Mây Xanh', slug: 'may-xanh', logoUrl: null, brandColor: null });
+    showtimesReq('2026-12-12');
+    await settle();
+    expect(store.state()).toBe('ready');
   });
 
   it('cum lạ dùng cụm đầu; cum hợp lệ thì dùng đúng cụm', async () => {

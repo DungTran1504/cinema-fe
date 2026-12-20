@@ -1,17 +1,20 @@
 import { provideHttpClient } from '@angular/common/http';
 import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
-import { signal } from '@angular/core';
+import { Provider, signal } from '@angular/core';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { provideRouter, Router } from '@angular/router';
-import { MovieView, SeatMapSnapshot, SeatStateDto, ShowtimeDetail, ShowtimeView } from '@cinema/api-client';
+import { MovieView, SeatMapSnapshot, SeatStateDto, ShowtimeDetail, ShowtimeView, TENANT_SLUG } from '@cinema/api-client';
 import { Connection, SeatSocket, SeatsLive, SnapshotMsg } from '@cinema/realtime';
 import { formatVND, ToastService } from '@cinema/ui';
+import { TenantStore } from '../../core/tenant.store';
 import { provideFakeTenant } from '../../core/tenant.store.fake';
 import { SeatSelection } from './seat-selection';
 import { SeatsPage } from './seats.page';
 
 const CORE = '/api/v1/core/public';
 const B = '/api/v1/booking';
+const TENANT = `${CORE}/tenant`;
+const REAL_TENANT: Provider = { provide: TENANT_SLUG, useValue: 'may-xanh' };
 
 // jsdom không có ResizeObserver (SeatMap dùng để đo khung).
 beforeAll(() => {
@@ -125,7 +128,7 @@ function fakeFeed(id: string): FakeFeed {
   };
 }
 
-function setup(id = 's1', maxSeatsPerHold = 8) {
+function setup(id = 's1', maxSeatsPerHold = 8, tenant: Provider = provideFakeTenant({ maxSeatsPerHold })) {
   const feeds: FakeFeed[] = [];
   const socket = {
     watch: vi.fn((sid: string) => {
@@ -135,7 +138,7 @@ function setup(id = 's1', maxSeatsPerHold = 8) {
     }),
   };
   TestBed.configureTestingModule({
-    providers: [provideRouter([]), provideHttpClient(), provideHttpClientTesting(), provideFakeTenant({ maxSeatsPerHold }), { provide: SeatSocket, useValue: socket }],
+    providers: [provideRouter([]), provideHttpClient(), provideHttpClientTesting(), tenant, { provide: SeatSocket, useValue: socket }],
   });
   const nav = vi.spyOn(TestBed.inject(Router), 'navigate').mockResolvedValue(true);
   const ctrl = TestBed.inject(HttpTestingController);
@@ -184,6 +187,17 @@ function setup(id = 's1', maxSeatsPerHold = 8) {
 }
 
 const text = (e: Element | null | undefined) => e?.textContent?.trim() ?? '';
+
+/** TenantStore thật, lần tải đầu (ở guard) lỗi mạng. */
+async function failTenant(ctrl: HttpTestingController): Promise<TenantStore> {
+  const store = TestBed.inject(TenantStore);
+  const p = store.ensure();
+  ctrl.expectOne(TENANT).error(new ProgressEvent('error'));
+  expect(await p).toBe('error');
+  return store;
+}
+
+const desktop = () => vi.stubGlobal('matchMedia', () => ({ matches: true, addEventListener: () => undefined, removeEventListener: () => undefined }));
 
 describe('SeatsPage', () => {
   beforeEach(() => {
@@ -398,6 +412,33 @@ describe('SeatsPage', () => {
       expect(el.querySelector('.cb-summary--floating')).not.toBeNull();
       expect(el.querySelector('.cb-legend--stack')).not.toBeNull();
       expect(el.querySelector('.cb-showtime--sm')).toBeNull();
+    } finally {
+      vi.unstubAllGlobals();
+    }
+  });
+
+  it('thử lại cũng tải lại rạp khi lần đầu lỗi', async () => {
+    const { el, ctrl, settle } = setup('s1', 8, REAL_TENANT);
+    const store = await failTenant(ctrl);
+    await settle();
+    ctrl.expectOne(`${CORE}/showtimes/s1`).error(new ProgressEvent('error'));
+    ctrl.expectOne(`${B}/showtimes/s1/seats`).flush(snap());
+    await settle();
+    [...el.querySelectorAll<HTMLButtonElement>('.cb-state button')].find((b) => text(b).includes('Thử lại'))!.click();
+    await settle();
+    ctrl.expectOne(TENANT).flush({ name: 'Rạp Mây Xanh', slug: 'may-xanh', logoUrl: null, brandColor: null });
+    ctrl.expectOne(`${CORE}/showtimes/s1`);
+    await settle();
+    expect(store.state()).toBe('ready');
+  });
+
+  it('máy tính: chưa có tên rạp thì không có dấu phân cách thừa', async () => {
+    desktop();
+    try {
+      const { el, ctrl, boot } = setup('s1', 8, REAL_TENANT);
+      await failTenant(ctrl);
+      await boot();
+      expect(text(el.querySelector('.seats-info--lg .seats-micro'))).toBe('Mây Xanh Quận 1');
     } finally {
       vi.unstubAllGlobals();
     }
