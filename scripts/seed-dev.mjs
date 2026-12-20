@@ -9,6 +9,8 @@ import {
   addDays,
   daySchedule,
   isMonday,
+  missingShowtimes,
+  needsSampleSale,
   pickSeats,
   roomLayout,
   vnDateKeys,
@@ -162,30 +164,28 @@ async function seedTenant(t, existing, adminToken, days, stats) {
     }
   }
 
-  // Suất 7 ngày: ngày chưa có suất thì tạo theo lịch; ngày đã có thì chỉ mở bán suất DRAFT còn sót
-  const created = new Set();
+  // Suất 7 ngày: tạo các suất còn thiếu theo lịch (lần trước lỗi giữa chừng thì bù), mở bán suất DRAFT
   for (const c of seeded) {
     for (const day of days) {
       if (c.skipMonday && isMonday(day)) continue;
       const list = await api('GET', `${CORE}/admin/showtimes?cinemaId=${c.id}&date=${day}`, auth);
-      let ids = list.filter((s) => s.status === 'DRAFT').map((s) => s.id);
-      if (list.length === 0) {
-        for (const [roomName, roomId] of c.roomIds) {
-          for (const s of daySchedule(roomName, MOVIES, day)) {
-            const show = await api('POST', `${CORE}/admin/showtimes`, {
-              ...auth,
-              body: {
-                roomId,
-                movieId: movieIds.get(s.movieTitle),
-                startsAt: s.startsAt,
-                format: s.format,
-                language: s.language,
-              },
-            });
-            ids.push(show.id);
-            created.add(show.id);
-            stats.showtimes++;
-          }
+      const ids = list.filter((s) => s.status === 'DRAFT').map((s) => s.id);
+      for (const [roomName, roomId] of c.roomIds) {
+        const plan = daySchedule(roomName, MOVIES, day);
+        const inRoom = list.filter((s) => s.roomId === roomId);
+        for (const s of missingShowtimes(plan, inRoom, MOVIES)) {
+          const show = await api('POST', `${CORE}/admin/showtimes`, {
+            ...auth,
+            body: {
+              roomId,
+              movieId: movieIds.get(s.movieTitle),
+              startsAt: s.startsAt,
+              format: s.format,
+              language: s.language,
+            },
+          });
+          ids.push(show.id);
+          stats.showtimes++;
         }
       }
       if (ids.length === 0) continue;
@@ -196,11 +196,10 @@ async function seedTenant(t, existing, adminToken, days, stats) {
       }
     }
   }
-  return { tenant, token, seeded, created };
+  return { tenant, token, seeded };
 }
 
-async function sell(slug, showtimeId, mode, cashierToken, maxPerHold) {
-  const map = await api('GET', `${BOOKING}/showtimes/${showtimeId}/seats`, { tenant: slug });
+async function sell(map, showtimeId, mode, cashierToken, maxPerHold) {
   const idOf = new Map(map.seats.map((s) => [s.label, s.seatId]));
   const layout = {
     seats: map.seats.map((s) => ({ label: s.label, broken: s.status === 'BLOCKED' })),
@@ -260,7 +259,7 @@ async function main() {
     console.log(`✓ ${t.name} (${t.slug})`);
   }
 
-  // Bán mẫu tại quầy, chỉ trên suất vừa tạo ở lần chạy này
+  // Bán mẫu tại quầy trên suất mẫu chưa có ghế nào bán/giữ (theo sơ đồ thật, chạy lại không bán chồng)
   const s = SAMPLE_SALES;
   const own = done.get(s.slug);
   const cinema = own.seeded.find((c) => c.name === s.cinema);
@@ -268,12 +267,13 @@ async function main() {
   const samples = s.picks
     .map(([index, mode, label]) => ({ show: shows.at(index), mode, label }))
     .filter((x) => x.show);
-  const toSell = samples.filter((x) => own.created.has(x.show.id));
-  if (toSell.length) {
-    const cashier = await login(`thu-ngan@${s.slug}.example.com`);
-    const maxPerHold = Math.min(MAX_PER_HOLD, own.tenant.maxSeatsPerHold ?? MAX_PER_HOLD);
-    for (const x of toSell)
-      stats.sold += await sell(s.slug, x.show.id, x.mode, cashier, maxPerHold);
+  const maxPerHold = Math.min(MAX_PER_HOLD, own.tenant.maxSeatsPerHold ?? MAX_PER_HOLD);
+  let cashier;
+  for (const x of samples) {
+    const map = await api('GET', `${BOOKING}/showtimes/${x.show.id}/seats`, { tenant: s.slug });
+    if (!needsSampleSale(map.seats)) continue;
+    cashier ??= await login(`thu-ngan@${s.slug}.example.com`);
+    stats.sold += await sell(map, x.show.id, x.mode, cashier, maxPerHold);
   }
   const avail = samples.length
     ? await api(
