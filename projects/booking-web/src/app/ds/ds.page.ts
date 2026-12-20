@@ -5,6 +5,7 @@ import {
   FieldSuffixDirective, FooterSlotDirective, IconDirective, IconName, ICONS, Rating, RATINGS, SkeletonComponent,
   STATUSES, StatusBadgeComponent, SwitchComponent, TabItem, TabsComponent, ToastComponent, ToastService, Tone,
 } from '@cinema/ui';
+import { DsBrowse } from './ds-browse';
 import { DsSeats } from './ds-seats';
 
 /** Trang xem mọi biến thể component của lib ui, theme tối/sáng. */
@@ -14,6 +15,7 @@ import { DsSeats } from './ds-seats';
     ActionsSlotDirective, AgeRatingComponent, BottomSheetComponent, BrandScopeDirective, ButtonComponent, DialogComponent,
     DrawerComponent, EmptyStateComponent, ErrorStateComponent, FieldComponent, FieldInputDirective, FieldSuffixDirective,
     FooterSlotDirective, IconDirective, SkeletonComponent, StatusBadgeComponent, SwitchComponent, TabsComponent, ToastComponent,
+    DsBrowse,
     DsSeats,
   ],
   templateUrl: './ds.page.html',

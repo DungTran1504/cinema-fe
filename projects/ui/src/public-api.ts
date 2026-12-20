@@ -25,3 +25,7 @@ export * from './lib/toast/toast';
 export * from './lib/toast/toast-region';
 export * from './lib/brand/brand-scope';
 export * from './lib/browse/date-strip';
+export * from './lib/browse/showtime-chip';
+export * from './lib/browse/poster';
+export * from './lib/browse/cinema-logo';
+export * from './lib/browse/movie-card';

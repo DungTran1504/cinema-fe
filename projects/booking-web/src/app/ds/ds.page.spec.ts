@@ -1,4 +1,5 @@
 import { TestBed } from '@angular/core/testing';
+import { provideRouter } from '@angular/router';
 import { DsPage } from './ds.page';
 
 // jsdom không có ResizeObserver (SeatMap dùng để đo khung).
@@ -18,6 +19,7 @@ beforeAll(() => {
 
 describe('DsPage', () => {
   const render = () => {
+    TestBed.configureTestingModule({ providers: [provideRouter([])] });
     const f = TestBed.createComponent(DsPage);
     f.detectChanges();
     return f.nativeElement as HTMLElement;
@@ -36,5 +38,11 @@ describe('DsPage', () => {
     const map = el.querySelector('app-ds-seats .cb-seatmap')!;
     expect(map.querySelector('.cb-seatmap__grid')!.getAttribute('aria-label')).toContain('Phòng 3');
     expect(el.querySelector('app-ds-seats .cb-summary .cb-summary__v')!.textContent).toBe('F7, F8');
+  });
+
+  it('nhóm duyệt phim', () => {
+    const el = render();
+    const need = ['.cb-date-strip', '.cb-showtime', '.cb-poster', '.cb-logo', '.cb-movie'];
+    expect(need.filter((s) => !el.querySelector(s))).toEqual([]);
   });
 });
