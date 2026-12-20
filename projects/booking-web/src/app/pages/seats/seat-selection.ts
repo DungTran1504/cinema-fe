@@ -2,7 +2,7 @@ import { computed, inject, Injectable, signal } from '@angular/core';
 import { ApiError, BookingApi, ServerClock, toApiError } from '@cinema/api-client';
 import { ToastService } from '@cinema/ui';
 import { firstValueFrom } from 'rxjs';
-import { clearHold, loadHold, saveHold, StoredHold } from './hold.store';
+import { clearHold, loadHold, purgeStaleHolds, saveHold, StoredHold } from './hold.store';
 
 export const maxSeatsText = (max: number) => `Bạn chỉ chọn được tối đa ${max} ghế mỗi lượt`;
 
@@ -51,6 +51,7 @@ export class SeatSelection {
   private seq = 0;
 
   init(showtimeId: string, resync: () => void): Promise<void> {
+    purgeStaleHolds((iso) => this.clock.toClientMs(iso));
     const s = this.open(showtimeId, resync);
     this.mineSig.set(new Set());
     this.takenSig.set(new Set());

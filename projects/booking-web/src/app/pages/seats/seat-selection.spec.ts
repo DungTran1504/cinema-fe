@@ -417,6 +417,24 @@ describe('SeatSelection', () => {
     });
   });
 
+  it('init dọn các lượt giữ đã lưu hết hạn lâu hoặc hỏng', async () => {
+    const { sel, resync } = setup();
+    const keep = { holdId: 'h2', holdToken: 't2', expiresAt: EXP };
+    // vừa hết hạn 5 phút: còn trong biên an toàn (giờ máy có thể lệch) nên chưa xoá
+    const recent = { holdId: 'h5', holdToken: 't5', expiresAt: '2026-12-12T12:25:00Z' };
+    saveHold('s2', keep);
+    saveHold('s5', recent);
+    saveHold('s3', { holdId: 'h3', holdToken: 't3', expiresAt: '2026-12-10T12:40:00Z' });
+    localStorage.setItem('cb-hold:s4', '{x');
+    localStorage.setItem('khac', '1');
+    await sel.init('s1', resync);
+    expect(loadHold('s2')).toEqual(keep);
+    expect(loadHold('s5')).toEqual(recent);
+    expect(localStorage.getItem('cb-hold:s3')).toBeNull();
+    expect(localStorage.getItem('cb-hold:s4')).toBeNull();
+    expect(localStorage.getItem('khac')).toBe('1');
+  });
+
   it('Chọn lại', async () => {
     const { sel, ctrl, holdSeats, messages } = setup();
     await holdSeats();
