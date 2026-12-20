@@ -1,5 +1,6 @@
 import {
   afterNextRender,
+  ChangeDetectionStrategy,
   Component,
   computed,
   DestroyRef,
@@ -42,6 +43,7 @@ const NAV_KEYS: string[] = ['ArrowLeft', 'ArrowRight', 'ArrowUp', 'ArrowDown', '
 
 /** Sơ đồ ghế trực tiếp cho 3 chế độ. Chỉ nhận room + state + connection, không tự mở WebSocket. */
 @Component({
+  changeDetection: ChangeDetectionStrategy.OnPush,
   selector: 'cb-seat-map',
   imports: [SeatComponent, SeatLegendComponent, LiveIndicatorComponent, IconDirective],
   styles: ':host { display: contents; }',
@@ -104,8 +106,12 @@ export class SeatMapComponent {
   protected readonly view = computed<View>(() => {
     const n = this.nat();
     if (!n.w) return { k: 1, x: 0, y: 0 };
-    const s = this.viewState() ?? { k: this.fitK(), x: 0, y: 0 };
-    return clampView(s.k, s.x, s.y, n, this.vw(), this.vh());
+    const fitK = this.fitK();
+    const s = this.viewState();
+    // Khung đổi cỡ (xoay máy) thì kẹp lại mức phóng; về đúng fitK thì coi như vừa khung.
+    const k = s ? Math.min(this.maxK(), Math.max(fitK, s.k)) : fitK;
+    if (!s || Math.abs(k - fitK) < 1e-3) return clampView(fitK, 0, 0, n, this.vw(), this.vh());
+    return clampView(k, s.x, s.y, n, this.vw(), this.vh());
   });
   protected readonly zoomed = computed(() => this.view().k > this.fitK() + 1e-3);
   protected readonly transform = computed(() => `translate(${this.view().x}px, ${this.view().y}px) scale(${this.view().k})`);
@@ -361,6 +367,11 @@ export class SeatMapComponent {
   /** Vừa kéo xong thì bỏ cú click đi kèm. */
   private readonly onClickCapture = (e: MouseEvent) => {
     if (!this.dragged) return;
+    // detail 0: click từ bàn phím/trình đọc màn hình, không đi kèm cú kéo nào.
+    if (e.detail === 0) {
+      this.dragged = false;
+      return;
+    }
     e.stopPropagation();
     e.preventDefault();
     this.dragged = false;

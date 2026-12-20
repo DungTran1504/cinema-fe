@@ -1,4 +1,4 @@
-import { Component, computed, input } from '@angular/core';
+import { ChangeDetectionStrategy, Component, computed, input } from '@angular/core';
 import { IconDirective, IconName } from '@cinema/ui';
 import { Connection } from './model';
 
@@ -14,6 +14,7 @@ const LIVE: Record<Connection, { text: string; banner?: string; icon?: IconName 
 
 /** Chỉ báo kết nối trực tiếp: chấm "Trực tiếp", hoặc dải băng khi mất kết nối. */
 @Component({
+  changeDetection: ChangeDetectionStrategy.OnPush,
   selector: 'cb-live-indicator',
   imports: [IconDirective],
   styles: ':host { display: contents; }',

@@ -1,10 +1,11 @@
-import { Component, computed, input } from '@angular/core';
+import { ChangeDetectionStrategy, Component, computed, input } from '@angular/core';
 import { IconDirective, IconName } from '@cinema/ui';
 import { SeatData, SeatMapMode } from './model';
 import { seatAriaLabel } from './room';
 
 /** Một ô ghế: hình trước màu sau. Click/keydown/focus nghe trực tiếp trên thẻ button. */
 @Component({
+  changeDetection: ChangeDetectionStrategy.OnPush,
   // eslint-disable-next-line @angular-eslint/component-selector -- gắn lên thẻ button để giữ ngữ nghĩa
   selector: 'button[cbSeat]',
   imports: [IconDirective],

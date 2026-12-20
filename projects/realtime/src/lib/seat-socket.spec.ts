@@ -246,4 +246,87 @@ describe('SeatSocket', () => {
     expect(feed.connection()).toBe('live');
     expect(FakeSocket.all.length).toBe(1);
   });
+
+  it('có tin nhắn sau sự kiện offline giả thì về live', () => {
+    const { feed, ws } = start();
+    ws().open();
+    ws().message(snapshot(5));
+    window.dispatchEvent(new Event('offline'));
+    expect(feed.connection()).toBe('offline');
+    ws().message({ type: 'pong' });
+    expect(feed.connection()).toBe('live');
+  });
+
+  it('lỗi gắn đúng suất theo thứ tự subscribe', () => {
+    const svc = TestBed.inject(SeatSocket);
+    const f1 = svc.watch('s1');
+    const f2 = svc.watch('s2');
+    const ws = FakeSocket.all[0];
+    ws.open();
+    // Server trả lời lần lượt: subscribe s1 lỗi, subscribe s2 có snapshot.
+    ws.message({ type: 'error', code: 'NOT_FOUND' });
+    expect(f1.error()).toBe('NOT_FOUND');
+    expect(f2.error()).toBeNull();
+    ws.message({ ...snapshot(3), showtimeId: 's2' });
+    expect(f2.connection()).toBe('live');
+    expect(f1.error()).toBe('NOT_FOUND');
+  });
+
+  it('xin lại snapshot bị lỗi thì báo đang kết nối lại tới lần đồng bộ sau', () => {
+    const { feed, ws } = start();
+    ws().open();
+    ws().message(snapshot(5));
+    feed.resync();
+    ws().message({ type: 'error', code: 'UNAVAILABLE' });
+    expect(feed.connection()).toBe('reconnecting');
+    expect(feed.error()).toBe('UNAVAILABLE');
+    vi.advanceTimersByTime(30_000);
+    expect(ws().count(SUB)).toBe(3);
+    ws().message(snapshot(6));
+    expect(feed.connection()).toBe('live');
+    expect(feed.error()).toBeNull();
+  });
+
+  it('resync sau close không subscribe', () => {
+    const svc = TestBed.inject(SeatSocket);
+    const f1 = svc.watch('s1');
+    svc.watch('s2');
+    const ws = FakeSocket.all[0];
+    ws.open();
+    f1.close();
+    f1.resync();
+    expect(ws.count(SUB)).toBe(1);
+  });
+
+  it('tạo WebSocket ném lỗi thì thử lại sau', () => {
+    let fail = true;
+    TestBed.overrideProvider(WEB_SOCKET_FACTORY, {
+      useValue: (url: string) => {
+        if (fail) throw new Error('SecurityError');
+        return new FakeSocket(url) as unknown as WebSocket;
+      },
+    });
+    const svc = TestBed.inject(SeatSocket);
+    const feed = svc.watch('s1');
+    expect(feed.connection()).toBe('reconnecting');
+    fail = false;
+    vi.advanceTimersByTime(500);
+    expect(FakeSocket.all.length).toBe(1);
+  });
+
+  it('đóng hết rồi mở lại thì giãn cách tính lại từ đầu', () => {
+    const svc = TestBed.inject(SeatSocket);
+    const f1 = svc.watch('s1');
+    FakeSocket.all[0].serverClose();
+    vi.advanceTimersByTime(500);
+    FakeSocket.all[1].serverClose();
+    vi.advanceTimersByTime(1000);
+    FakeSocket.all[2].serverClose();
+    f1.close();
+    svc.watch('s1');
+    expect(FakeSocket.all.length).toBe(4);
+    FakeSocket.all[3].serverClose();
+    vi.advanceTimersByTime(500);
+    expect(FakeSocket.all.length).toBe(5);
+  });
 });

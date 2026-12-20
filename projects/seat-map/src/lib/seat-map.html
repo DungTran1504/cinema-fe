@@ -15,6 +15,7 @@
       #vp
       class="cb-seatmap__viewport"
       [class.cb-seatmap__viewport--pan]="mode() === 'customer' && zoomed()"
+      [style.touch-action]="mode() === 'customer' && !zoomed() ? 'pan-y' : null"
       [style.height.px]="vh()"
       (pointerdown)="onPointerDown($event)"
       (pointermove)="onPointerMove($event)"
