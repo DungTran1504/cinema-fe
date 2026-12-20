@@ -1,0 +1,25 @@
+/* Bố cục theo d2-Movie.dc.html (phần không có sẵn trong flow.css). */
+.movie { --fl-min-h: 100dvh; }
+.movie-hero { padding-bottom: var(--space-6); }
+.movie-head { display: flex; flex-wrap: wrap; align-items: flex-end; gap: var(--space-5) var(--space-8); padding-top: var(--space-2); }
+.movie-poster { width: 116px; flex: none; box-shadow: var(--shadow-lg); border-radius: var(--radius-sm); }
+.movie-poster--skel { aspect-ratio: 2 / 3; }
+.movie-info { flex: 1 1 200px; min-width: 0; display: flex; flex-direction: column; gap: 10px; }
+.movie-meta { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-2) var(--space-3); font-size: 14px; line-height: 20px; color: var(--ink-muted); }
+.movie-main { padding-bottom: 40px; }
+.movie-about { display: flex; flex-direction: column; gap: var(--space-5); }
+.movie-desc { color: var(--ink); }
+.movie-dl { grid-template-columns: 104px minmax(0, 1fr); }
+.movie-dl dd { text-align: left; }
+.movie-schedule, .movie-clusters { display: flex; flex-direction: column; gap: var(--space-4); }
+.movie-cluster { display: flex; flex-direction: column; gap: var(--space-4); padding: var(--space-4) var(--space-4) 18px; }
+.movie-cluster__head { display: flex; align-items: flex-start; justify-content: space-between; gap: var(--space-3); }
+.movie-cluster__name { display: flex; flex-direction: column; gap: 2px; }
+.movie-cluster__title { margin: 0; font-size: 16px; line-height: 22px; font-weight: 700; }
+.movie-group { display: flex; flex-direction: column; gap: var(--space-2); }
+.movie-chips { display: flex; flex-wrap: wrap; gap: var(--space-2); }
+.movie-state { padding: 0; }
+
+@container fl (min-width: 960px) {
+  .movie-poster { width: 220px; }
+}

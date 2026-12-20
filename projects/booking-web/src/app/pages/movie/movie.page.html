@@ -1,0 +1,144 @@
+<!-- Không đặt data-theme trên .fl: <html> đã dark, đặt lại sẽ ghi đè màu rạp của applyBrand. -->
+<div class="fl movie">
+  <section class="fl-hero">
+    <div class="fl-backdrop" aria-hidden="true">
+      @if (movie(); as m) {
+        <cb-poster [title]="m.title" [src]="m.posterUrl" />
+      }
+    </div>
+    <div class="fl-fade" aria-hidden="true"></div>
+    <div class="fl-wrap movie-hero">
+      <header class="fl-head">
+        <a class="fl-iconlink" routerLink="/" [queryParams]="{ ngay: dayKey() }" aria-label="Về trang chủ rạp">
+          <svg cbIcon name="chevron-left" [size]="22"></svg>
+        </a>
+        <cb-cinema-logo [name]="tenant()?.name ?? ''" [src]="tenant()?.logoUrl" size="sm" />
+      </header>
+      @if (movie(); as m) {
+        <div class="movie-head">
+          <div class="movie-poster">
+            <cb-poster [title]="m.title" [src]="m.posterUrl" />
+          </div>
+          <div class="movie-info">
+            @if (status()) {
+              <span class="fl-micro">{{ status() }}</span>
+            }
+            <h1 class="fl-display">{{ m.title }}</h1>
+            <div class="movie-meta">
+              <cb-age-rating [rating]="rating()" [showText]="true" />
+              <span>{{ meta() }}</span>
+            </div>
+          </div>
+        </div>
+      } @else if (movieView().kind === 'loading') {
+        <div class="movie-head" aria-busy="true" aria-label="Đang tải phim">
+          <div class="movie-poster movie-poster--skel"><cb-skeleton shape="rect" width="100%" height="100%" radius="var(--radius-sm)" /></div>
+          <div class="movie-info">
+            <cb-skeleton width="40%" />
+            <cb-skeleton width="80%" height="32px" />
+            <cb-skeleton width="60%" />
+          </div>
+        </div>
+      }
+    </div>
+  </section>
+  <main class="fl-wrap movie-main">
+    @switch (movieView().kind) {
+      @case ('notfound') {
+        <div class="fl-card movie-state">
+          <cb-error-state kind="notfound" icon="film" title="Không tìm thấy phim"
+            description="Phim này không còn trên trang bán vé. Bạn xem các phim khác nhé.">
+            <a cbButton cbActions variant="secondary" icon="arrow-left" routerLink="/" [queryParams]="{ ngay: dayKey() }">Về trang chủ rạp</a>
+          </cb-error-state>
+        </div>
+      }
+      @case ('error') {
+        <div class="fl-card movie-state">
+          <cb-error-state [kind]="offline(movieView()) ? 'offline' : 'error'" [showRetry]="true" (retry)="retry()" />
+        </div>
+      }
+      @case ('ready') {
+        <div class="fl-cols fl-cols--side">
+          <div class="movie-about">
+            @if (movie()?.description; as d) {
+              <p class="fl-p movie-desc">{{ d }}</p>
+            }
+            @if (facts().length) {
+              <dl class="fl-dl movie-dl">
+                @for (f of facts(); track f.label) {
+                  <dt>{{ f.label }}</dt>
+                  <dd>{{ f.value }}</dd>
+                }
+              </dl>
+            }
+          </div>
+          <section class="movie-schedule" aria-labelledby="lich">
+            <h2 id="lich" class="fl-h2">Lịch chiếu</h2>
+            <cb-date-strip [dates]="dates()" [value]="day()" (valueChange)="pickDay($event)" label="Chọn ngày chiếu" />
+            @switch (scheduleView().kind) {
+              @case ('loading') {
+                <div class="movie-clusters" aria-busy="true" aria-label="Đang tải lịch chiếu">
+                  @for (i of skeletons; track i) {
+                    <div class="fl-card movie-cluster">
+                      <div class="movie-cluster__name">
+                        <cb-skeleton width="45%" height="20px" />
+                        <cb-skeleton width="60%" />
+                      </div>
+                      <div class="movie-chips">
+                        <cb-skeleton shape="rect" width="88px" height="48px" radius="var(--radius-sm)" />
+                        <cb-skeleton shape="rect" width="88px" height="48px" radius="var(--radius-sm)" />
+                        <cb-skeleton shape="rect" width="88px" height="48px" radius="var(--radius-sm)" />
+                      </div>
+                    </div>
+                  }
+                </div>
+              }
+              @case ('error') {
+                <div class="fl-card movie-state">
+                  <cb-error-state [kind]="offline(scheduleView()) ? 'offline' : 'error'" [showRetry]="true" (retry)="retry()" />
+                </div>
+              }
+              @default {
+                @for (c of clusters(); track c.id) {
+                  <div class="fl-card movie-cluster">
+                    <div class="movie-cluster__head">
+                      <div class="movie-cluster__name">
+                        <h3 class="movie-cluster__title">{{ c.name }}</h3>
+                        @if (c.address) {
+                          <span class="fl-cap">{{ c.address }}</span>
+                        }
+                      </div>
+                    </div>
+                    @for (g of c.groups; track g.label) {
+                      <div class="movie-group" role="group" [attr.aria-label]="g.label">
+                        <span class="fl-micro">{{ g.label }}</span>
+                        <div class="movie-chips">
+                          @for (t of g.times; track t.id ?? t.time) {
+                            @if (bookable(t)) {
+                              <a cbShowtime [routerLink]="t.href" [time]="t.time" [seatsLeft]="t.seatsLeft" [capacity]="t.capacity"
+                                [status]="t.status" [format]="g.label"></a>
+                            } @else {
+                              <button cbShowtime [time]="t.time" [seatsLeft]="t.seatsLeft" [capacity]="t.capacity" [status]="t.status"
+                                [format]="g.label"></button>
+                            }
+                          }
+                        </div>
+                      </div>
+                    }
+                  </div>
+                } @empty {
+                  <div class="fl-card movie-state">
+                    <cb-empty-state icon="calendar-clock" [title]="'Chưa có suất chiếu cho ' + dayFull()"
+                      description="Rạp chưa mở bán lịch chiếu ngày này. Bạn xem ngày khác nhé — lịch thường có trước 3 ngày.">
+                      <button cbButton cbActions variant="secondary" icon="calendar" (click)="pickDay(altDay())">Xem {{ altFull() }}</button>
+                    </cb-empty-state>
+                  </div>
+                }
+              }
+            }
+          </section>
+        </div>
+      }
+    }
+  </main>
+</div>

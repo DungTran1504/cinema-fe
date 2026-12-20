@@ -74,7 +74,23 @@
     - Màu poster và nền mờ đầu trang vẽ theo băm tên phim: API không có `hue/art`, phim seed chưa có ảnh.
     - Chip ngày không khóa trước các ngày không có suất (muốn biết phải gọi lịch cả 7 ngày); bấm vào mới hiện trạng thái trống.
     - Dữ liệu seed khác ảnh (giờ, số ghế, nhóm định dạng, ngày khởi chiếu).
-- [ ] 2 · Chi tiết phim
+- [x] 2 · Chi tiết phim
+  - Chạy trên backend thật: phim từ `/public/movies/{id}`; lịch ngày đang chọn = `/public/cinemas` + `/public/showtimes?cinemaId&date&movieId` từng cụm (song song) + `/booking/showtimes/availability`, tải song song với phim. `?ngay=` giữ trên địa chỉ (hỏng/ngoài 7 ngày ⇒ hôm nay); nút về `/?ngay=<ngày đang xem>`.
+  - Khác nguồn `.dc.html`:
+    - Không đặt `data-theme="dark"` trên `.fl` (cùng lý do màn 1).
+    - "Định dạng" suy từ suất của ngày đang xem (API phim không có); ngày không có suất thì dòng này ẩn. Dòng thông tin rỗng (vd. phim không có diễn viên) bị bỏ.
+    - `id` sai dạng UUID (backend trả 400) cũng hiện "Không tìm thấy phim", không hiện lỗi chung.
+    - Có thêm trạng thái chưa có trong nguồn: đang tải (khung xương đầu trang + 2 thẻ cụm, nhãn "Đang tải lịch chiếu"), ngày không có suất (cùng chữ màn 1), lỗi + Thử lại.
+  - Kiểm bằng Playwright (Mây Xanh, "Hành Tinh Cuối Cùng", ngày mai 21/12 và T3 22/12):
+    - 390×844 và 1440×900 so với `02-chi-tiet-phim.phone/.desktop`: poster 116px / 220px, tiêu đề 28px / 44px, bảng thông tin cột nhãn 104px, cột 360px + lịch chiếu, thẻ cụm và vị trí các khối khớp (lệch ≤ 4px).
+    - Đổi ngày cập nhật `?ngay=`, link về trang chủ và dòng "Định dạng".
+    - Bàn phím: nút về → phân loại tuổi (có chú giải nên nhận Tab) → 7 chip ngày → chip giờ; mọi điểm dừng có vòng focus. Enter trên chip giờ ⇒ `/suat/:id/chon-ghe`.
+    - Tương phản `.fl-micro, .fl-display, .fl-p, .fl-dl dt/dd, .fl-h2, .fl-cap, .cb-rating-desc, .cb-showtime__*, .cb-date__*, .cb-logo__name, .cb-state__*`: 51 phần tử (390 và 1440, 2 cụm), 40 (phim khác), 30 (ngày trống), 3 (không tìm thấy phim), 39 (Hải Đăng, chip ngày màu rạp `#d93b0c`), không phần tử nào dưới ngưỡng.
+    - Không tràn ngang ở 390px; console chỉ có lỗi tải tài nguyên 404/400 của các id cố ý sai.
+  - Chênh lệch còn lại so với ảnh:
+    - Màu poster và nền mờ đầu trang vẽ theo băm tên phim (như màn 1).
+    - Dữ liệu seed khác ảnh: Thủ Đức không có suất ngày thứ Hai nên 21/12 chỉ có 1 cụm (22/12 đủ 2 cụm); 21–22/12 phim này không có suất "Sắp hết/Hết vé/Ngừng bán"; nhóm định dạng xếp theo suất sớm nhất.
+    - Chip ngày không khóa trước các ngày không có suất (như màn 1).
 - [ ] 3 · Chọn ghế (+ đang kết nối lại, rạp Hải Đăng)
 - [ ] 4 · Thông tin & thanh toán
 - [ ] Cổng thanh toán thử nghiệm (payment-mock)
