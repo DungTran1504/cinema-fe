@@ -16,6 +16,7 @@ import {
 } from '@cinema/ui';
 import { firstValueFrom } from 'rxjs';
 import { TenantStore } from '../../core/tenant.store';
+import { OfflineStateComponent } from '../../shared/offline-state';
 import { NO_ACCESS, orderLink, orderStep } from '../../shared/order-step';
 import { loadOrder } from '../../shared/order.store';
 import { PlaceholderPage } from '../placeholder.page';
@@ -40,6 +41,7 @@ type View =
     CinemaLogoComponent,
     EmptyStateComponent,
     ErrorStateComponent,
+    OfflineStateComponent,
     IconDirective,
     PosterComponent,
     SkeletonComponent,

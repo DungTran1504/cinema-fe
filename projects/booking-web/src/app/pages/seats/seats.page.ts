@@ -28,8 +28,11 @@ import {
 import { firstValueFrom } from 'rxjs';
 import { TenantStore } from '../../core/tenant.store';
 import { createLoader, LoadState } from '../../shared/loader';
+import { OfflineStateComponent } from '../../shared/offline-state';
 import { mediaSignal } from '../../shared/media';
 import { availabilityMap, formatLabel, groupShowtimes } from '../../shared/showtimes';
+import { specialText } from '../../shared/special-state';
+import { loadHold } from './hold.store';
 import { maxSeatsText, SeatSelection } from './seat-selection';
 import { liveFromSnapshot, pricesOf, seatState, shownConnection } from './seat-state';
 
@@ -43,7 +46,7 @@ interface Day {
 
 type Chip = ShowtimeChipData & { id: string; href: string; format: string };
 
-type View = { kind: 'loading' } | { kind: 'error'; offline: boolean } | { kind: 'notfound' } | { kind: 'closed' } | { kind: 'ready' };
+type View = { kind: 'loading' } | { kind: 'error'; offline: boolean } | { kind: 'notfound' } | { kind: 'closed' } | { kind: 'soldout' } | { kind: 'ready' };
 
 /** Màn 3 — Chọn ghế: sơ đồ REST trước rồi theo WebSocket, giữ ghế + đồng hồ server, đổi suất trong ngày. */
 @Component({
@@ -61,6 +64,7 @@ type View = { kind: 'loading' } | { kind: 'error'; offline: boolean } | { kind: 
     ErrorStateComponent,
     HoldTimerComponent,
     IconDirective,
+    OfflineStateComponent,
     PosterComponent,
     SeatLegendComponent,
     SeatMapComponent,
@@ -131,6 +135,12 @@ export class SeatsPage {
   protected readonly mineLabels = computed(() => this.mineSeats().map((s) => s.label));
   protected readonly total = computed(() => this.mineSeats().reduce((n, s) => n + s.price, 0));
 
+  /** Hết vé chỉ tính một lần khi sơ đồ REST về (không theo realtime), và chỉ khi trình duyệt này không giữ ghế nào ở suất. */
+  private readonly soldOut = computed(() => {
+    const r = this.rest();
+    return !!r && !loadHold(this.id()) && !r.seats.some((x) => x.status === 'AVAILABLE');
+  });
+
   protected readonly view = computed<View>(() => {
     const states = [this.detailL.state(), this.seatsL.state()];
     const err = states.find((s) => s.status === 'error');
@@ -142,6 +152,7 @@ export class SeatsPage {
     }
     if (states.some((s) => s.status === 'loading')) return { kind: 'loading' };
     if (this.snap()?.salesStatus !== 'ON_SALE' || this.selection.salesClosed()) return { kind: 'closed' };
+    if (this.soldOut()) return { kind: 'soldout' };
     return { kind: 'ready' };
   });
 
@@ -172,6 +183,12 @@ export class SeatsPage {
     return d ? `${this.dayFull()} · ${d.roomName} · ${this.fmt()}` : '';
   });
   protected readonly hint = computed(() => `Chạm vào ghế để giữ · tối đa ${this.maxSeats()} ghế mỗi lượt`);
+  protected readonly soldoutText = computed(() => {
+    const d = this.detail();
+    return specialText('soldout', { time: d ? formatTime(new Date(d.startsAt)) : '', movie: d?.movie.title, cinemaName: d?.cinemaName });
+  });
+  /** Suất khác trong ngày còn ghế và chưa ngừng bán. */
+  protected readonly altChips = computed(() => this.chips().filter((t) => t.id !== this.id() && (t.seatsLeft ?? 0) > 0 && this.bookable(t)));
   protected readonly closedDesc = computed(() => {
     const d = this.detail();
     return d

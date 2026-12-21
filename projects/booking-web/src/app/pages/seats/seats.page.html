@@ -191,6 +191,20 @@
           <a cbButton cbActions variant="primary" size="lg" [routerLink]="backLink()" [queryParams]="backParams()">Xem suất khác</a>
         </cb-empty-state>
       }
+      @case ('soldout') {
+        <cb-empty-state [icon]="soldoutText().icon" [title]="soldoutText().title" [description]="soldoutText().description" />
+        @if (altChips().length) {
+          <div class="seats-alt" role="group" aria-label="Suất khác còn vé hôm nay">
+            <span class="fl-micro">Còn vé hôm nay</span>
+            <div class="seats-alt__row">
+              @for (t of altChips(); track t.id) {
+                <a cbShowtime [routerLink]="t.href" [time]="t.time" [seatsLeft]="t.seatsLeft" [capacity]="t.capacity" [status]="t.status"
+                  [format]="t.format" (click)="switchTo(t, $event)"></a>
+              }
+            </div>
+          </div>
+        }
+      }
       @case ('notfound') {
         <cb-error-state kind="notfound" icon="ticket" title="Không tìm thấy suất chiếu"
           description="Suất này không còn trên trang bán vé. Bạn chọn suất khác nhé.">
@@ -198,7 +212,11 @@
         </cb-error-state>
       }
       @default {
-        <cb-error-state [kind]="offline(view()) ? 'offline' : 'error'" [showRetry]="true" (retry)="retry()" />
+        @if (offline(view())) {
+          <app-offline-state (retry)="retry()" />
+        } @else {
+          <cb-error-state kind="error" [showRetry]="true" (retry)="retry()" />
+        }
       }
     }
   </div>

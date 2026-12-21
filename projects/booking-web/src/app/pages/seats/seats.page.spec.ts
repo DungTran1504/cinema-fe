@@ -8,6 +8,7 @@ import { Connection, SeatSocket, SeatsLive, SnapshotMsg } from '@cinema/realtime
 import { formatVND, ToastService } from '@cinema/ui';
 import { TenantStore } from '../../core/tenant.store';
 import { provideFakeTenant } from '../../core/tenant.store.fake';
+import { saveHold } from './hold.store';
 import { SeatSelection } from './seat-selection';
 import { SeatsPage } from './seats.page';
 
@@ -151,7 +152,7 @@ function setup(id = 's1', maxSeatsPerHold = 8, tenant: Provider = provideFakeTen
     await f.whenStable();
   };
   /** REST suất + sơ đồ, rồi các suất trong ngày + số ghế còn. */
-  const boot = async (d = detail(), s = snap()) => {
+  const boot = async (d = detail(), s = snap(), more: { list?: ShowtimeView[]; avail?: { showtimeId: string; available: number; total: number }[] } = {}) => {
     await settle();
     ctrl.expectOne(`${CORE}/showtimes/${d.id}`).flush(d);
     ctrl.expectOne(`${B}/showtimes/${d.id}/seats`).flush(s);
@@ -161,15 +162,17 @@ function setup(id = 's1', maxSeatsPerHold = 8, tenant: Provider = provideFakeTen
       expect(r.request.params.get('cinemaId')).toBe('c1');
       expect(r.request.params.get('date')).toBe('2026-12-12');
       expect(r.request.params.get('movieId')).toBe('m1');
-      r.flush([day('s0', '2026-12-12T09:30:00Z'), day(d.id, d.startsAt), day('s2', '2026-12-12T14:45:00Z')]);
+      r.flush(more.list ?? [day('s0', '2026-12-12T09:30:00Z'), day(d.id, d.startsAt), day('s2', '2026-12-12T14:45:00Z')]);
     }
     await settle();
     for (const r of ctrl.match((r) => r.url === `${B}/showtimes/availability`))
-      r.flush([
-        { showtimeId: 's0', available: 0, total: 200 },
-        { showtimeId: d.id, available: 100, total: 200 },
-        { showtimeId: 's2', available: 180, total: 200 },
-      ]);
+      r.flush(
+        more.avail ?? [
+          { showtimeId: 's0', available: 0, total: 200 },
+          { showtimeId: d.id, available: 100, total: 200 },
+          { showtimeId: 's2', available: 180, total: 200 },
+        ],
+      );
     await settle();
   };
   /** Feed đã có snapshot WebSocket và đang trực tiếp. */
@@ -365,6 +368,75 @@ describe('SeatsPage', () => {
     expect(text(other)).toBe('Xem suất khác');
     expect(other.getAttribute('href')).toBe('/phim/m1?ngay=2026-12-12');
     expect(el.querySelector('.cb-seatmap')).toBeNull();
+  });
+
+  describe('hết vé', () => {
+    const soldSeats = () => snap().seats.map((x) => ({ ...x, status: 'SOLD' }));
+    const more = {
+      list: [day('s1', '2026-12-12T12:30:00Z'), day('s2', '2026-12-12T14:45:00Z'), day('s3', '2026-12-12T15:30:00Z')],
+      avail: [
+        { showtimeId: 's1', available: 0, total: 3 },
+        { showtimeId: 's2', available: 50, total: 200 },
+        { showtimeId: 's3', available: 0, total: 200 },
+      ],
+    };
+
+    it('hết vé kèm suất khác còn vé', async () => {
+      const { el, boot } = setup();
+      await boot(detail(), snap({ seats: soldSeats() }), more);
+      expect(text(el.querySelector('.cb-state__title'))).toBe('Suất 19:30 đã hết vé');
+      expect(text(el.querySelector('.cb-state__desc'))).toBe('Hành Tinh Cuối Cùng · Mây Xanh Quận 1 không còn ghế trống ở suất này.');
+      const group = el.querySelector('.seats-state [role="group"][aria-label="Suất khác còn vé hôm nay"]')!;
+      expect(text(group.querySelector('.fl-micro'))).toBe('Còn vé hôm nay');
+      const chips = [...group.querySelectorAll('a.cb-showtime')];
+      expect(chips).toHaveLength(1);
+      expect(chips[0].getAttribute('href')).toBe('/suat/s2/chon-ghe');
+      expect(el.querySelector('.cb-seatmap')).toBeNull();
+    });
+
+    it('không có suất nào khác còn vé thì không có nhóm', async () => {
+      const { el, boot } = setup();
+      await boot(detail(), snap({ seats: soldSeats() }), { avail: [{ showtimeId: 's2', available: 0, total: 200 }] });
+      expect(text(el.querySelector('.cb-state__title'))).toBe('Suất 19:30 đã hết vé');
+      expect(el.querySelector('[aria-label="Suất khác còn vé hôm nay"]')).toBeNull();
+    });
+
+    it('hết vé nhưng còn lượt giữ của mình', async () => {
+      saveHold('s1', { holdId: 'h1', holdToken: 't1', expiresAt: '2026-12-12T11:07:00Z' });
+      const { el, boot } = setup();
+      await boot(detail(), snap({ seats: soldSeats().map((x) => (x.seatId === 'a1' ? { ...x, status: 'HELD', heldBy: 'ONLINE' } : x)) }), more);
+      expect(el.querySelector('.cb-seatmap')).not.toBeNull();
+      expect(el.textContent).not.toContain('đã hết vé');
+    });
+
+    it('ngừng bán ưu tiên hơn hết vé', async () => {
+      const { el, boot } = setup();
+      await boot(detail(), snap({ salesStatus: 'CLOSED', seats: soldSeats() }), more);
+      expect(text(el.querySelector('.cb-state__title'))).toBe('Suất này đã ngừng bán vé online');
+    });
+  });
+
+  it('mất mạng thì Thử lại tải lại sơ đồ', async () => {
+    const { el, ctrl, settle } = setup();
+    await settle();
+    ctrl.expectOne(`${CORE}/showtimes/s1`).error(new ProgressEvent('error'), { status: 0 });
+    ctrl.expectOne(`${B}/showtimes/s1/seats`).error(new ProgressEvent('error'), { status: 0 });
+    await settle();
+    expect(el.querySelector('app-offline-state')).not.toBeNull();
+    expect(text(el.querySelector('.cb-state__title'))).toBe('Mất kết nối mạng');
+    [...el.querySelectorAll<HTMLButtonElement>('.cb-state button')].find((b) => text(b) === 'Thử lại')!.click();
+    await settle();
+    ctrl.expectOne(`${B}/showtimes/s1/seats`);
+  });
+
+  it('lỗi khác thì vẫn là lỗi chung', async () => {
+    const { el, ctrl, settle } = setup();
+    await settle();
+    ctrl.expectOne(`${CORE}/showtimes/s1`).flush({ code: 'X', message: 'x', details: {} }, { status: 500, statusText: 'Err' });
+    ctrl.expectOne(`${B}/showtimes/s1/seats`).flush(snap());
+    await settle();
+    expect(el.querySelector('app-offline-state')).toBeNull();
+    expect(text(el.querySelector('.cb-state__title'))).toBe('Không tải được dữ liệu');
   });
 
   it('không tìm thấy suất', async () => {

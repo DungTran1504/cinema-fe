@@ -152,7 +152,7 @@ describe('TicketPage', () => {
     await settle();
     ctrl.expectOne(URL).error(new ProgressEvent('error'), { status: 0 });
     await settle();
-    expect(el.querySelector('cb-error-state')).not.toBeNull();
+    expect(el.querySelector('app-offline-state')).not.toBeNull();
     button('Thử lại')!.click();
     await settle();
     ctrl.expectOne(URL).flush(paidOrder());

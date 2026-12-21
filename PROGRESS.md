@@ -163,7 +163,10 @@
   - [x] Phần rạp: không tìm thấy rạp, tạm ngưng bán online (`SpecialPage`, 390 và 1440 khớp ảnh thiết kế).
     - Tắt bán online ⇒ màn 1–4 (route `data.sales`) hiện trang tạm ngưng, giữ nguyên địa chỉ; `tra-cuu`, `don/:id/*` không bị chặn. Giữ ghế / tạo đơn bị `ONLINE_SALES_PAUSED` ⇒ đặt cờ tắt + chuyển trang.
     - Trang tạm ngưng bỏ nút về (trang chủ cũng đang tạm ngưng); rạp bị nền tảng khóa dùng chung khung nhưng không có tra cứu (mọi API công khai 403).
-    - Còn lại: suất hết vé, suất ngừng bán (bổ sung), lỗi mạng.
+  - [x] Ngừng bán, hết vé, lỗi mạng (màn chọn ghế, thanh toán, vé; 390 khớp ảnh thiết kế).
+    - Hết vé: tính một lần khi sơ đồ REST về (không nhảy qua lại theo realtime), chỉ khi trình duyệt không giữ ghế nào ở suất; kèm nhóm `Còn vé hôm nay` (suất khác còn ghế, chưa ngừng bán). Ngừng bán ưu tiên hơn hết vé.
+    - Ngừng bán, hết vé giữ đầu trang phim + hàng chip (khác ảnh: ảnh không có đầu trang phim).
+    - Lỗi mạng: `OfflineStateComponent` với nút `Thử lại` chính, dùng ở màn 3, 4, 6; lỗi khác giữ thẻ lỗi chung.
 
 ## Bước 5 — Quầy và cửa phòng chiếu
 - [ ] Bán tại quầy 1366×768 và 1920×1080 (tiền mặt, thẻ, đã thanh toán)

@@ -27,6 +27,7 @@ import {
 import { firstValueFrom } from 'rxjs';
 import { TenantStore } from '../../core/tenant.store';
 import { createLoader, LoadState } from '../../shared/loader';
+import { OfflineStateComponent } from '../../shared/offline-state';
 import { orderLink, orderStep } from '../../shared/order-step';
 import { findOrderByHold, purgeStaleOrders, saveOrder } from '../../shared/order.store';
 import { REDIRECT } from '../../shared/redirect';
@@ -59,6 +60,7 @@ const LOST = ['HOLD_EXPIRED', 'HOLD_NOT_FOUND', 'HOLD_FORBIDDEN'];
     DialogComponent,
     EmptyStateComponent,
     ErrorStateComponent,
+    OfflineStateComponent,
     FieldComponent,
     FieldInputDirective,
     HoldTimerComponent,

@@ -310,6 +310,19 @@ describe('CheckoutPage', () => {
     expect(el.querySelector('#checkout-form')).toBeNull();
   });
 
+  it('mất mạng thì Thử lại tải lại', async () => {
+    const { el, ctrl, settle } = setup();
+    await settle();
+    ctrl.expectOne(`${CORE}/showtimes/s1`).error(new ProgressEvent('error'), { status: 0 });
+    ctrl.expectOne(`${B}/showtimes/s1/seats`).flush(snap());
+    ctrl.expectOne((r) => r.method === 'GET' && r.url === `${B}/holds/h1`).flush(hold());
+    await settle();
+    expect(el.querySelector('app-offline-state')).not.toBeNull();
+    [...el.querySelectorAll<HTMLButtonElement>('.cb-state button')].find((b) => b.textContent!.trim() === 'Thử lại')!.click();
+    await settle();
+    ctrl.expectOne(`${CORE}/showtimes/s1`);
+  });
+
   it('lượt giữ hết hạn', async () => {
     const { el, boot } = setup();
     await boot(hold({ status: 'EXPIRED' }));
