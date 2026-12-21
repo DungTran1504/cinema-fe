@@ -128,7 +128,13 @@
 - [x] 5 · Đang xác nhận (+ quá 30 giây) (bước 4b)
   - `/don/:id/xac-nhan`: đọc `cb-order:<mã đơn>` (không có ⇒ `Không mở được đơn trên trình duyệt này` + `Tra cứu vé`), `OrderPoller` hỏi `GET /orders/:id` mỗi 2 giây, quá 30 giây đổi lời (`Thanh toán đang được xác nhận` + nút `Tra cứu vé bằng mã đơn` → `/tra-cuu?ma=<mã>`) và giãn 5 giây; không chồng lời gọi; tab ẩn thì dừng, hiện lại hỏi ngay; lỗi mạng im lặng hỏi tiếp; 403/404 dừng. `PAID`/`PAID_NO_SEAT`/`REFUNDED` ⇒ `/ve`, `CANCELLED`/`EXPIRED` ⇒ `/that-bai` (thay lịch sử). Thẻ là `section role=status` (bản mẫu là link mô phỏng).
   - Kiểm bằng Playwright (đơn thật chờ trả): 390 + 1440 khớp `05-dang-xac-nhan.phone/.desktop`, 31 giây sau khớp `05-dang-xac-nhan.qua-30-giay.phone` (16 lần hỏi trong ~31 giây). Cổng `Thanh toán thành công` ⇒ màn 5 ⇒ `/ve` sau ~2,4 giây; `Thanh toán thất bại` ⇒ `/that-bai` (trang tạm 4c). Chữ dùng cùng token với màn 4 (tương phản đã đo ≥ 8).
-- [ ] 6 · Vé điện tử
+- [x] 6 · Vé điện tử (bước 4b)
+  - `/don/:id/ve`: đọc `cb-order:<mã đơn>` (không có hoặc 403/404 ⇒ `Không mở được đơn trên trình duyệt này` + `Tra cứu vé`), `GET /orders/:id` một lần. `PAID` ⇒ vé; chờ trả ⇒ `/xac-nhan`, hủy/hết hạn ⇒ `/that-bai` (thay lịch sử); `PAID_NO_SEAT`/`REFUNDED` ⇒ trang tạm `Không giữ được ghế` (màn 8 ở 4c). Mất mạng ⇒ `cb-error-state` offline + Thử lại. Đang tải ⇒ khung xương thẻ vé.
+  - Gộp (mặc định): 1 QR cho cả đơn (`order.qr`). Từ 2 vé có nút tách ⇒ mỗi ghế một thẻ (`ticket.qr`, giá từng ghế, chấm trang) trong dải cuộn ngang `scroll-snap`, `role=region` có focus, cuộn bằng phím mũi tên. Chữ tự đặt (thiết kế không có): `Mỗi vé một mã QR cho từng ghế — lướt ngang để xem từng vé.`, `Cả nhóm vào cùng lúc?` + `Gộp thành 1 mã`; lưu lỗi ⇒ toast `Không lưu được vé. Bạn chụp màn hình vé thay thế nhé.`
+  - `Lưu vé` ⇒ ảnh PNG 720 px nền trắng chữ đen (rạp, phim · phân loại, định dạng, ghế, ngày · giờ, phòng, tổng tiền, mã đơn + QR, ô QR đúng số nguyên điểm ảnh để mép sắc), tên `ve-<mã>.png` hoặc `ve-<mã>-<ghế>.png` khi tách.
+  - Suất mở bán trước bản vá (không có định dạng/phân loại/poster): thẻ bỏ các dòng đó, nền poster vẽ theo tên phim, không lộ `null`.
+  - Kiểm bằng Playwright (đơn thật đã trả, suất 27/12 mở sau bản vá; thêm 1 đơn 1 ghế và 1 đơn ở suất cũ): 390 + 1440 khớp `06-ve-dien-tu.phone/.desktop` (khác dữ liệu, màu nền theo poster). Tách ⇒ 2 thẻ, phím → sang vé 2, chấm đúng; gộp lại ⇒ 1 thẻ. Tải `ve-9PUUA8UA.png` / `ve-9PUUA8UA-A2.png`: ~60 KB, chữ ký PNG đúng, đủ dòng + QR. Tương phản thấp nhất 7,14. Không tràn ngang ở 390.
+  - Chưa làm: "tăng độ sáng màn hình khi mở vé" (web không điều khiển được độ sáng); giải mã QR thật kiểm ở bước 5 (Soát vé). QR vẽ bằng `qrcode-generator` 2.0.4.
 - [ ] 7 · Thanh toán thất bại / đã hủy
 - [ ] 8 · Không giữ được ghế
 - [ ] 9 · Tra cứu vé

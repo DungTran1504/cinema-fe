@@ -16,7 +16,7 @@ export const routes: Routes = [
       { path: 'suat/:id/chon-ghe', loadComponent: () => import('./pages/seats/seats.page').then((m) => m.SeatsPage) },
       { path: 'suat/:id/thanh-toan', loadComponent: () => import('./pages/checkout/checkout.page').then((m) => m.CheckoutPage) },
       { path: 'don/:id/xac-nhan', loadComponent: () => import('./pages/confirm/confirm.page').then((m) => m.ConfirmPage) },
-      { path: 'don/:id/ve', loadComponent: placeholder, data: { kind: 'todo', title: 'Vé điện tử', step: '4b' } },
+      { path: 'don/:id/ve', loadComponent: () => import('./pages/ticket/ticket.page').then((m) => m.TicketPage) },
       { path: 'don/:id/that-bai', loadComponent: placeholder, data: { kind: 'todo', title: 'Thanh toán không thành công', step: '4c' } },
       { path: 'tra-cuu', loadComponent: placeholder, data: { kind: 'todo', title: 'Tra cứu vé', step: '4c' } },
       { path: '**', redirectTo: '' },

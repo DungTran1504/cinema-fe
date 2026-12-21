@@ -27,10 +27,16 @@ describe('routes', () => {
     expect(await r.loadComponent!()).toBe(ConfirmPage);
   });
 
+  it('màn 6 Vé điện tử', async () => {
+    const group = routes.find((r) => r.path === '' && r.children)!;
+    const r = group.children!.find((c) => c.path === 'don/:id/ve')!;
+    const { TicketPage } = await import('./pages/ticket/ticket.page');
+    expect(await r.loadComponent!()).toBe(TicketPage);
+  });
+
   it('route đơn hàng (trang tạm của bước sau)', () => {
     const group = routes.find((r) => r.path === '' && r.children)!;
     const child = (p: string) => group.children!.find((r) => r.path === p)!;
-    expect(child('don/:id/ve').data).toEqual({ kind: 'todo', title: 'Vé điện tử', step: '4b' });
     expect(child('don/:id/that-bai').data).toEqual({ kind: 'todo', title: 'Thanh toán không thành công', step: '4c' });
   });
 });
