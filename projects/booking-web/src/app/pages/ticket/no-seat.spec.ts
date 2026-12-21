@@ -4,6 +4,7 @@ import { TestBed } from '@angular/core/testing';
 import { provideRouter, Router } from '@angular/router';
 import { OrderView } from '@cinema/api-client';
 import { provideFakeTenant } from '../../core/tenant.store.fake';
+import { saveOrder } from '../../shared/order.store';
 import { saveHold, loadHold } from '../seats/hold.store';
 import { NoSeatComponent, refundedText } from './no-seat';
 import { paidOrder } from './ticket.fixture';
@@ -39,6 +40,7 @@ describe('NoSeatComponent', () => {
   const showtime = { id: 's1', movie: { id: 'm1' }, cinemaId: 'c1', startsAt: '2026-12-12T12:30:00Z' };
 
   it('đã hoàn tiền', async () => {
+    saveOrder({ orderId: 'o1', holdId: 'h1', holdToken: 't1', showtimeId: 's1', startsAt: '2026-12-12T12:30:00Z' });
     const { el, ctrl, settle, link } = setup({});
     await settle();
     ctrl.expectOne(SHOWTIME).flush(showtime);
@@ -61,6 +63,18 @@ describe('NoSeatComponent', () => {
     vi.spyOn(TestBed.inject(Router), 'navigateByUrl').mockResolvedValue(true);
     again.click();
     expect(loadHold('s1')).toBeNull();
+  });
+
+  it('Chọn lại ghế không xoá lượt giữ khác của suất', async () => {
+    saveOrder({ orderId: 'o1', holdId: 'h1', holdToken: 't1', showtimeId: 's1', startsAt: '2026-12-12T12:30:00Z' });
+    const { ctrl, settle, link } = setup({});
+    await settle();
+    ctrl.expectOne(SHOWTIME).flush(showtime);
+    await settle();
+    saveHold('s1', { holdId: 'h2', holdToken: 't2', expiresAt: '2026-12-12T12:00:00Z' });
+    vi.spyOn(TestBed.inject(Router), 'navigateByUrl').mockResolvedValue(true);
+    link('Chọn lại ghế suất này')!.click();
+    expect(loadHold('s1')?.holdId).toBe('h2');
   });
 
   it('đang hoàn tiền', async () => {

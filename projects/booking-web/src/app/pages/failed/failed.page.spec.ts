@@ -181,6 +181,33 @@ describe('FailedPage', () => {
     expect(loadHold('s1')).toBeNull();
   });
 
+  describe('cb-hold của suất đang là lượt giữ khác', () => {
+    const H2 = { holdId: 'h2', holdToken: 't2', expiresAt: '2026-12-12T11:09:00Z' };
+
+    it('không xoá lượt giữ mới của suất khi đơn đang xem thuộc lượt giữ cũ', async () => {
+      const { boot } = setup();
+      saveHold('s1', H2);
+      await boot(order(), hold({ status: 'EXPIRED' }));
+      expect(loadHold('s1')).toEqual(H2);
+    });
+
+    it('lượt giữ của đơn còn ACTIVE không ghi đè lượt giữ khác còn hạn', async () => {
+      const { boot } = setup();
+      saveHold('s1', H2);
+      await boot();
+      expect(loadHold('s1')).toEqual(H2);
+    });
+
+    it('hết giờ ngay trên trang không xoá lượt giữ khác', async () => {
+      const { boot, f } = setup();
+      await boot();
+      saveHold('s1', H2);
+      f.debugElement.query((d) => d.name === 'cb-hold-timer').triggerEventHandler('expire', undefined);
+      await f.whenStable();
+      expect(loadHold('s1')).toEqual(H2);
+    });
+  });
+
   it('về từ bfcache thì tải lại', async () => {
     const { boot, settle, getOrder } = setup();
     await boot();

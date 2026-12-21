@@ -604,10 +604,41 @@ describe('SeatSelection — đơn chờ trả của lượt giữ', () => {
     await settle();
     fail(ctrl.expectOne(`${B}/orders/o1/cancel`), apiErr(409, 'ORDER_NOT_PENDING'));
     await settle();
+    ctrl.expectOne((r) => r.method === 'GET' && r.url === `${B}/orders/o1`).flush(order('CANCELLED'));
+    await settle();
     ctrl.expectOne((r) => r.method === 'GET' && r.url === `${B}/holds/h1`).flush(hold(['f7', 'f8'], { holdToken: null }));
     await p;
     expect(sel.pendingOrder()).toBeUndefined();
     expect(sel.mine()).toEqual(new Set(['f7', 'f8']));
+  });
+
+  it('đơn đã trả trước khi hủy', async () => {
+    const { sel, ctrl, toast } = await pendingSetup();
+    const p = sel.cancelPending();
+    await settle();
+    fail(ctrl.expectOne(`${B}/orders/o1/cancel`), apiErr(409, 'ORDER_NOT_PENDING'));
+    await settle();
+    ctrl.expectOne((r) => r.method === 'GET' && r.url === `${B}/orders/o1`).flush(order('PAID'));
+    expect(await p).toBe('paid');
+    expect(sel.pendingOrder()).toBeDefined();
+    expect(loadHold('s1')).not.toBeNull();
+    expect(toast.toasts()).toEqual([]);
+  });
+
+  it('hủy khi lượt giữ đã hết hạn thì bấm ghế tạo lượt giữ mới', async () => {
+    const { sel, ctrl } = await pendingSetup();
+    const p = sel.cancelPending();
+    await settle();
+    ctrl.expectOne(`${B}/orders/o1/cancel`).flush(order('CANCELLED'));
+    await settle();
+    ctrl.expectOne((r) => r.method === 'GET' && r.url === `${B}/holds/h1`).flush(hold(['f7', 'f8'], { holdToken: null, status: 'EXPIRED' }));
+    expect(await p).toBe('cancelled');
+    expect(loadHold('s1')).toBeNull();
+    const t = sel.toggle(A1, true);
+    await settle();
+    ctrl.expectNone((r) => r.url === `${B}/holds/h1/seats`);
+    ctrl.expectOne((r) => r.method === 'POST' && r.url === `${B}/holds`).flush(hold(['a1'], { holdId: 'h2', holdToken: 't2' }));
+    await t;
   });
 
   it('cổng bận khi hủy', async () => {

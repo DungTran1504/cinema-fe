@@ -4,7 +4,8 @@ import { CatalogApi, OrderView, toApiError } from '@cinema/api-client';
 import { ButtonComponent, CinemaLogoComponent, formatDateKey, formatTime, formatVND, IconDirective, StatusBadgeComponent, vnDateKey } from '@cinema/ui';
 import { firstValueFrom } from 'rxjs';
 import { TenantStore } from '../../core/tenant.store';
-import { clearHold } from '../seats/hold.store';
+import { loadOrder } from '../../shared/order.store';
+import { clearHoldOf } from '../seats/hold.store';
 
 /** "19:24 · 12/12/2026" theo giờ Việt Nam. */
 export function refundedText(iso: string): string {
@@ -50,7 +51,8 @@ export class NoSeatComponent {
   }
 
   protected again(): void {
-    clearHold(this.order().showtime.id);
+    // Chỉ xoá lượt giữ của chính đơn này; lượt giữ khác của suất (mới hơn) giữ nguyên.
+    clearHoldOf(this.order().showtime.id, loadOrder(this.order().id)?.holdId);
   }
 
   private async loadShowtime(id: string): Promise<void> {

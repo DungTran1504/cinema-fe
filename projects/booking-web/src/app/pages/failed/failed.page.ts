@@ -8,7 +8,7 @@ import { TenantStore } from '../../core/tenant.store';
 import { OfflineStateComponent } from '../../shared/offline-state';
 import { NO_ACCESS, orderLink, orderStep } from '../../shared/order-step';
 import { latestOrderId, loadOrder, saveOrder } from '../../shared/order.store';
-import { clearHold, saveHold } from '../seats/hold.store';
+import { clearHoldOf, loadHold, saveHold, StoredHold } from '../seats/hold.store';
 import { FAIL_TEXT, failReason } from './failed.model';
 
 type View =
@@ -94,7 +94,7 @@ export class FailedPage {
   protected onExpire(): void {
     const o = this.order();
     if (!o) return;
-    clearHold(o.showtime.id);
+    clearHoldOf(o.showtime.id, loadOrder(o.id)?.holdId);
     this.view.set({ kind: 'ready', order: o, heldUntil: null });
   }
 
@@ -133,11 +133,11 @@ export class FailedPage {
     } catch (e) {
       const err = toApiError(e);
       if (err.status !== 403 && err.status !== 404) throw err;
-      clearHold(sid);
+      clearHoldOf(sid, holdId);
       return null;
     }
     if (h.status === 'ACTIVE') {
-      saveHold(sid, { holdId, holdToken: token, expiresAt: h.expiresAt });
+      this.saveHoldIfFree(sid, { holdId, holdToken: token, expiresAt: h.expiresAt });
       return this.clock.toClientMs(h.expiresAt);
     }
     const newer = h.status === 'CONVERTED' ? latestOrderId(h, holdId) : null;
@@ -147,14 +147,21 @@ export class FailedPage {
       saveOrder({ orderId: n.id, holdId, holdToken: token, showtimeId: sid, startsAt });
       const step = orderStep(n.status);
       if (step === 'wait') {
-        saveHold(sid, { holdId, holdToken: token, expiresAt: h.expiresAt });
+        this.saveHoldIfFree(sid, { holdId, holdToken: token, expiresAt: h.expiresAt });
         void this.router.navigate(['/suat', sid, 'thanh-toan'], { replaceUrl: true });
       } else {
         void this.router.navigate(orderLink(n.id, step), { replaceUrl: true });
       }
       return undefined;
     }
-    clearHold(sid);
+    clearHoldOf(sid, holdId);
     return null;
+  }
+
+  /** Không ghi đè lượt giữ khác của suất nếu nó còn hạn. */
+  private saveHoldIfFree(sid: string, h: StoredHold): void {
+    const cur = loadHold(sid);
+    if (cur && cur.holdId !== h.holdId && this.clock.toClientMs(cur.expiresAt) > Date.now()) return;
+    saveHold(sid, h);
   }
 }

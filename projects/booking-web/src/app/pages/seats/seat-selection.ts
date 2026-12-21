@@ -127,13 +127,26 @@ export class SeatSelection {
         if (s === this.session) this.toast.show({ tone: 'danger', message: err.message });
         return 'failed';
       }
+      // Không còn chờ trả: có thể webhook đã áp SUCCESS; đã trả thì để màn sang xác nhận, đừng báo như đã hủy.
+      if (await this.isPaid(p.orderId, h.holdToken)) return 'paid';
     } finally {
       this.cancellingSig.set(false);
     }
     if (s !== this.session) return 'cancelled';
     this.pendingOrderSig.set(undefined);
+    // Bỏ lượt giữ cũ trong phiên: nếu restore thấy nó đã hết hạn thì ghế bấm đầu tiên phải tạo lượt mới.
+    s.hold = undefined;
+    s.held = new Set();
     await this.enqueue(s, () => this.restore(s));
     return 'cancelled';
+  }
+
+  private async isPaid(orderId: string, token: string): Promise<boolean> {
+    try {
+      return orderStep((await firstValueFrom(this.api.getOrder(orderId, token))).status) === 'ticket';
+    } catch {
+      return false;
+    }
   }
 
   reset(): Promise<void> {
