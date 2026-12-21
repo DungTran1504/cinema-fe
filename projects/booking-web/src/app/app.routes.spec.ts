@@ -12,4 +12,11 @@ describe('routes', () => {
     expect(paths).toEqual(expect.arrayContaining(['', 'phim/:id', 'suat/:id/chon-ghe', 'suat/:id/thanh-toan', 'tra-cuu', '**']));
     for (const p of ['khong-tim-thay-rap', 'rap-tam-ngung']) expect(routes.find((r) => r.path === p)).toBeDefined();
   });
+
+  it('route đơn hàng (trang tạm của bước sau)', () => {
+    const group = routes.find((r) => r.path === '' && r.children)!;
+    const child = (p: string) => group.children!.find((r) => r.path === p)!;
+    expect(child('don/:id/ve').data).toEqual({ kind: 'todo', title: 'Vé điện tử', step: '4b' });
+    expect(child('don/:id/that-bai').data).toEqual({ kind: 'todo', title: 'Thanh toán không thành công', step: '4c' });
+  });
 });

@@ -4,6 +4,7 @@ import { TestBed } from '@angular/core/testing';
 import { BookingApi } from './booking.api';
 import { CatalogApi } from './catalog.api';
 import { ApiError } from './errors';
+import { CreateOrderRequest, OrderView } from './models';
 import { TENANT_SLUG, tenantInterceptor } from './tenant';
 
 function setup() {
@@ -91,5 +92,73 @@ describe('CatalogApi, BookingApi', () => {
     ctrl.expectOne((r) => r.method === 'DELETE' && r.url === '/api/v1/booking/holds/h%3F1');
     booking.getHold('h#1', 't1').subscribe();
     ctrl.expectOne((r) => r.method === 'GET' && r.url === '/api/v1/booking/holds/h%231');
+  });
+});
+
+const ORDER: OrderView = {
+  id: 'o1', code: 'MX7K3Q9P', status: 'PENDING_PAYMENT', channel: 'ONLINE', cinemaId: 'c1', amount: 190000, paymentMethod: 'ONLINE',
+  paymentId: 'PM1', payUrl: 'http://localhost:18084/pay/PM1', paymentExpiresAt: '2026-12-12T12:45:00Z', createdAt: '2026-12-12T12:30:00Z',
+  paidAt: null, customerName: 'Nguyễn Minh Anh', phone: '0912345678', email: null,
+  showtime: { id: 's1', movieTitle: 'Hành Tinh Cuối Cùng', cinemaName: 'Mây Xanh Quận 1', roomName: 'Phòng 3', startsAt: '2026-12-12T12:30:00Z',
+    format: '2D', language: 'SUB', ageRating: 'T13', posterUrl: null },
+  seats: [{ seatId: 'f7', label: 'F7', price: 95000, type: 'VIP' }], tickets: [], qr: null,
+};
+
+describe('BookingApi đơn hàng', () => {
+  afterEach(() => vi.useRealTimers());
+
+  it('createOrder gửi token và body', () => {
+    const { booking, ctrl } = setup();
+    const req: CreateOrderRequest = { holdId: 'h1', customerName: 'A', phone: '0912345678', email: null, returnUrl: 'http://x/don/{orderId}/xac-nhan' };
+    let got: OrderView | undefined;
+    booking.createOrder(req, 't1').subscribe((o) => (got = o));
+    const c = ctrl.expectOne('/api/v1/booking/orders');
+    expect(c.request.method).toBe('POST');
+    expect(c.request.headers.get('X-Hold-Token')).toBe('t1');
+    expect(c.request.body).toEqual(req);
+    c.flush(ORDER);
+    expect(got).toEqual(ORDER);
+  });
+
+  it('getOrder mã hoá id', () => {
+    const { booking, ctrl } = setup();
+    booking.getOrder('a/b', 't1').subscribe();
+    const g = ctrl.expectOne((r) => r.method === 'GET' && r.url === '/api/v1/booking/orders/a%2Fb');
+    expect(g.request.headers.get('X-Hold-Token')).toBe('t1');
+  });
+
+  it('createOrder treo quá 20 giây thành NETWORK', () => {
+    vi.useFakeTimers();
+    const { booking, ctrl } = setup();
+    let err: unknown;
+    booking.createOrder({ holdId: 'h1', customerName: 'A', phone: '0912345678', email: null, returnUrl: 'r' }, 't1').subscribe({ error: (e) => (err = e) });
+    ctrl.expectOne('/api/v1/booking/orders');
+    vi.advanceTimersByTime(19_999);
+    expect(err).toBeUndefined();
+    vi.advanceTimersByTime(2);
+    expect(err).toBeInstanceOf(ApiError);
+    expect((err as ApiError).code).toBe('NETWORK');
+  });
+
+  it('getOrder treo quá 10 giây thành NETWORK', () => {
+    vi.useFakeTimers();
+    const { booking, ctrl } = setup();
+    let err: unknown;
+    booking.getOrder('o1', 't1').subscribe({ error: (e) => (err = e) });
+    ctrl.expectOne('/api/v1/booking/orders/o1');
+    vi.advanceTimersByTime(10_001);
+    expect((err as ApiError).code).toBe('NETWORK');
+  });
+
+  it('409 ORDER_PAYMENT_PENDING giữ mã lỗi', () => {
+    const { booking, ctrl } = setup();
+    let err: unknown;
+    booking.createOrder({ holdId: 'h1', customerName: 'A', phone: '0912345678', email: null, returnUrl: 'r' }, 't1').subscribe({ error: (e) => (err = e) });
+    ctrl.expectOne('/api/v1/booking/orders').flush(
+      { code: 'ORDER_PAYMENT_PENDING', message: 'Đơn đang tạo thanh toán, vui lòng thử lại sau giây lát', details: {} },
+      { status: 409, statusText: 'Conflict' },
+    );
+    expect((err as ApiError).code).toBe('ORDER_PAYMENT_PENDING');
+    expect((err as ApiError).message).toBe('Đơn đang tạo thanh toán, vui lòng thử lại sau giây lát');
   });
 });
