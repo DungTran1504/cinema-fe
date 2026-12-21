@@ -284,8 +284,7 @@ export class CheckoutPage {
     }
     if (e.code === 'VALIDATION_FAILED') {
       this.serverErrors.set(fieldErrors(e));
-      this.focusFirstError(this.serverErrors());
-      return;
+      if (this.focusFirstError(this.serverErrors())) return;
     }
     if (e.code === 'SALES_CLOSED') {
       this.salesClosed.set(true);

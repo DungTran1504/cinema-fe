@@ -5,6 +5,8 @@ export interface StoredOrder {
   holdToken: string;
   showtimeId: string;
   startsAt: string;
+  /** Date.now() lúc lưu; bản lưu trước khi có trường này coi là 0. */
+  savedAt?: number;
 }
 
 const PREFIX = 'cb-order:';
@@ -14,7 +16,7 @@ const KEEP_MS = 12 * 3_600_000;
 // localStorage có thể bị chặn (chế độ riêng tư): khi đó chỉ mất khả năng mở lại đơn.
 export function saveOrder(o: StoredOrder): void {
   try {
-    localStorage.setItem(PREFIX + o.orderId, JSON.stringify(o));
+    localStorage.setItem(PREFIX + o.orderId, JSON.stringify({ ...o, savedAt: Date.now() }));
   } catch {
     // không lưu được
   }
@@ -24,12 +26,12 @@ export function loadOrder(orderId: string): StoredOrder | null {
   return parse(PREFIX + orderId);
 }
 
-/** Đơn đã lưu của một lượt giữ; nhiều bản thì lấy bản lưu sau cùng. */
+/** Đơn đã lưu của một lượt giữ; nhiều bản (trả lại sau khi hủy/thất bại) thì lấy bản lưu sau cùng theo `savedAt`. */
 export function findOrderByHold(holdId: string): StoredOrder | null {
   let found: StoredOrder | null = null;
   for (const k of keys()) {
     const o = parse(k);
-    if (o?.holdId === holdId) found = o;
+    if (o?.holdId === holdId && (!found || (o.savedAt ?? 0) > (found.savedAt ?? 0))) found = o;
   }
   return found;
 }

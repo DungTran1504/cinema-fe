@@ -8,7 +8,7 @@ describe('order.store', () => {
 
   it('lưu rồi đọc lại', () => {
     saveOrder(o('o1', 'h1'));
-    expect(loadOrder('o1')).toEqual(o('o1', 'h1'));
+    expect(loadOrder('o1')).toEqual({ ...o('o1', 'h1'), savedAt: expect.any(Number) });
     expect(loadOrder('o2')).toBeNull();
   });
 
@@ -24,6 +24,23 @@ describe('order.store', () => {
     saveOrder(o('o2', 'h2'));
     expect(findOrderByHold('h2')?.orderId).toBe('o2');
     expect(findOrderByHold('h9')).toBeNull();
+  });
+
+  it('saveOrder ghi thời điểm lưu', () => {
+    vi.spyOn(Date, 'now').mockReturnValue(5_000);
+    saveOrder(o('o1', 'h1'));
+    expect(loadOrder('o1')?.savedAt).toBe(5_000);
+  });
+
+  // Thứ tự localStorage.key(i) trên Chrome là thứ tự băm, không phải thứ tự ghi.
+  it('nhiều đơn cùng lượt giữ ⇒ lấy đơn lưu sau cùng theo thời điểm, không theo thứ tự khoá', () => {
+    const now = vi.spyOn(Date, 'now');
+    now.mockReturnValue(2_000);
+    saveOrder(o('moi', 'h1'));
+    now.mockReturnValue(1_000);
+    saveOrder(o('cu', 'h1'));
+    localStorage.setItem('cb-order:rat-cu', JSON.stringify(o('rat-cu', 'h1')));
+    expect(findOrderByHold('h1')?.orderId).toBe('moi');
   });
 
   it('purge theo giờ chiếu', () => {

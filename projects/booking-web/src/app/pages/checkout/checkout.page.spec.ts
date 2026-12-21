@@ -214,6 +214,18 @@ describe('CheckoutPage', () => {
     expect(el.textContent).toContain('Số điện thoại gồm 10 số, bắt đầu bằng 0');
   });
 
+  it('server báo lỗi không thuộc ô nào ⇒ toast, bấm lại được', async () => {
+    const { boot, fill, payBtn, ctrl, settle, toasts, f } = setup();
+    await boot();
+    fill();
+    payBtn().click();
+    ctrl.expectOne((r) => r.method === 'POST').flush({ code: 'VALIDATION_FAILED', message: 'Chưa chọn ghế', details: { fields: { seatIds: 'rỗng' } } }, { status: 400, statusText: 'Bad Request' });
+    await settle();
+    f.detectChanges();
+    expect(toasts()).toContain('Chưa chọn ghế');
+    expect(payBtn().disabled).toBe(false);
+  });
+
   it('lượt giữ đã thành đơn chờ trả', async () => {
     saveOrder({ orderId: 'o1', holdId: 'h1', holdToken: 't1', showtimeId: 's1', startsAt: '2026-12-12T12:30:00Z' });
     const { el, boot, ctrl, settle, input } = setup();
