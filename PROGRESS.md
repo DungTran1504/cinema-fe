@@ -135,6 +135,19 @@
   - Suất mở bán trước bản vá (không có định dạng/phân loại/poster): thẻ bỏ các dòng đó, nền poster vẽ theo tên phim, không lộ `null`.
   - Kiểm bằng Playwright (đơn thật đã trả, suất 27/12 mở sau bản vá; thêm 1 đơn 1 ghế và 1 đơn ở suất cũ): 390 + 1440 khớp `06-ve-dien-tu.phone/.desktop` (khác dữ liệu, màu nền theo poster). Tách ⇒ 2 thẻ, phím → sang vé 2, chấm đúng; gộp lại ⇒ 1 thẻ. Tải `ve-9PUUA8UA.png` / `ve-9PUUA8UA-A2.png`: ~60 KB, chữ ký PNG đúng, đủ dòng + QR. Tương phản thấp nhất 7,14. Không tràn ngang ở 390.
   - Chưa làm: "tăng độ sáng màn hình khi mở vé" (web không điều khiển được độ sáng); giải mã QR thật kiểm ở bước 5 (Soát vé). QR vẽ bằng `qrcode-generator` 2.0.4.
+- [x] Vòng đặt vé trọn màn 1–6 trên backend thật (bước 4b, 21/12, Playwright 390×844)
+  - Mây Xanh: Trang chủ → Hành Tinh Cuối Cùng → CN 27/12 → suất 09:00 (mở sau bản vá) → giữ E5 + E6 → `Tiếp tục` → màn 4 (điền họ tên, SĐT có dấu cách) → `Thanh toán` ở thanh tóm tắt → cổng (mã đơn, `Vé xem phim · 2 ghế`, 150.000 ₫) → `Thanh toán thành công` → màn 5 → màn 6 (1 QR cho 2 ghế). `GET /orders/:id` (holdToken đọc từ `cb-order:<mã đơn>`) ⇒ `PAID`, có `qr`, ghế `NORMAL`; tab thứ hai mở màn 3 cùng suất ⇒ E5, E6 `đã bán`.
+  - Ca biên:
+    - Cổng `Hủy và quay về rạp` ⇒ màn 5 ⇒ `/that-bai` (trang tạm 4c); quay lại màn 3 ⇒ F5, F6 vẫn `bạn đang chọn` (lượt giữ được trả lại vì còn hạn).
+    - Hết giờ ở màn 4 (`page.clock.install()` rồi tua `10:01`) ⇒ hộp thoại `Hết thời gian giữ ghế` (role `alertdialog`); `Chọn lại` ⇒ màn 3, `cb-hold` đã xoá, ghế không còn là của tôi (backend chưa hết hạn thật nên hiện `người khác đang giữ`).
+    - Mở `/don/<id>/ve` ở trình duyệt mới (không có `localStorage`) ⇒ `Không mở được đơn trên trình duyệt này`; `Tra cứu vé` ⇒ `/tra-cuu` (trang tạm 4c).
+    - Hải Đăng màn 4 + 6 ở 390: `--brand` = `#d93b0c`, nút Thanh toán `rgb(217, 59, 12)`, radio cổng `accent-color: var(--brand)`; viền lựa chọn cổng dùng `--brand-ink` suy từ màu rạp (`rgb(255, 103, 66)`, theo `d2-Checkout`).
+    - `/_ds` mục Vé điện tử (Mây Xanh, Hải Đăng): 41 dòng chữ đều đạt AA, thấp nhất 8,06.
+  - Quyết định của 4b:
+    - `returnUrl` gửi chỗ giữ `{orderId}`, backend thay bằng mã đơn sau khi tạo (cinema-be#22) ⇒ màn 5 biết đơn ngay khi cổng trả về.
+    - Email không bắt buộc ở cả form lẫn backend (trống gửi `null`).
+    - Thông tin phim (định dạng, ngôn ngữ, phân loại, poster) chụp vào kho ghế lúc mở bán; suất mở trước bản vá để null, vé bỏ các dòng đó, poster vẽ theo tên.
+    - `pay.html` của payment-mock dùng bản sao token/phông/bundle/flow (không phụ thuộc build cinema-fe).
 - [ ] 7 · Thanh toán thất bại / đã hủy
 - [ ] 8 · Không giữ được ghế
 - [ ] 9 · Tra cứu vé
