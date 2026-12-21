@@ -238,6 +238,14 @@ export class SeatsPage {
       const d = this.detail();
       if (d) untracked(() => this.dayL.run(() => this.fetchDay(d)));
     });
+    // Server báo rạp vừa tắt bán online: ghi vào bản rạp đã tải rồi sang trang tạm ngưng.
+    effect(() => {
+      if (!this.selection.paused()) return;
+      untracked(() => {
+        this.tenantStore.pauseOnlineSales();
+        void this.tenantStore.showPaused();
+      });
+    });
     // Ghế 409: realtime đã báo không còn trống thì thôi giữ trong taken, lần về AVAILABLE sau hiện đúng.
     effect(() => {
       const base = this.base();

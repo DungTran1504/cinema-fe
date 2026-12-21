@@ -10,8 +10,8 @@ function setup(slug: string | null) {
     providers: [provideRouter([]), provideHttpClient(), provideHttpClientTesting(), { provide: TENANT_SLUG, useValue: slug }],
   });
   const nav = vi.spyOn(TestBed.inject(Router), 'navigate').mockResolvedValue(true);
-  const run = () =>
-    TestBed.runInInjectionContext(() => tenantGuard({} as ActivatedRouteSnapshot, {} as RouterStateSnapshot)) as Promise<boolean>;
+  const run = (data: Record<string, unknown> = {}) =>
+    TestBed.runInInjectionContext(() => tenantGuard({ data } as unknown as ActivatedRouteSnapshot, {} as RouterStateSnapshot)) as Promise<boolean>;
   return { nav, run, ctrl: TestBed.inject(HttpTestingController) };
 }
 
@@ -35,6 +35,17 @@ describe('tenantGuard', () => {
     const p = run();
     ctrl.expectOne('/api/v1/core/public/tenant').flush({ name: 'R', slug: 'may-xanh', logoUrl: null, brandColor: null });
     expect(await p).toBe(true);
+    expect(nav).not.toHaveBeenCalled();
+  });
+
+  it('rạp tắt bán online: chặn route mua vé, cho qua route tra cứu', async () => {
+    const { nav, run, ctrl } = setup('may-xanh');
+    const p = run({ sales: true });
+    ctrl.expectOne('/api/v1/core/public/tenant').flush({ name: 'R', slug: 'may-xanh', logoUrl: null, brandColor: null, onlineSalesEnabled: false });
+    expect(await p).toBe(false);
+    expect(nav).toHaveBeenCalledWith(['/rap-tam-ngung'], { skipLocationChange: true });
+    nav.mockClear();
+    expect(await run({})).toBe(true);
     expect(nav).not.toHaveBeenCalled();
   });
 });

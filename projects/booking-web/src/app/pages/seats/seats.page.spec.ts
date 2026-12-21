@@ -510,6 +510,18 @@ describe('SeatsPage', () => {
     }
   });
 
+  it('rạp tạm ngưng khi giữ ghế', async () => {
+    const { ctrl, nav, seatEl, settle, boot, goLive } = setup();
+    await boot();
+    await goLive();
+    seatEl('a1').click();
+    await settle();
+    ctrl.expectOne(`${B}/holds`).flush({ code: 'ONLINE_SALES_PAUSED', message: 'Rạp đang tạm ngưng bán vé online', details: {} }, { status: 409, statusText: 'Conflict' });
+    await settle();
+    expect(TestBed.inject(TenantStore).onlineSales()).toBe(false);
+    expect(nav).toHaveBeenCalledWith(['/rap-tam-ngung'], { skipLocationChange: true });
+  });
+
   it('thử lại cũng tải lại rạp khi lần đầu lỗi', async () => {
     const { el, ctrl, settle } = setup('s1', 8, REAL_TENANT);
     const store = await failTenant(ctrl);

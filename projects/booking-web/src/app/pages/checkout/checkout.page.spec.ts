@@ -4,6 +4,7 @@ import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { provideRouter, Router } from '@angular/router';
 import { HoldResult, MovieView, OrderView, SeatMapSnapshot, SeatStateDto, ServerClock, ShowtimeDetail } from '@cinema/api-client';
 import { ToastService } from '@cinema/ui';
+import { TenantStore } from '../../core/tenant.store';
 import { provideFakeTenant } from '../../core/tenant.store.fake';
 import { loadOrder, saveOrder } from '../../shared/order.store';
 import { REDIRECT } from '../../shared/redirect';
@@ -235,6 +236,17 @@ describe('CheckoutPage', () => {
     ctrl.expectOne((r) => r.method === 'POST').flush({ code: 'VALIDATION_FAILED', message: 'x', details: { fields: { phone: 'sai' } } }, { status: 400, statusText: 'Bad Request' });
     await settle();
     expect(el.textContent).toContain('Số điện thoại gồm 10 số, bắt đầu bằng 0');
+  });
+
+  it('rạp tạm ngưng khi tạo đơn', async () => {
+    const { boot, fill, payBtn, ctrl, settle, nav } = setup();
+    await boot();
+    fill();
+    payBtn().click();
+    ctrl.expectOne((r) => r.method === 'POST').flush({ code: 'ONLINE_SALES_PAUSED', message: 'Rạp đang tạm ngưng bán vé online', details: {} }, { status: 409, statusText: 'Conflict' });
+    await settle();
+    expect(TestBed.inject(TenantStore).onlineSales()).toBe(false);
+    expect(nav).toHaveBeenCalledWith(['/rap-tam-ngung'], { skipLocationChange: true });
   });
 
   it('server báo lỗi không thuộc ô nào ⇒ toast, bấm lại được', async () => {

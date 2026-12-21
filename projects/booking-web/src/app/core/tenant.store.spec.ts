@@ -67,4 +67,30 @@ describe('TenantStore', () => {
     await p;
     expect(store.maxSeats()).toBe(8);
   });
+  it('tắt bán online', async () => {
+    const { store, ctrl } = setup();
+    const p = store.ensure();
+    ctrl.expectOne(URL).flush({ name: 'R', slug: 'may-xanh', logoUrl: null, brandColor: null, onlineSalesEnabled: false });
+    expect(await p).toBe('ready');
+    expect(store.onlineSales()).toBe(false);
+  });
+
+  it('thiếu cờ thì coi như đang bán', async () => {
+    const { store, ctrl } = setup();
+    expect(store.onlineSales()).toBe(true);
+    const p = store.ensure();
+    ctrl.expectOne(URL).flush({ name: 'R', slug: 'may-xanh', logoUrl: null, brandColor: null });
+    await p;
+    expect(store.onlineSales()).toBe(true);
+  });
+
+  it('pauseOnlineSales', async () => {
+    const { store, ctrl } = setup();
+    const p = store.ensure();
+    ctrl.expectOne(URL).flush({ name: 'R', slug: 'may-xanh', logoUrl: null, brandColor: null, onlineSalesEnabled: true });
+    await p;
+    store.pauseOnlineSales();
+    expect(store.onlineSales()).toBe(false);
+    expect(store.tenant()!.name).toBe('R');
+  });
 });

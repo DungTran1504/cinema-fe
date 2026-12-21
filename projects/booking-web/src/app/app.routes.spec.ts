@@ -39,4 +39,20 @@ describe('routes', () => {
     const child = (p: string) => group.children!.find((r) => r.path === p)!;
     expect(child('don/:id/that-bai').data).toEqual({ kind: 'todo', title: 'Thanh toán không thành công', step: '4c' });
   });
+
+  it('màn 10 ngoài guard, đúng kind', async () => {
+    const { SpecialPage } = await import('./pages/special/special.page');
+    for (const [path, kind] of [['khong-tim-thay-rap', 'notfound'], ['rap-tam-ngung', 'paused']] as const) {
+      const r = routes.find((x) => x.path === path)!;
+      expect(await r.loadComponent!()).toBe(SpecialPage);
+      expect(r.data).toEqual({ kind });
+    }
+  });
+
+  it('chỉ 4 route mua vé có data.sales', () => {
+    const group = routes.find((r) => r.path === '' && r.children)!;
+    const sales = group.children!.filter((r) => r.data?.['sales'] === true).map((r) => r.path);
+    expect(sales).toEqual(['', 'phim/:id', 'suat/:id/chon-ghe', 'suat/:id/thanh-toan']);
+    for (const p of ['tra-cuu', 'don/:id/ve', 'don/:id/xac-nhan', 'don/:id/that-bai']) expect(group.children!.find((r) => r.path === p)!.data?.['sales']).toBeUndefined();
+  });
 });

@@ -302,6 +302,19 @@ describe('SeatSelection', () => {
     expect(toast.toasts()[0]).toMatchObject({ tone: 'danger', message: 'Suất chiếu đã ngừng bán' });
   });
 
+  it('rạp tạm ngưng bán online: hoàn tác ghế, báo cho màn, không toast', async () => {
+    const { sel, ctrl, toast, resync } = setup();
+    await sel.init('s1', resync);
+    expect(sel.paused()).toBe(false);
+    const p = sel.toggle(A1, true);
+    await settle();
+    fail(ctrl.expectOne(`${B}/holds`), apiErr(409, 'ONLINE_SALES_PAUSED', {}, 'Rạp đang tạm ngưng bán vé online'));
+    await p;
+    expect(sel.mine().size).toBe(0);
+    expect(sel.paused()).toBe(true);
+    expect(toast.toasts()).toEqual([]);
+  });
+
   it('khôi phục sau tải lại', async () => {
     const { sel, ctrl, resync } = setup();
     saveHold('s1', { holdId: 'h1', holdToken: 't1', expiresAt: EXP });

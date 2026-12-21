@@ -160,6 +160,10 @@
 - [ ] 8 · Không giữ được ghế
 - [ ] 9 · Tra cứu vé
 - [ ] 10 · Trạng thái đặc biệt (ngừng bán, hết vé, tạm ngưng online, không tìm thấy rạp, lỗi mạng)
+  - [x] Phần rạp: không tìm thấy rạp, tạm ngưng bán online (`SpecialPage`, 390 và 1440 khớp ảnh thiết kế).
+    - Tắt bán online ⇒ màn 1–4 (route `data.sales`) hiện trang tạm ngưng, giữ nguyên địa chỉ; `tra-cuu`, `don/:id/*` không bị chặn. Giữ ghế / tạo đơn bị `ONLINE_SALES_PAUSED` ⇒ đặt cờ tắt + chuyển trang.
+    - Trang tạm ngưng bỏ nút về (trang chủ cũng đang tạm ngưng); rạp bị nền tảng khóa dùng chung khung nhưng không có tra cứu (mọi API công khai 403).
+    - Còn lại: suất hết vé, suất ngừng bán (bổ sung), lỗi mạng.
 
 ## Bước 5 — Quầy và cửa phòng chiếu
 - [ ] Bán tại quầy 1366×768 và 1920×1080 (tiền mặt, thẻ, đã thanh toán)

@@ -25,6 +25,7 @@ import {
   vnDateKey,
 } from '@cinema/ui';
 import { firstValueFrom } from 'rxjs';
+import { TenantStore } from '../../core/tenant.store';
 import { createLoader, LoadState } from '../../shared/loader';
 import { orderLink, orderStep } from '../../shared/order-step';
 import { findOrderByHold, purgeStaleOrders, saveOrder } from '../../shared/order.store';
@@ -81,6 +82,7 @@ export class CheckoutPage {
   private readonly toast = inject(ToastService);
   private readonly todaySvc = inject(TodayService);
   private readonly redirect = inject(REDIRECT);
+  private readonly tenantStore = inject(TenantStore);
   private readonly host = inject<ElementRef<HTMLElement>>(ElementRef).nativeElement;
 
   private readonly detailL = createLoader<ShowtimeDetail>();
@@ -288,6 +290,11 @@ export class CheckoutPage {
     if (e.code === 'VALIDATION_FAILED') {
       this.serverErrors.set(fieldErrors(e));
       if (this.focusFirstError(this.serverErrors())) return;
+    }
+    if (e.code === 'ONLINE_SALES_PAUSED') {
+      this.tenantStore.pauseOnlineSales();
+      void this.tenantStore.showPaused();
+      return;
     }
     if (e.code === 'SALES_CLOSED') {
       this.salesClosed.set(true);

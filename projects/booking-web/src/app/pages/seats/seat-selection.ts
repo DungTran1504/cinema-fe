@@ -35,6 +35,7 @@ export class SeatSelection {
   private readonly expiredSig = signal(false);
   private readonly shakeSig = signal<{ id: string; key: number } | undefined>(undefined);
   private readonly salesClosedSig = signal(false);
+  private readonly pausedSig = signal(false);
   private readonly pending = signal(0);
 
   readonly mine = this.mineSig.asReadonly();
@@ -44,6 +45,8 @@ export class SeatSelection {
   readonly shake = this.shakeSig.asReadonly();
   /** Server trả SALES_CLOSED khi giữ ghế. */
   readonly salesClosed = this.salesClosedSig.asReadonly();
+  /** Server trả ONLINE_SALES_PAUSED: rạp vừa tắt bán online. */
+  readonly paused = this.pausedSig.asReadonly();
   readonly busy = computed(() => this.pending() > 0);
 
   private session?: Session;
@@ -59,6 +62,7 @@ export class SeatSelection {
     this.expiredSig.set(false);
     this.shakeSig.set(undefined);
     this.salesClosedSig.set(false);
+    this.pausedSig.set(false);
     return this.enqueue(s, () => this.restore(s));
   }
 
@@ -229,6 +233,9 @@ export class SeatSelection {
         this.toast.show({ tone: 'warning', message: typeof max === 'number' ? maxSeatsText(max) : e.message });
         return;
       }
+      case 'ONLINE_SALES_PAUSED':
+        this.pausedSig.set(true);
+        return;
       case 'SALES_CLOSED':
         this.salesClosedSig.set(true);
         break;
