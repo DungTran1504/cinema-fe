@@ -7,6 +7,7 @@ import {
 } from '@cinema/ui';
 import { DsBrowse } from './ds-browse';
 import { DsSeats } from './ds-seats';
+import { DsTicket } from './ds-ticket';
 
 /** Trang xem mọi biến thể component của lib ui, theme tối/sáng. */
 @Component({
@@ -17,6 +18,7 @@ import { DsSeats } from './ds-seats';
     FooterSlotDirective, IconDirective, SkeletonComponent, StatusBadgeComponent, SwitchComponent, TabsComponent, ToastComponent,
     DsBrowse,
     DsSeats,
+    DsTicket,
   ],
   templateUrl: './ds.page.html',
 })

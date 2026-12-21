@@ -29,3 +29,5 @@ export * from './lib/browse/showtime-chip';
 export * from './lib/browse/poster';
 export * from './lib/browse/cinema-logo';
 export * from './lib/browse/movie-card';
+export * from './lib/ticket/qr';
+export * from './lib/ticket/ticket-card';
