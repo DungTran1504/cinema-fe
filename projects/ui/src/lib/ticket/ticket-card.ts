@@ -54,7 +54,7 @@ export interface TicketCardData {
       <div><dt>Tổng tiền</dt><dd>{{ totalText() }}</dd></div>
     </dl>
     @if ((pages() ?? 0) > 1) {
-      <div class="cb-ticket__dots" [attr.aria-label]="'Vé ' + page() + ' trên ' + pages()">
+      <div class="cb-ticket__dots" role="img" [attr.aria-label]="'Vé ' + page() + ' trên ' + pages()">
         @for (i of dots(); track i) {
           <span [attr.aria-current]="i === page() ? 'true' : 'false'"></span>
         }

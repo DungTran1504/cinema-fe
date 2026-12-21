@@ -82,7 +82,7 @@
         }
         @case ('error') {
           <div class="tk-state">
-            <cb-error-state [kind]="$any(view()).offline ? 'offline' : 'error'" [showRetry]="true" (retry)="retry()" />
+            <cb-error-state [kind]="offline(view()) ? 'offline' : 'error'" [showRetry]="true" (retry)="retry()" />
           </div>
         }
       }

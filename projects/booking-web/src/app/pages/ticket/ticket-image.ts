@@ -22,6 +22,21 @@ const FONT = '"Plus Jakarta Sans", sans-serif';
 const TITLE = `700 34px ${FONT}`;
 const BODY = `500 26px ${FONT}`;
 
+/** Xuống dòng theo từ để chữ không bị bóp ngang; từ dài hơn bề rộng thì đứng riêng. */
+export function wrapLine(text: string, max: number, measure: (t: string) => number): string[] {
+  const out: string[] = [];
+  let cur = '';
+  for (const word of text.split(' ').filter(Boolean)) {
+    const next = cur ? cur + ' ' + word : word;
+    if (cur && measure(next) > max) {
+      out.push(cur);
+      cur = word;
+    } else cur = next;
+  }
+  if (cur) out.push(cur);
+  return out;
+}
+
 /** Ô vuông của QR trong ảnh (lề 2 ô mỗi bên), canh giữa theo chiều ngang. */
 export function ticketQrBox(modules: number): { cell: number; size: number; x: number } {
   const cell = Math.floor(QR_MAX / (modules + 4));
@@ -41,13 +56,17 @@ export class TicketImage {
     const m = qrModules(d.qrValue ?? d.code);
     const { cell, size: qr, x: x0 } = ticketQrBox(m.length);
     const lineH = 44;
-    const height = PAD + 56 + (lines.length - 1) * lineH + 16 + qr + PAD;
+    const titleH = 56;
 
     const canvas = document.createElement('canvas');
-    canvas.width = W;
-    canvas.height = height;
     const ctx = canvas.getContext('2d');
     if (!ctx) throw new Error('Trình duyệt không vẽ được ảnh');
+    ctx.font = TITLE;
+    const title = wrapLine(lines[1], W - PAD * 2, (t) => ctx.measureText(t).width);
+    const height = PAD + title.length * titleH + (lines.length - 1) * lineH + 16 + qr + PAD;
+    // Đổi kích thước canvas sẽ đặt lại trạng thái ctx nên đặt màu/phông sau đó.
+    canvas.width = W;
+    canvas.height = height;
     // Ảnh luôn trắng/đen để máy quét đọc được QR, không theo màu giao diện.
     ctx.fillStyle = '#ffffff';
     ctx.fillRect(0, 0, W, height);
@@ -55,9 +74,17 @@ export class TicketImage {
     ctx.textBaseline = 'top';
     let y = PAD;
     lines.forEach((l, i) => {
-      ctx.font = i === 1 ? TITLE : BODY;
+      if (i === 1) {
+        ctx.font = TITLE;
+        for (const t of title) {
+          ctx.fillText(t, PAD, y, W - PAD * 2);
+          y += titleH;
+        }
+        return;
+      }
+      ctx.font = BODY;
       ctx.fillText(l, PAD, y, W - PAD * 2);
-      y += i === 1 ? 56 : lineH;
+      y += lineH;
     });
     y += 16;
     m.forEach((row, r) => row.forEach((dark, c) => dark && ctx.fillRect(x0 + (c + 2) * cell, y + (r + 2) * cell, cell, cell)));
