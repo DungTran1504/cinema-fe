@@ -85,6 +85,10 @@ export class TicketPage {
     });
   }
 
+  protected offline(v: View): boolean {
+    return v.kind === 'error' && v.offline;
+  }
+
   protected retry(): void {
     void this.load(this.id());
   }

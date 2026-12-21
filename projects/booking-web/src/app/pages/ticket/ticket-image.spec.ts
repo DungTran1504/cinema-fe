@@ -1,5 +1,5 @@
 import { legacyOrder, paidOrder } from './ticket.fixture';
-import { ticketImageLines, ticketQrBox } from './ticket-image';
+import { ticketImageLines, ticketQrBox, wrapLine } from './ticket-image';
 import { ticketCards } from './ticket.model';
 
 describe('ticketImageLines', () => {
@@ -35,5 +35,23 @@ describe('ticketQrBox', () => {
       expect(b.size).toBeLessThanOrEqual(480);
       expect(b.x * 2 + b.size).toBeLessThanOrEqual(720);
     }
+  });
+});
+
+describe('wrapLine', () => {
+  const w = (t: string) => t.length * 10;
+
+  it('vừa một dòng thì giữ nguyên', () => {
+    expect(wrapLine('Mùa Hè', 100, w)).toEqual(['Mùa Hè']);
+  });
+
+  it('tên dài xuống dòng theo từ, mỗi dòng không quá bề rộng', () => {
+    const lines = wrapLine('Hành Tinh Cuối Cùng · T13', 100, w);
+    expect(lines).toEqual(['Hành Tinh', 'Cuối Cùng', '· T13']);
+    expect(lines.every((l) => w(l) <= 100)).toBe(true);
+  });
+
+  it('một từ dài hơn bề rộng thì đứng riêng một dòng', () => {
+    expect(wrapLine('Siêuuuuuuuuuuu dài', 100, w)).toEqual(['Siêuuuuuuuuuuu', 'dài']);
   });
 });

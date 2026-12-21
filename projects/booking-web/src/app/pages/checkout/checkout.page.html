@@ -19,14 +19,17 @@
         <div class="fl-cols">
           <form id="checkout-form" class="fl-card co-form" aria-labelledby="ttnv" novalidate (submit)="$event.preventDefault(); pay()">
             <h2 id="ttnv" class="fl-h2 co-form__title">Thông tin nhận vé</h2>
+            @if (locked()) {
+              <p class="fl-cap co-locked">Đơn đã tạo nên thông tin nhận vé giữ như lúc tạo đơn.</p>
+            }
             <cb-text-field label="Họ tên" [required]="true" size="lg" [error]="errors().name">
-              <input cbInput id="co-name" autocomplete="name" [value]="form().name" (input)="set('name', $event)" (blur)="touch('name')" />
+              <input cbInput id="co-name" autocomplete="name" [value]="form().name" [readOnly]="locked()" (input)="set('name', $event)" (blur)="touch('name')" />
             </cb-text-field>
             <cb-text-field label="Số điện thoại" [required]="true" size="lg" prefixIcon="smartphone" hint="Dùng cùng mã đơn để tra cứu vé." [error]="errors().phone">
-              <input cbInput id="co-phone" type="tel" inputmode="tel" autocomplete="tel" [value]="form().phone" (input)="set('phone', $event)" (blur)="touch('phone')" />
+              <input cbInput id="co-phone" type="tel" inputmode="tel" autocomplete="tel" [value]="form().phone" [readOnly]="locked()" (input)="set('phone', $event)" (blur)="touch('phone')" />
             </cb-text-field>
             <cb-text-field label="Email" size="lg" hint="Không bắt buộc." [error]="errors().email">
-              <input cbInput id="co-email" type="email" autocomplete="email" placeholder="ban@email.com" [value]="form().email" (input)="set('email', $event)" (blur)="touch('email')" />
+              <input cbInput id="co-email" type="email" autocomplete="email" placeholder="ban@email.com" [value]="form().email" [readOnly]="locked()" (input)="set('email', $event)" (blur)="touch('email')" />
             </cb-text-field>
             <fieldset class="co-pay-via">
               <legend>Thanh toán qua</legend>

@@ -31,7 +31,7 @@ import { findOrderByHold, purgeStaleOrders, saveOrder } from '../../shared/order
 import { REDIRECT } from '../../shared/redirect';
 import { formatLabel } from '../../shared/showtimes';
 import { clearHold, loadHold, StoredHold } from '../seats/hold.store';
-import { CustomerErrors, CustomerForm, fieldErrors, returnUrlFor, seatLines, validateCustomer } from './checkout.model';
+import { CustomerErrors, CustomerForm, fieldErrors, isHttpUrl, returnUrlFor, seatLines, validateCustomer } from './checkout.model';
 
 /** Lượt giữ dùng được: ghế + hạn (giờ máy); prefill khi lượt giữ đã thành đơn chờ trả. */
 interface HoldInfo {
@@ -96,6 +96,10 @@ export class CheckoutPage {
   protected readonly busy = signal(false);
   protected readonly expired = signal(false);
   private readonly salesClosed = signal(false);
+  /** Đơn đã tạo: server giữ thông tin người nhận như lần đầu nên khoá ô. */
+  protected readonly locked = signal(false);
+  /** Đang chuyển sang màn của đơn đã xong: giữ khung xương, không vẽ form trống. */
+  private readonly leaving = signal(false);
 
   protected readonly detail = computed(() => value(this.detailL.state()));
   private readonly snap = computed(() => value(this.seatsL.state()));
@@ -114,13 +118,7 @@ export class CheckoutPage {
   });
 
   protected readonly lines = computed(() => seatLines(this.snap()?.seats ?? [], this.hold()?.seatIds ?? []));
-  protected readonly labels = computed(() => {
-    const ids = new Set(this.hold()?.seatIds ?? []);
-    return (this.snap()?.seats ?? [])
-      .filter((s) => ids.has(s.seatId))
-      .sort((a, b) => a.row - b.row || a.col - b.col)
-      .map((s) => s.label);
-  });
+  protected readonly labels = computed(() => this.lines().map((l) => l.seat));
   protected readonly total = computed(() => this.lines().reduce((n, l) => n + l.price, 0));
   protected readonly totalText = computed(() => formatVND(this.total()));
   protected readonly rating = computed(() => toRating(this.detail()?.movie.ageRating));
@@ -150,6 +148,7 @@ export class CheckoutPage {
   });
 
   protected readonly view = computed<View>(() => {
+    if (this.leaving()) return { kind: 'loading' };
     const states = [this.detailL.state(), this.seatsL.state(), this.holdL.state()];
     const err = states.find((s) => s.status === 'error');
     if (err?.status === 'error') {
@@ -203,7 +202,7 @@ export class CheckoutPage {
         ),
       );
       saveOrder({ orderId: o.id, holdId: saved.holdId, holdToken: saved.holdToken, showtimeId: this.id(), startsAt: o.showtime.startsAt });
-      if (!o.payUrl) {
+      if (!o.payUrl || !isHttpUrl(o.payUrl)) {
         this.busy.set(false);
         this.toast.show({ tone: 'danger', message: ERROR_KINDS.error.description });
         return;
@@ -237,6 +236,8 @@ export class CheckoutPage {
     purgeStaleOrders();
     this.expired.set(false);
     this.salesClosed.set(false);
+    this.locked.set(false);
+    this.leaving.set(false);
     const saved = loadHold(id) ?? undefined;
     this.saved = saved;
     if (!saved) {
@@ -264,10 +265,12 @@ export class CheckoutPage {
     const o = await firstValueFrom(this.booking.getOrder(stored.orderId, stored.holdToken));
     const step = orderStep(o.status);
     if (step !== 'wait') {
+      this.leaving.set(true);
       void this.router.navigate(orderLink(o.id, step), { replaceUrl: true });
       return null;
     }
     this.form.set({ name: o.customerName ?? '', phone: o.phone ?? '', email: o.email ?? '' });
+    this.locked.set(true);
     return { seatIds: o.seats.map((s) => s.seatId), expiresAt: this.clock.toClientMs(o.paymentExpiresAt ?? h.expiresAt) };
   }
 

@@ -78,6 +78,7 @@ describe('TicketCard', () => {
     f.detectChanges();
     const dots = el.querySelector('.cb-ticket__dots')!;
     expect(dots.getAttribute('aria-label')).toBe('Vé 1 trên 2');
+    expect(dots.getAttribute('role')).toBe('img');
     const spans = dots.querySelectorAll('span');
     expect(spans[0].getAttribute('aria-current')).toBe('true');
     expect(spans[1].getAttribute('aria-current')).toBe('false');
