@@ -43,12 +43,21 @@ export function fieldErrors(e: ApiError): CustomerErrors {
 }
 
 /** "Ghế F7 · VIP" + giá, theo hàng rồi cột; id không có trong sơ đồ thì bỏ. */
-export function seatLines(seats: SeatStateDto[], ids: string[]): { label: string; price: number }[] {
+export function seatLines(seats: SeatStateDto[], ids: string[]): { seat: string; label: string; price: number }[] {
   const want = new Set(ids);
   return seats
     .filter((s) => want.has(s.seatId))
     .sort((a, b) => a.row - b.row || a.col - b.col)
-    .map((s) => ({ label: `Ghế ${s.label} · ${SEAT_TYPES[toSeatType(s.type)]}`, price: s.price }));
+    .map((s) => ({ seat: s.label, label: `Ghế ${s.label} · ${SEAT_TYPES[toSeatType(s.type)]}`, price: s.price }));
+}
+
+/** Chỉ chuyển sang cổng bằng http/https (chặn `javascript:`…). */
+export function isHttpUrl(u: string): boolean {
+  try {
+    return ['http:', 'https:'].includes(new URL(u).protocol);
+  } catch {
+    return false;
+  }
 }
 
 /** Backend thay {orderId} bằng mã đơn trước khi gửi cổng thanh toán. */

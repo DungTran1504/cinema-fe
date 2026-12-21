@@ -28,8 +28,8 @@ describe('checkout.model', () => {
 
   it('seatLines', () => {
     expect(seatLines([vip('f8', 'F8', 7), vip('f7', 'F7', 6), vip('g1', 'G1', 0)], ['f8', 'f7', 'la'])).toEqual([
-      { label: 'Ghế F7 · VIP', price: 95000 },
-      { label: 'Ghế F8 · VIP', price: 95000 },
+      { seat: 'F7', label: 'Ghế F7 · VIP', price: 95000 },
+      { seat: 'F8', label: 'Ghế F8 · VIP', price: 95000 },
     ]);
   });
 

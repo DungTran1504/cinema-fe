@@ -148,6 +148,29 @@ describe('CheckoutPage', () => {
     expect(posts().length).toBe(1);
   });
 
+  it('gửi form 2 lần liền (Enter) chỉ 1 đơn', async () => {
+    const { el, boot, fill, posts } = setup();
+    await boot();
+    fill();
+    const form = el.querySelector<HTMLFormElement>('#checkout-form')!;
+    form.dispatchEvent(new Event('submit', { cancelable: true }));
+    form.dispatchEvent(new Event('submit', { cancelable: true }));
+    expect(posts().length).toBe(1);
+  });
+
+  it('payUrl không phải http(s) thì không chuyển, báo lỗi', async () => {
+    const { boot, fill, payBtn, ctrl, settle, redirect, toasts, f } = setup();
+    await boot();
+    fill();
+    payBtn().click();
+    ctrl.expectOne((r) => r.method === 'POST').flush(order({ payUrl: 'javascript:alert(1)' }));
+    await settle();
+    f.detectChanges();
+    expect(redirect).not.toHaveBeenCalled();
+    expect(toasts().length).toBe(1);
+    expect(payBtn().disabled).toBe(false);
+  });
+
   it('về từ bfcache thì bấm lại được', async () => {
     const { boot, fill, payBtn, ctrl, settle, posts, f } = setup();
     await boot();
@@ -237,6 +260,24 @@ describe('CheckoutPage', () => {
     expect(el.querySelector('.cb-timer')!.textContent).toContain('12:00');
   });
 
+  it('đơn đã có thì khoá ô người nhận và báo', async () => {
+    saveOrder({ orderId: 'o1', holdId: 'h1', holdToken: 't1', showtimeId: 's1', startsAt: '2026-12-12T12:30:00Z' });
+    const { el, boot, ctrl, settle, input, f } = setup();
+    await boot(hold({ status: 'CONVERTED' }));
+    ctrl.expectOne((r) => r.url === `${B}/orders/o1`).flush(order());
+    await settle();
+    f.detectChanges();
+    expect(['name', 'tel', 'email'].map((ac) => input(ac).readOnly)).toEqual([true, true, true]);
+    expect(el.textContent).toContain('Đơn đã tạo nên thông tin nhận vé giữ như lúc tạo đơn.');
+  });
+
+  it('lượt giữ còn hạn thì sửa được ô người nhận', async () => {
+    const { el, boot, input } = setup();
+    await boot();
+    expect(input('name').readOnly).toBe(false);
+    expect(el.textContent).not.toContain('Đơn đã tạo nên');
+  });
+
   it('lượt giữ đã thành đơn đã trả', async () => {
     saveOrder({ orderId: 'o1', holdId: 'h1', holdToken: 't1', showtimeId: 's1', startsAt: '2026-12-12T12:30:00Z' });
     const { boot, ctrl, settle, nav } = setup();
@@ -244,6 +285,17 @@ describe('CheckoutPage', () => {
     ctrl.expectOne((r) => r.url === `${B}/orders/o1`).flush(order({ status: 'PAID' }));
     await settle();
     expect(nav).toHaveBeenCalledWith(['/don', 'o1', 've'], { replaceUrl: true });
+  });
+
+  it('đơn đã xong thì giữ khung xương trong lúc chuyển màn', async () => {
+    saveOrder({ orderId: 'o1', holdId: 'h1', holdToken: 't1', showtimeId: 's1', startsAt: '2026-12-12T12:30:00Z' });
+    const { el, boot, ctrl, settle, f } = setup();
+    await boot(hold({ status: 'CONVERTED' }));
+    ctrl.expectOne((r) => r.url === `${B}/orders/o1`).flush(order({ status: 'CANCELLED' }));
+    await settle();
+    f.detectChanges();
+    expect(el.querySelector('[aria-busy="true"]')).not.toBeNull();
+    expect(el.querySelector('#checkout-form')).toBeNull();
   });
 
   it('lượt giữ hết hạn', async () => {
