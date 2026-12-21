@@ -1,0 +1,135 @@
+<!-- Không đặt data-theme trên .fl: <html> đã dark, đặt lại sẽ ghi đè màu rạp của applyBrand. -->
+<div class="fl co">
+  <div class="fl-wrap">
+    <header class="fl-head">
+      <a class="fl-iconlink" [routerLink]="['/suat', id(), 'chon-ghe']" aria-label="Quay lại chọn ghế">
+        <svg cbIcon name="chevron-left" [size]="22"></svg>
+      </a>
+      <h1 class="fl-h2">Thanh toán</h1>
+      <span class="fl-spacer"></span>
+      @if (hold(); as h) {
+        <cb-hold-timer [expiresAt]="h.expiresAt" (expire)="onExpire()" />
+      }
+    </header>
+  </div>
+
+  <main class="fl-wrap co-main">
+    @switch (view().kind) {
+      @case ('ready') {
+        <div class="fl-cols">
+          <form id="checkout-form" class="fl-card co-form" aria-labelledby="ttnv" novalidate (submit)="$event.preventDefault(); pay()">
+            <h2 id="ttnv" class="fl-h2 co-form__title">Thông tin nhận vé</h2>
+            <cb-text-field label="Họ tên" [required]="true" size="lg" [error]="errors().name">
+              <input cbInput id="co-name" autocomplete="name" [value]="form().name" (input)="set('name', $event)" (blur)="touch('name')" />
+            </cb-text-field>
+            <cb-text-field label="Số điện thoại" [required]="true" size="lg" prefixIcon="smartphone" hint="Dùng cùng mã đơn để tra cứu vé." [error]="errors().phone">
+              <input cbInput id="co-phone" type="tel" inputmode="tel" autocomplete="tel" [value]="form().phone" (input)="set('phone', $event)" (blur)="touch('phone')" />
+            </cb-text-field>
+            <cb-text-field label="Email" size="lg" hint="Không bắt buộc." [error]="errors().email">
+              <input cbInput id="co-email" type="email" autocomplete="email" placeholder="ban@email.com" [value]="form().email" (input)="set('email', $event)" (blur)="touch('email')" />
+            </cb-text-field>
+            <fieldset class="co-pay-via">
+              <legend>Thanh toán qua</legend>
+              <label class="co-option">
+                <input type="radio" name="pay" checked />
+                <span class="co-option__text">
+                  <span class="co-option__title">Cổng thanh toán thử nghiệm</span>
+                  <span class="fl-cap">Bạn sẽ chuyển sang trang cổng thanh toán rồi quay lại đây.</span>
+                </span>
+              </label>
+            </fieldset>
+            <div class="co-note">
+              <span class="co-note__icon"><svg cbIcon name="info" [size]="18"></svg></span>
+              <span>Vé sẽ hiện ngay sau khi thanh toán. Giữ lại mã đơn để tra cứu khi cần.</span>
+            </div>
+          </form>
+
+          <aside class="fl-card fl-first-phone co-sum" aria-label="Tóm tắt đơn">
+            @if (detail(); as d) {
+              <div class="co-movie">
+                <div class="co-poster"><cb-poster [title]="d.movie.title" [src]="d.movie.posterUrl" /></div>
+                <div class="co-movie__text">
+                  <span class="co-movie__title">{{ d.movie.title }}</span>
+                  <div class="co-movie__meta">
+                    <cb-age-rating [rating]="rating()" />
+                    <span class="fl-cap">{{ fmt() }}</span>
+                  </div>
+                </div>
+              </div>
+              <hr class="fl-rule" />
+              <dl class="fl-dl">
+                <dt>Cụm rạp</dt><dd>{{ d.cinemaName }}</dd>
+                <dt>Phòng</dt><dd>{{ d.roomName }}</dd>
+                <dt>Suất</dt><dd>{{ when() }}</dd>
+              </dl>
+            }
+            <hr class="fl-rule" />
+            <dl class="fl-dl">
+              @for (l of lines(); track l.label) {
+                <dt>{{ l.label }}</dt><dd>{{ l.price | vnd }}</dd>
+              }
+            </dl>
+            <hr class="fl-rule" />
+            <div class="co-total">
+              <span class="co-total__k">Tổng cộng</span>
+              <span class="co-total__v">{{ totalText() }}</span>
+            </div>
+            <div class="fl-desk co-pay">
+              <button cbButton type="submit" form="checkout-form" variant="primary" size="lg" [block]="true" icon="lock" [loading]="busy()">
+                Thanh toán {{ totalText() }}
+              </button>
+            </div>
+          </aside>
+        </div>
+      }
+      @case ('loading') {
+        <div class="fl-cols" aria-busy="true">
+          <div class="fl-card co-form">
+            <cb-skeleton width="40%" height="24px" />
+            <cb-skeleton shape="rect" width="100%" height="56px" radius="var(--radius-md)" />
+            <cb-skeleton shape="rect" width="100%" height="56px" radius="var(--radius-md)" />
+            <cb-skeleton shape="rect" width="100%" height="56px" radius="var(--radius-md)" />
+          </div>
+          <div class="fl-card fl-first-phone co-sum">
+            <cb-skeleton width="70%" height="22px" />
+            <cb-skeleton width="90%" />
+            <cb-skeleton width="50%" />
+          </div>
+        </div>
+      }
+      @case ('closed') {
+        <div class="fl-card co-state">
+          <cb-empty-state icon="lock" title="Suất này đã ngừng bán vé online" [description]="closedDesc()">
+            <a cbButton cbActions variant="primary" size="lg" [routerLink]="movieLink()" [queryParams]="movieParams()">Xem suất khác</a>
+          </cb-empty-state>
+        </div>
+      }
+      @case ('notfound') {
+        <div class="fl-card co-state">
+          <cb-error-state kind="notfound" icon="ticket" title="Không tìm thấy suất chiếu" description="Suất này không còn trên trang bán vé. Bạn chọn suất khác nhé.">
+            <a cbButton cbActions variant="secondary" icon="arrow-left" routerLink="/">Về trang chủ rạp</a>
+          </cb-error-state>
+        </div>
+      }
+      @default {
+        <div class="fl-card co-state">
+          <cb-error-state [kind]="offline(view()) ? 'offline' : 'error'" [showRetry]="true" (retry)="retry()" />
+        </div>
+      }
+    }
+  </main>
+
+  @if (view().kind === 'ready') {
+    <div class="fl-phone co-bar">
+      <cb-summary-bar [seats]="labels()" [total]="total()" actionLabel="Thanh toán" [loading]="busy()" [actionDisabled]="busy()" (action)="pay()">
+        @if (hold(); as h) {
+          <cb-hold-timer [expiresAt]="h.expiresAt" [vibrate]="false" />
+        }
+      </cb-summary-bar>
+    </div>
+  }
+</div>
+
+<cb-dialog [open]="expired()" tone="warning" [dismissible]="false" title="Hết thời gian giữ ghế" description="Ghế bạn chọn đã được nhả. Bạn chọn lại ghế nhé.">
+  <button cbButton cbActions variant="primary" (click)="chooseAgain()">Chọn lại</button>
+</cb-dialog>

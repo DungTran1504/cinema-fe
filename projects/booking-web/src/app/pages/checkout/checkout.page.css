@@ -1,0 +1,26 @@
+/* Bố cục theo d2-Checkout; mọi màu/khoảng cách lấy từ token. */
+.co { display: flex; flex-direction: column; }
+.co-main { flex: 1; padding-top: var(--space-2); padding-bottom: var(--space-8); }
+.co-form { display: flex; flex-direction: column; gap: 18px; }
+.co-form__title { font-size: 17px; line-height: 24px; }
+.co-pay-via { margin: 0; padding: 0; border: 0; display: flex; flex-direction: column; gap: var(--space-2); }
+.co-pay-via legend { padding: 0; margin-bottom: var(--space-2); font-size: 14px; line-height: 20px; font-weight: 600; }
+.co-option { display: flex; align-items: center; gap: var(--space-3); padding: 14px var(--space-4); border-radius: var(--radius-md); border: 1.5px solid var(--brand-ink); background: var(--brand-soft); cursor: pointer; }
+.co-option input { width: 20px; height: 20px; margin: 0; accent-color: var(--brand); }
+.co-option__text { display: flex; flex-direction: column; gap: 2px; }
+.co-option__title { font-size: 15px; line-height: 20px; font-weight: 600; }
+.co-option .fl-cap { color: var(--ink-muted); }
+.co-note { display: flex; gap: 10px; align-items: flex-start; padding: var(--space-3) 14px; border-radius: var(--radius-md); background: var(--info-soft); font-size: 14px; line-height: 20px; }
+.co-note__icon { color: var(--info); display: flex; padding-top: 1px; }
+.co-sum { display: flex; flex-direction: column; gap: 0; }
+.co-movie { display: flex; gap: 14px; align-items: center; }
+.co-poster { width: 56px; flex: none; }
+.co-movie__text { display: flex; flex-direction: column; gap: 6px; min-width: 0; }
+.co-movie__title { font-size: 17px; line-height: 22px; font-weight: 700; }
+.co-movie__meta { display: flex; align-items: center; gap: var(--space-2); }
+.co-total { display: flex; align-items: baseline; justify-content: space-between; }
+.co-total__k { font-size: 15px; font-weight: 600; }
+.co-total__v { font-size: 24px; line-height: 30px; font-weight: 800; font-variant-numeric: tabular-nums; }
+.co-pay { margin-top: var(--space-5); }
+.co-bar { position: sticky; bottom: 0; z-index: 2; }
+.co-state { max-width: 560px; margin: 0 auto; }

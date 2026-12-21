@@ -13,6 +13,13 @@ describe('routes', () => {
     for (const p of ['khong-tim-thay-rap', 'rap-tam-ngung']) expect(routes.find((r) => r.path === p)).toBeDefined();
   });
 
+  it('màn 4 Thông tin & thanh toán', async () => {
+    const group = routes.find((r) => r.path === '' && r.children)!;
+    const r = group.children!.find((c) => c.path === 'suat/:id/thanh-toan')!;
+    const { CheckoutPage } = await import('./pages/checkout/checkout.page');
+    expect(await r.loadComponent!()).toBe(CheckoutPage);
+  });
+
   it('route đơn hàng (trang tạm của bước sau)', () => {
     const group = routes.find((r) => r.path === '' && r.children)!;
     const child = (p: string) => group.children!.find((r) => r.path === p)!;
