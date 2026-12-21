@@ -148,6 +148,17 @@
     - Email không bắt buộc ở cả form lẫn backend (trống gửi `null`).
     - Thông tin phim (định dạng, ngôn ngữ, phân loại, poster) chụp vào kho ghế lúc mở bán; suất mở trước bản vá để null, vé bỏ các dòng đó, poster vẽ theo tên.
     - `pay.html` của payment-mock dùng bản sao token/phông/bundle/flow (không phụ thuộc build cinema-fe).
+  - Review cả nhánh (reviewer độc lập): 0 Critical, 1 Important; đã sửa 2 lỗi:
+    - Đơn đã lưu của một lượt giữ chọn theo thời điểm lưu (`savedAt`), không theo thứ tự khoá `localStorage` (Chrome duyệt theo băm). Trước đó, nếu khách Hủy/Thất bại rồi trả lại, bấm Back từ cổng có thể bị đưa sang trang thất bại của đơn cũ. Đã kiểm trên Chrome: khoá đơn mới đứng trước khoá đơn cũ ⇒ màn 4 vẫn điền sẵn, bấm lại ra cùng `paymentId`.
+    - `VALIDATION_FAILED` không thuộc 3 ô của form ⇒ toast lời của server (trước đây bấm xong không thấy gì).
+  - Minor để sau:
+    - Sửa form khi đơn đã có (quay về từ cổng) bị bỏ qua mà không báo. Cần chốt: khoá ô hay để backend cập nhật người nhận.
+    - `payUrl` chưa kiểm scheme `http/https` trước khi chuyển trang.
+    - Chớp `Thanh toán 0 ₫` trước khi chuyển sang màn của đơn đã xong.
+    - Test bấm 2 lần chưa chạm tới chốt `busy` trong `pay()`.
+    - Chấm trang vé thiếu `role` nên `aria-label` có thể không được đọc.
+    - Tên phim dài bị bóp ngang trong ảnh Lưu vé.
+    - Nit: `$any(view()).offline`; `labels` lặp lại `seatLines`; `ui/package.json` chưa khai `qrcode-generator`.
 - [ ] 7 · Thanh toán thất bại / đã hủy
 - [ ] 8 · Không giữ được ghế
 - [ ] 9 · Tra cứu vé
