@@ -1,0 +1,44 @@
+<!-- Không đặt data-theme trên .fl: <html> đã dark, đặt lại sẽ ghi đè màu rạp của applyBrand. -->
+<div class="fl cf">
+  <div class="fl-wrap">
+    <header class="fl-head">
+      @if (tenant(); as t) {
+        <cb-cinema-logo [name]="t.name" [src]="t.logoUrl" size="sm" />
+      }
+    </header>
+  </div>
+  <main class="fl-wrap cf-main">
+    <div class="cf-box">
+      @if (noAccess()) {
+        <div class="fl-card">
+          <cb-empty-state icon="ticket" [title]="noAccessText.title" [description]="noAccessText.description">
+            <a cbButton cbActions variant="secondary" icon="search" routerLink="/tra-cuu">{{ noAccessText.action }}</a>
+          </cb-empty-state>
+        </div>
+      } @else {
+        <section class="fl-card cf-card" role="status" aria-live="polite">
+          @if (late()) {
+            <span class="fl-badge-icon cf-badge cf-badge--late"><svg cbIcon name="hourglass" [size]="30"></svg></span>
+            <h1 class="fl-h2 cf-title">Thanh toán đang được xác nhận</h1>
+            <p class="fl-p">Vé sẽ hiện ở đây ngay khi có kết quả. Bạn cũng có thể tra cứu bằng mã đơn bên dưới.</p>
+          } @else {
+            <span class="fl-badge-icon cf-badge"><svg cbIcon name="loader-circle" [size]="30" class="cb-spin"></svg></span>
+            <h1 class="fl-h2 cf-title">Đang xác nhận thanh toán…</h1>
+            <p class="fl-p">Thường chỉ mất vài giây. Bạn đừng đóng trang này nhé.</p>
+          }
+          @if (order(); as o) {
+            <dl class="fl-dl cf-dl">
+              <dt>Mã đơn</dt><dd class="cf-code">{{ o.code }}</dd>
+              <dt>Phim</dt><dd>{{ movieLine() }}</dd>
+              <dt>Ghế</dt><dd>{{ seatText() }}</dd>
+              <dt>Số tiền</dt><dd>{{ amount() }}</dd>
+            </dl>
+          }
+        </section>
+        @if (late()) {
+          <a cbButton variant="secondary" size="lg" [block]="true" icon="search" routerLink="/tra-cuu" [queryParams]="lookupParams()">Tra cứu vé bằng mã đơn</a>
+        }
+      }
+    </div>
+  </main>
+</div>

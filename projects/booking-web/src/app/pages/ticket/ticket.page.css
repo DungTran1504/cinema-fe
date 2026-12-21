@@ -1,0 +1,14 @@
+/* Bố cục theo d2-Ticket; mọi màu/khoảng cách lấy từ token. */
+.tk-lookup { display: inline-flex; align-items: center; min-height: 44px; font-size: 14px; }
+.tk-cols { padding: var(--space-4) 0 40px; }
+.tk-text { display: flex; flex-direction: column; gap: 14px; padding-top: var(--space-2); }
+.tk-badge { background: var(--success-soft); color: var(--success); }
+.tk-strong { color: var(--ink); }
+.tk-small { font-size: 14px; line-height: 20px; }
+.tk-toggle { padding: 0; border: 0; background: none; font: inherit; font-weight: 600; cursor: pointer; border-radius: var(--radius-sm); }
+.tk-actions { display: flex; flex-wrap: wrap; gap: 10px; padding-top: 6px; }
+.tk-side { display: flex; justify-content: center; min-width: 0; }
+.tk-strip { display: flex; gap: var(--space-4); width: 100%; overflow-x: auto; scroll-snap-type: x mandatory; overscroll-behavior-x: contain; scrollbar-width: thin; padding-bottom: var(--space-2); border-radius: var(--radius-lg); }
+.tk-strip:focus-visible { outline: none; box-shadow: var(--focus-ring); }
+.tk-strip > cb-ticket-card { flex: 0 0 auto; scroll-snap-align: center; }
+.tk-state { max-width: 560px; margin: 0 auto; padding: var(--space-8) 0; }

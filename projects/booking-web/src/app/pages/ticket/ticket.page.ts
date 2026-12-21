@@ -1,0 +1,124 @@
+import { ChangeDetectionStrategy, Component, computed, effect, inject, input, signal, untracked } from '@angular/core';
+import { Router, RouterLink } from '@angular/router';
+import { BookingApi, OrderView, toApiError } from '@cinema/api-client';
+import {
+  ActionsSlotDirective,
+  ButtonComponent,
+  CinemaLogoComponent,
+  EmptyStateComponent,
+  ErrorStateComponent,
+  IconDirective,
+  PosterComponent,
+  SkeletonComponent,
+  TicketCardComponent,
+  TicketCardData,
+  ToastService,
+} from '@cinema/ui';
+import { firstValueFrom } from 'rxjs';
+import { TenantStore } from '../../core/tenant.store';
+import { NO_ACCESS, orderLink, orderStep } from '../../shared/order-step';
+import { loadOrder } from '../../shared/order.store';
+import { PlaceholderPage } from '../placeholder.page';
+import { TicketImage } from './ticket-image';
+import { ticketCards } from './ticket.model';
+
+type View =
+  | { kind: 'loading' }
+  | { kind: 'ticket'; order: OrderView }
+  | { kind: 'noseat' }
+  | { kind: 'noaccess' }
+  | { kind: 'error'; offline: boolean };
+
+/** Màn 6 — Vé điện tử: một QR cho cả đơn hoặc tách từng vé, Lưu vé thành ảnh. */
+@Component({
+  selector: 'app-ticket-page',
+  changeDetection: ChangeDetectionStrategy.OnPush,
+  imports: [
+    RouterLink,
+    ActionsSlotDirective,
+    ButtonComponent,
+    CinemaLogoComponent,
+    EmptyStateComponent,
+    ErrorStateComponent,
+    IconDirective,
+    PosterComponent,
+    SkeletonComponent,
+    TicketCardComponent,
+    PlaceholderPage,
+  ],
+  templateUrl: './ticket.page.html',
+  styleUrl: './ticket.page.css',
+})
+export class TicketPage {
+  /** Route param :id — mã đơn. */
+  readonly id = input.required<string>();
+
+  private readonly booking = inject(BookingApi);
+  private readonly router = inject(Router);
+  private readonly image = inject(TicketImage);
+  private readonly toast = inject(ToastService);
+  protected readonly tenant = inject(TenantStore).tenant;
+  protected readonly noAccessText = NO_ACCESS;
+
+  protected readonly view = signal<View>({ kind: 'loading' });
+  protected readonly split = signal(false);
+  private seq = 0;
+
+  protected readonly order = computed(() => {
+    const v = this.view();
+    return v.kind === 'ticket' ? v.order : undefined;
+  });
+  protected readonly seatCount = computed(() => this.order()?.seats.length ?? 0);
+  protected readonly canSplit = computed(() => (this.order()?.tickets.length ?? 0) > 1);
+  protected readonly cards = computed(() => {
+    const o = this.order();
+    return o ? ticketCards(o, this.tenant()?.name ?? '', this.split()) : [];
+  });
+
+  constructor() {
+    effect(() => {
+      const id = this.id();
+      untracked(() => {
+        this.split.set(false);
+        void this.load(id);
+      });
+    });
+  }
+
+  protected retry(): void {
+    void this.load(this.id());
+  }
+
+  protected async save(card: TicketCardData): Promise<void> {
+    const name = card.page ? `ve-${card.code}-${card.seats[0]}.png` : `ve-${card.code}.png`;
+    try {
+      await this.image.save(card, name);
+    } catch {
+      this.toast.show({ tone: 'danger', message: 'Không lưu được vé. Bạn chụp màn hình vé thay thế nhé.' });
+    }
+  }
+
+  private async load(id: string): Promise<void> {
+    const my = ++this.seq;
+    this.view.set({ kind: 'loading' });
+    const stored = loadOrder(id);
+    if (!stored) {
+      this.view.set({ kind: 'noaccess' });
+      return;
+    }
+    try {
+      const o = await firstValueFrom(this.booking.getOrder(id, stored.holdToken));
+      if (my !== this.seq) return;
+      const step = orderStep(o.status);
+      if (step !== 'ticket') {
+        void this.router.navigate(orderLink(id, step), { replaceUrl: true });
+        return;
+      }
+      this.view.set(o.status === 'PAID' ? { kind: 'ticket', order: o } : { kind: 'noseat' });
+    } catch (e) {
+      if (my !== this.seq) return;
+      const err = toApiError(e);
+      this.view.set(err.status === 403 || err.status === 404 ? { kind: 'noaccess' } : { kind: 'error', offline: err.code === 'NETWORK' });
+    }
+  }
+}

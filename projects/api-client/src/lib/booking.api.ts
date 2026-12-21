@@ -2,13 +2,17 @@ import { HttpClient, HttpHeaders, HttpParams } from '@angular/common/http';
 import { inject, Injectable } from '@angular/core';
 import { Observable, of, throwError, timeout } from 'rxjs';
 import { mapApiError, networkError } from './errors';
-import { Availability, HoldResult, SeatMapSnapshot } from './models';
+import { Availability, CreateOrderRequest, HoldResult, OrderView, SeatMapSnapshot } from './models';
 
 const BASE = '/api/v1/booking';
 const holdHeaders = (token: string) => new HttpHeaders({ 'X-Hold-Token': token });
 /** Lời gọi lượt giữ treo quá 15 giây coi như mất mạng: không chặn hàng đợi giữ ghế. */
 const HOLD_TIMEOUT_MS = 15_000;
-const holdCall = <T>(o: Observable<T>) => o.pipe(timeout({ first: HOLD_TIMEOUT_MS, with: () => throwError(networkError) }), mapApiError());
+/** Tạo đơn chờ cổng thanh toán (backend chờ tối đa ~9 giây); xem đơn thì 10 giây. */
+const ORDER_TIMEOUT_MS = 20_000;
+const GET_ORDER_TIMEOUT_MS = 10_000;
+const timed = <T>(o: Observable<T>, ms: number) => o.pipe(timeout({ first: ms, with: () => throwError(networkError) }), mapApiError());
+const holdCall = <T>(o: Observable<T>) => timed(o, HOLD_TIMEOUT_MS);
 
 /** API công khai của booking-service: sơ đồ ghế, số ghế còn, giữ ghế. */
 @Injectable({ providedIn: 'root' })
@@ -43,5 +47,14 @@ export class BookingApi {
 
   getHold(holdId: string, token: string): Observable<HoldResult> {
     return holdCall(this.http.get<HoldResult>(`${BASE}/holds/${encodeURIComponent(holdId)}`, { headers: holdHeaders(token) }));
+  }
+
+  /** returnUrl có thể chứa {orderId}: backend thay bằng mã đơn trước khi gửi cổng. */
+  createOrder(req: CreateOrderRequest, holdToken: string): Observable<OrderView> {
+    return timed(this.http.post<OrderView>(`${BASE}/orders`, req, { headers: holdHeaders(holdToken) }), ORDER_TIMEOUT_MS);
+  }
+
+  getOrder(orderId: string, holdToken: string): Observable<OrderView> {
+    return timed(this.http.get<OrderView>(`${BASE}/orders/${encodeURIComponent(orderId)}`, { headers: holdHeaders(holdToken) }), GET_ORDER_TIMEOUT_MS);
   }
 }

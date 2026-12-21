@@ -118,10 +118,47 @@
   - Phát hiện ở backend (chưa sửa, ngoài phạm vi FE): Compose local không có delta realtime. Mỗi lần giữ/bỏ ghế `booking_publish_failures_total` tăng 1, Redis không nhận `PUBLISH seat:*` (nghe `PSUBSCRIBE` thấy rỗng), không có log WARN ⇒ nghi `SeatChangePublisher` bỏ qua ở nhánh `!guard.available()` (cầu dao `RedisGuard` mở; chưa rõ lời gọi nào bật, các `guard.call` không ghi log). FE vẫn đúng nhờ đồng bộ 30 giây + `resync` sau 409.
   - Sửa sau review (20/12): (1) đồng hồ giữ ghế không phụ thuộc giờ máy — `ServerClock` + `serverTimeInterceptor` (`@cinema/api-client`) đo độ lệch từ header `Date`, `expiresAt` đổi sang giờ máy; khôi phục chỉ tin `status` của server (máy nhanh 20 phút: đồng hồ `09:58` sau 2,5 giây, tải lại vẫn khôi phục). (2) Đổi ngày/cụm ở màn 1–2 không cuộn về đầu trang (`scroll: 'manual'` khi đồng bộ query; 390px: `scrollY` 375 → 375).
   - Sửa minor sau review (PR cinema-fe#6, 20/12): (1) bấm ghế sau khi khôi phục lỗi mạng thì đối soát lượt giữ đã lưu trước (ACTIVE ⇒ nhận lại rồi thêm ghế; hết hạn/403/404 ⇒ tạo mới; vẫn lỗi ⇒ hoàn tác + toast), không để lượt giữ cũ mồ côi. (2) Thử lại ở màn 1–3 tải lại cả thông tin rạp nếu lần đầu lỗi; bỏ dấu " · " thừa khi chưa có tên rạp. (3) Vào màn Chọn ghế dọn khoá `cb-hold:*` hỏng hoặc hết hạn quá 1 giờ. (4) Đổi suất giữ đầu trang + chip khi đang tải (focus không rơi về `body`); sơ đồ → ngừng bán thì focus về chip suất đang xem; `main` có `aria-busy` khi là khung xương. (5) Test mức trang: nhả lượt giữ khi đổi suất, ctrl/meta-click và chip suất hiện tại không nhả, huỷ màn đóng feed + dọn hẹn giờ ân hạn. (6) `api-client` mã hoá tham số đường dẫn. (7) Lời gọi lượt giữ treo quá 15 giây coi như mất mạng, hàng đợi chạy tiếp. (8) `seed-dev` tạo nốt suất còn thiếu của ngày và bán mẫu theo sơ đồ thật, lần chạy lỗi giữa chừng thì lần sau bù.
-- [ ] 4 · Thông tin & thanh toán
-- [ ] Cổng thanh toán thử nghiệm (payment-mock)
-- [ ] 5 · Đang xác nhận (+ quá 30 giây)
-- [ ] 6 · Vé điện tử
+- [x] 4 · Thông tin & thanh toán (bước 4b)
+  - Route `/suat/:id/thanh-toan` (`:id` là suất, như 4a): đơn chỉ có khi bấm Thanh toán. Lượt giữ đọc từ `cb-hold:<suất>`; `GET /holds/:id` ⇒ ACTIVE dùng tiếp; `CONVERTED` + đơn đã lưu chờ trả ⇒ điền sẵn người nhận, đồng hồ theo hạn thanh toán của đơn; đơn đã xong ⇒ sang màn của đơn; còn lại ⇒ hộp thoại hết giờ (chữ màn 3).
+  - Tạo đơn: `returnUrl = <origin>/don/{orderId}/xac-nhan` (cinema-be#22 thay `{orderId}`), email trống gửi `null`; lưu `cb-order:<mã đơn>` (holdToken, xoá sau giờ chiếu 12 giờ) rồi chuyển hẳn sang `payUrl`. Trang về từ bfcache (Back từ cổng) bật lại nút và tải lại lượt giữ.
+  - Lỗi form tự đặt (thiết kế không có): `Bạn nhập họ tên nhé`, `Họ tên tối đa 100 ký tự`, `Số điện thoại gồm 10 số, bắt đầu bằng 0`, `Email chưa đúng dạng, ví dụ ban@email.com`; hiện khi rời ô hoặc khi bấm gửi, focus ô lỗi đầu.
+  - Kiểm bằng Playwright (Mây Xanh Quận 1, suất 09:45 ngày 22/12, giữ 2 ghế VIP qua API rồi gắn `cb-hold`): 390×844 và 1440×900 khớp `04-thanh-toan.phone/.desktop` (chỉ khác dữ liệu). Tab: nút về → Họ tên → SĐT → Email → lựa chọn cổng → tóm tắt → nút Thanh toán. Enter trong ô SĐT khi trống ⇒ 2 lỗi, focus Họ tên, `aria-describedby` trỏ lời nhắc. Điền + Enter ⇒ cổng đúng mã đơn + `Vé xem phim · 2 ghế`; Back ⇒ màn 4 điền sẵn, đồng hồ `14:58` (hạn thanh toán), bấm lại ⇒ cùng `paymentId`. Tương phản thấp nhất 4,59 (nút màu rạp). Không tràn ngang ở 390.
+  - Chênh lệch: trên điện thoại khối tóm tắt đứng trước form (CSS `order`, như nguồn) nhưng thứ tự Tab theo DOM (form trước).
+- [x] Cổng thanh toán thử nghiệm (payment-mock, cinema-be#22): `pay.html` theo `d2-Gateway`, bản sao token/phông/bundle/flow; 390 + 1440 khớp `payment-mock/cong-thanh-toan.*` (khác dữ liệu); Tab qua 3 nút; tương phản ≥ 6,66; giao dịch đã xong hiện kết quả + `Quay về trang của rạp`.
+- [x] 5 · Đang xác nhận (+ quá 30 giây) (bước 4b)
+  - `/don/:id/xac-nhan`: đọc `cb-order:<mã đơn>` (không có ⇒ `Không mở được đơn trên trình duyệt này` + `Tra cứu vé`), `OrderPoller` hỏi `GET /orders/:id` mỗi 2 giây, quá 30 giây đổi lời (`Thanh toán đang được xác nhận` + nút `Tra cứu vé bằng mã đơn` → `/tra-cuu?ma=<mã>`) và giãn 5 giây; không chồng lời gọi; tab ẩn thì dừng, hiện lại hỏi ngay; lỗi mạng im lặng hỏi tiếp; 403/404 dừng. `PAID`/`PAID_NO_SEAT`/`REFUNDED` ⇒ `/ve`, `CANCELLED`/`EXPIRED` ⇒ `/that-bai` (thay lịch sử). Thẻ là `section role=status` (bản mẫu là link mô phỏng).
+  - Kiểm bằng Playwright (đơn thật chờ trả): 390 + 1440 khớp `05-dang-xac-nhan.phone/.desktop`, 31 giây sau khớp `05-dang-xac-nhan.qua-30-giay.phone` (16 lần hỏi trong ~31 giây). Cổng `Thanh toán thành công` ⇒ màn 5 ⇒ `/ve` sau ~2,4 giây; `Thanh toán thất bại` ⇒ `/that-bai` (trang tạm 4c). Chữ dùng cùng token với màn 4 (tương phản đã đo ≥ 8).
+- [x] 6 · Vé điện tử (bước 4b)
+  - `/don/:id/ve`: đọc `cb-order:<mã đơn>` (không có hoặc 403/404 ⇒ `Không mở được đơn trên trình duyệt này` + `Tra cứu vé`), `GET /orders/:id` một lần. `PAID` ⇒ vé; chờ trả ⇒ `/xac-nhan`, hủy/hết hạn ⇒ `/that-bai` (thay lịch sử); `PAID_NO_SEAT`/`REFUNDED` ⇒ trang tạm `Không giữ được ghế` (màn 8 ở 4c). Mất mạng ⇒ `cb-error-state` offline + Thử lại. Đang tải ⇒ khung xương thẻ vé.
+  - Gộp (mặc định): 1 QR cho cả đơn (`order.qr`). Từ 2 vé có nút tách ⇒ mỗi ghế một thẻ (`ticket.qr`, giá từng ghế, chấm trang) trong dải cuộn ngang `scroll-snap`, `role=region` có focus, cuộn bằng phím mũi tên. Chữ tự đặt (thiết kế không có): `Mỗi vé một mã QR cho từng ghế — lướt ngang để xem từng vé.`, `Cả nhóm vào cùng lúc?` + `Gộp thành 1 mã`; lưu lỗi ⇒ toast `Không lưu được vé. Bạn chụp màn hình vé thay thế nhé.`
+  - `Lưu vé` ⇒ ảnh PNG 720 px nền trắng chữ đen (rạp, phim · phân loại, định dạng, ghế, ngày · giờ, phòng, tổng tiền, mã đơn + QR, ô QR đúng số nguyên điểm ảnh để mép sắc), tên `ve-<mã>.png` hoặc `ve-<mã>-<ghế>.png` khi tách.
+  - Suất mở bán trước bản vá (không có định dạng/phân loại/poster): thẻ bỏ các dòng đó, nền poster vẽ theo tên phim, không lộ `null`.
+  - Kiểm bằng Playwright (đơn thật đã trả, suất 27/12 mở sau bản vá; thêm 1 đơn 1 ghế và 1 đơn ở suất cũ): 390 + 1440 khớp `06-ve-dien-tu.phone/.desktop` (khác dữ liệu, màu nền theo poster). Tách ⇒ 2 thẻ, phím → sang vé 2, chấm đúng; gộp lại ⇒ 1 thẻ. Tải `ve-9PUUA8UA.png` / `ve-9PUUA8UA-A2.png`: ~60 KB, chữ ký PNG đúng, đủ dòng + QR. Tương phản thấp nhất 7,14. Không tràn ngang ở 390.
+  - Chưa làm: "tăng độ sáng màn hình khi mở vé" (web không điều khiển được độ sáng); giải mã QR thật kiểm ở bước 5 (Soát vé). QR vẽ bằng `qrcode-generator` 2.0.4.
+- [x] Vòng đặt vé trọn màn 1–6 trên backend thật (bước 4b, 21/12, Playwright 390×844)
+  - Mây Xanh: Trang chủ → Hành Tinh Cuối Cùng → CN 27/12 → suất 09:00 (mở sau bản vá) → giữ E5 + E6 → `Tiếp tục` → màn 4 (điền họ tên, SĐT có dấu cách) → `Thanh toán` ở thanh tóm tắt → cổng (mã đơn, `Vé xem phim · 2 ghế`, 150.000 ₫) → `Thanh toán thành công` → màn 5 → màn 6 (1 QR cho 2 ghế). `GET /orders/:id` (holdToken đọc từ `cb-order:<mã đơn>`) ⇒ `PAID`, có `qr`, ghế `NORMAL`; tab thứ hai mở màn 3 cùng suất ⇒ E5, E6 `đã bán`.
+  - Ca biên:
+    - Cổng `Hủy và quay về rạp` ⇒ màn 5 ⇒ `/that-bai` (trang tạm 4c); quay lại màn 3 ⇒ F5, F6 vẫn `bạn đang chọn` (lượt giữ được trả lại vì còn hạn).
+    - Hết giờ ở màn 4 (`page.clock.install()` rồi tua `10:01`) ⇒ hộp thoại `Hết thời gian giữ ghế` (role `alertdialog`); `Chọn lại` ⇒ màn 3, `cb-hold` đã xoá, ghế không còn là của tôi (backend chưa hết hạn thật nên hiện `người khác đang giữ`).
+    - Mở `/don/<id>/ve` ở trình duyệt mới (không có `localStorage`) ⇒ `Không mở được đơn trên trình duyệt này`; `Tra cứu vé` ⇒ `/tra-cuu` (trang tạm 4c).
+    - Hải Đăng màn 4 + 6 ở 390: `--brand` = `#d93b0c`, nút Thanh toán `rgb(217, 59, 12)`, radio cổng `accent-color: var(--brand)`; viền lựa chọn cổng dùng `--brand-ink` suy từ màu rạp (`rgb(255, 103, 66)`, theo `d2-Checkout`).
+    - `/_ds` mục Vé điện tử (Mây Xanh, Hải Đăng): 41 dòng chữ đều đạt AA, thấp nhất 8,06.
+  - Quyết định của 4b:
+    - `returnUrl` gửi chỗ giữ `{orderId}`, backend thay bằng mã đơn sau khi tạo (cinema-be#22) ⇒ màn 5 biết đơn ngay khi cổng trả về.
+    - Email không bắt buộc ở cả form lẫn backend (trống gửi `null`).
+    - Thông tin phim (định dạng, ngôn ngữ, phân loại, poster) chụp vào kho ghế lúc mở bán; suất mở trước bản vá để null, vé bỏ các dòng đó, poster vẽ theo tên.
+    - `pay.html` của payment-mock dùng bản sao token/phông/bundle/flow (không phụ thuộc build cinema-fe).
+  - Review cả nhánh (reviewer độc lập): 0 Critical, 1 Important; đã sửa 2 lỗi:
+    - Đơn đã lưu của một lượt giữ chọn theo thời điểm lưu (`savedAt`), không theo thứ tự khoá `localStorage` (Chrome duyệt theo băm). Trước đó, nếu khách Hủy/Thất bại rồi trả lại, bấm Back từ cổng có thể bị đưa sang trang thất bại của đơn cũ. Đã kiểm trên Chrome: khoá đơn mới đứng trước khoá đơn cũ ⇒ màn 4 vẫn điền sẵn, bấm lại ra cùng `paymentId`.
+    - `VALIDATION_FAILED` không thuộc 3 ô của form ⇒ toast lời của server (trước đây bấm xong không thấy gì).
+  - Minor để sau:
+    - Sửa form khi đơn đã có (quay về từ cổng) bị bỏ qua mà không báo. Cần chốt: khoá ô hay để backend cập nhật người nhận.
+    - `payUrl` chưa kiểm scheme `http/https` trước khi chuyển trang.
+    - Chớp `Thanh toán 0 ₫` trước khi chuyển sang màn của đơn đã xong.
+    - Test bấm 2 lần chưa chạm tới chốt `busy` trong `pay()`.
+    - Chấm trang vé thiếu `role` nên `aria-label` có thể không được đọc.
+    - Tên phim dài bị bóp ngang trong ảnh Lưu vé.
+    - Nit: `$any(view()).offline`; `labels` lặp lại `seatLines`; `ui/package.json` chưa khai `qrcode-generator`.
 - [ ] 7 · Thanh toán thất bại / đã hủy
 - [ ] 8 · Không giữ được ghế
 - [ ] 9 · Tra cứu vé

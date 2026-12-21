@@ -1,0 +1,91 @@
+<!-- Không đặt data-theme trên .fl: <html> đã dark, đặt lại sẽ ghi đè màu rạp của applyBrand. -->
+<div class="fl tk">
+  <section class="fl-hero">
+    <div class="fl-backdrop" aria-hidden="true">
+      @if (order(); as o) {
+        <cb-poster [title]="o.showtime.movieTitle" [src]="o.showtime.posterUrl" />
+      }
+    </div>
+    <div class="fl-fade" aria-hidden="true"></div>
+    <div class="fl-wrap">
+      <header class="fl-head">
+        @if (tenant(); as t) {
+          <cb-cinema-logo [name]="t.name" [src]="t.logoUrl" size="sm" />
+        }
+        <span class="fl-spacer"></span>
+        <a class="fl-link tk-lookup" routerLink="/tra-cuu">Tra cứu vé</a>
+      </header>
+      @switch (view().kind) {
+        @case ('loading') {
+          <div class="fl-cols tk-cols" aria-busy="true">
+            <div class="tk-text">
+              <cb-skeleton shape="circle" width="64px" height="64px" />
+              <cb-skeleton width="70%" height="32px" />
+              <cb-skeleton [lines]="3" />
+            </div>
+            <div class="tk-side">
+              <cb-skeleton shape="rect" width="min(360px, 100%)" height="620px" radius="var(--radius-lg)" />
+            </div>
+          </div>
+        }
+        @case ('ticket') {
+          @if (order(); as o) {
+            <div class="fl-cols tk-cols">
+              <div class="tk-text">
+                <span class="fl-badge-icon tk-badge"><svg cbIcon name="circle-check" [size]="30"></svg></span>
+                <h1 class="fl-display">Đặt vé thành công</h1>
+                @if (split()) {
+                  <p class="fl-p">Mỗi vé một mã QR cho từng ghế — lướt ngang để xem từng vé.</p>
+                  <p class="fl-p tk-small">Cả nhóm vào cùng lúc? <button type="button" class="fl-link tk-toggle" (click)="split.set(false)">Gộp thành 1 mã</button></p>
+                } @else {
+                  <p class="fl-p">Đưa mã QR cho nhân viên soát vé ở cửa phòng chiếu. @if (seatCount() > 1) {<strong class="tk-strong">Một mã dùng cho cả {{ seatCount() }} ghế</strong> — cả nhóm vào cùng một lượt quét.}</p>
+                  @if (canSplit()) {
+                    <p class="fl-p tk-small">Mỗi người vào riêng? <button type="button" class="fl-link tk-toggle" (click)="split.set(true)">Tách thành {{ seatCount() }} vé</button></p>
+                  }
+                }
+                <div class="tk-actions">
+                  <a cbButton variant="secondary" size="lg" icon="arrow-left" routerLink="/" [queryParams]="{ cum: o.cinemaId }">Về trang chủ rạp</a>
+                </div>
+              </div>
+              <div class="tk-side">
+                @if (split()) {
+                  <div class="tk-strip" role="region" aria-label="Các vé, lướt ngang để xem" tabindex="0">
+                    @for (c of cards(); track c.page) {
+                      <cb-ticket-card
+                        [cinema]="c.cinema" [cluster]="c.cluster" [movie]="c.movie" [rating]="c.rating" [format]="c.format" [room]="c.room"
+                        [seats]="c.seats" [date]="c.date" [time]="c.time" [total]="c.total" [code]="c.code" [qrValue]="c.qrValue"
+                        [page]="c.page" [pages]="c.pages" (save)="save(c)" />
+                    }
+                  </div>
+                } @else {
+                  @for (c of cards(); track c.code) {
+                    <cb-ticket-card
+                      [cinema]="c.cinema" [cluster]="c.cluster" [movie]="c.movie" [rating]="c.rating" [format]="c.format" [room]="c.room"
+                      [seats]="c.seats" [date]="c.date" [time]="c.time" [total]="c.total" [code]="c.code" [qrValue]="c.qrValue" (save)="save(c)" />
+                  }
+                }
+              </div>
+            </div>
+          }
+        }
+        @case ('noseat') {
+          <app-placeholder-page kind="todo" title="Không giữ được ghế" step="4c" />
+        }
+        @case ('noaccess') {
+          <div class="tk-state">
+            <div class="fl-card">
+              <cb-empty-state icon="ticket" [title]="noAccessText.title" [description]="noAccessText.description">
+                <a cbButton cbActions variant="secondary" icon="search" routerLink="/tra-cuu">{{ noAccessText.action }}</a>
+              </cb-empty-state>
+            </div>
+          </div>
+        }
+        @case ('error') {
+          <div class="tk-state">
+            <cb-error-state [kind]="$any(view()).offline ? 'offline' : 'error'" [showRetry]="true" (retry)="retry()" />
+          </div>
+        }
+      }
+    </div>
+  </section>
+</div>

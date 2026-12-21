@@ -104,3 +104,62 @@ export interface HoldResult {
   seatIds: string[];
   status: string;
 }
+
+export type OrderStatus = 'PENDING_PAYMENT' | 'PAID' | 'EXPIRED' | 'CANCELLED' | 'PAID_NO_SEAT' | 'REFUNDED';
+
+/** Suất của đơn; format/language/ageRating/posterUrl null ở suất mở bán trước cinema-be 4b. */
+export interface OrderShowtime {
+  id: string;
+  movieTitle: string;
+  cinemaName: string;
+  roomName: string;
+  startsAt: string;
+  format: string | null;
+  language: string | null;
+  ageRating: string | null;
+  posterUrl: string | null;
+}
+
+export interface OrderSeat {
+  seatId: string;
+  label: string;
+  price: number;
+  type: string | null;
+}
+
+export interface OrderTicket {
+  id: string;
+  seatLabel: string;
+  status: string;
+  qr: string | null;
+}
+
+export interface OrderView {
+  id: string;
+  code: string;
+  status: OrderStatus;
+  channel: string;
+  cinemaId: string;
+  amount: number;
+  paymentMethod: string | null;
+  paymentId: string | null;
+  payUrl: string | null;
+  paymentExpiresAt: string | null;
+  createdAt: string;
+  paidAt: string | null;
+  customerName: string;
+  phone: string;
+  email: string | null;
+  showtime: OrderShowtime;
+  seats: OrderSeat[];
+  tickets: OrderTicket[];
+  qr: string | null;
+}
+
+export interface CreateOrderRequest {
+  holdId: string;
+  customerName: string;
+  phone: string;
+  email: string | null;
+  returnUrl: string;
+}

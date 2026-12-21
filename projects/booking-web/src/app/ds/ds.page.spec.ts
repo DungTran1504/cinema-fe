@@ -40,6 +40,14 @@ describe('DsPage', () => {
     expect(el.querySelector('app-ds-seats .cb-summary .cb-summary__v')!.textContent).toBe('F7, F8');
   });
 
+  it('mục vé điện tử', () => {
+    const el = render();
+    const sec = [...el.querySelectorAll('section')].find((s) => s.querySelector('.cbd-label')?.textContent?.trim() === 'Vé điện tử')!;
+    expect(sec).toBeDefined();
+    expect(sec.querySelectorAll('cb-ticket-card').length).toBe(2);
+    expect(sec.querySelector('.cb-ticket__dots')!.getAttribute('aria-label')).toBe('Vé 1 trên 2');
+  });
+
   it('nhóm duyệt phim', () => {
     const el = render();
     const need = ['.cb-date-strip', '.cb-showtime', '.cb-poster', '.cb-logo', '.cb-movie'];
