@@ -56,4 +56,12 @@ describe('routes', () => {
     expect(sales).toEqual(['', 'phim/:id', 'suat/:id/chon-ghe', 'suat/:id/thanh-toan']);
     for (const p of ['tra-cuu', 'don/:id/ve', 'don/:id/xac-nhan', 'don/:id/that-bai']) expect(group.children!.find((r) => r.path === p)!.data?.['sales']).toBeUndefined();
   });
+
+  it('màn 9 Tra cứu vé; không còn route trang tạm', async () => {
+    const group = routes.find((r) => r.path === '' && r.children)!;
+    const r = group.children!.find((c) => c.path === 'tra-cuu')!;
+    const { LookupPage } = await import('./pages/lookup/lookup.page');
+    expect(await r.loadComponent!()).toBe(LookupPage);
+    expect(group.children!.filter((c) => c.data?.['kind'] === 'todo')).toEqual([]);
+  });
 });

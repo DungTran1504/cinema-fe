@@ -1,0 +1,19 @@
+/* Bố cục theo d2-Lookup; mọi màu/khoảng cách lấy từ token. */
+.lk-main { padding-top: 12px; padding-bottom: 40px; }
+.lk-form { display: flex; flex-direction: column; gap: var(--space-4); }
+.lk-intro { display: flex; flex-direction: column; gap: 6px; }
+.lk-title { font-size: 26px; line-height: 32px; }
+.lk-result { display: flex; flex-direction: column; gap: 12px; min-width: 0; }
+.lk-heading { margin: 0; }
+.lk-card { display: flex; flex-direction: column; gap: 14px; padding: var(--space-4); }
+.lk-movie { display: flex; gap: 14px; align-items: flex-start; }
+.lk-poster { width: 56px; flex: none; }
+.lk-info { display: flex; flex-direction: column; gap: 6px; min-width: 0; flex: 1; }
+.lk-name { display: flex; align-items: center; gap: var(--space-2); flex-wrap: wrap; }
+.lk-movie-title { margin: 0; font-size: 16px; line-height: 22px; font-weight: 700; }
+.lk-when { font-size: 14px; line-height: 20px; font-weight: 600; font-variant-numeric: tabular-nums; }
+.lk-seats { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; border-top: 1px solid var(--line); }
+.lk-seat { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 12px 0; border-bottom: 1px solid var(--line); }
+.lk-seat__name { font-size: 15px; line-height: 20px; font-weight: 600; }
+.lk-foot { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
+.lk-code { font-family: var(--font-mono); font-size: 13px; line-height: 20px; color: var(--ink-muted); }

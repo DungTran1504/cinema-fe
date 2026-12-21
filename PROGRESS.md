@@ -164,7 +164,11 @@
   - `/don/:id/ve` với `PAID_NO_SEAT`/`REFUNDED` chỉ vẽ `NoSeatComponent` (theo `d2-PaidNoSeat`), không có hero vé. Chữ "Chúng tôi đang hoàn tiền tự động" / nhãn `Đang hoàn tiền` (đơn `PAID_NO_SEAT`) là tự đặt; `Hoàn lúc` chỉ hiện khi có `refundedAt`.
   - `Xem suất khác` lấy phim qua `GET /public/showtimes/{id}` (`/phim/<id>?ngay=`); chưa về/lỗi khác thì về `/?cum=&ngay=`. Suất bị hủy (404/400) cũng rơi vào màn này, giữ nguyên câu của thiết kế, chỉ ẩn `Chọn lại ghế suất này`. Bấm chọn lại ghế thì `clearHold`.
   - Kiểm bằng Playwright (390 + 1440, rạp Mây Xanh) với route giả `GET /orders/:id` trả `REFUNDED`/`PAID_NO_SEAT` trên đơn đã trả thật: khớp `08-khong-giu-duoc-ghe.phone/.desktop` (chỉ khác dữ liệu), tương phản thấp nhất 7,95 (cả khối xanh/vàng), không tràn ngang. Luồng thật xem `WebhookApiTest`.
-- [ ] 9 · Tra cứu vé
+- [x] 9 · Tra cứu vé
+  - Kết quả tra cứu giữ ở `sessionStorage['cb-lookup']` để mở vé không cần token (spec §5.5): `Mở vé` / `Xem chi tiết` ⇒ `/don/:id/ve` đọc đơn từ đó (không gọi API), tải lại vẫn mở được, đóng tab thì mất. SĐT không lên URL, chỉ `?ma=`; `?ma=` điền sẵn ô Mã đơn, focus ô SĐT, và hiện lại kết quả nếu trùng lần tra cuối.
+  - Chữ tự đặt: lỗi form, `Không tìm thấy vé`, `Bạn tra cứu quá nhiều lần`, nút `Xem chi tiết` (đơn không giữ được ghế). Đơn chưa trả (hủy, hết hạn, chờ trả) hiện trạng thái nhưng không có nút mở vé. Trạng thái trước khi tra (thiết kế không có): chỉ có form.
+  - Bỏ `PlaceholderPage`; không còn route `todo`.
+  - Kiểm bằng Playwright (390 + 1440, Mây Xanh, đơn thật đã trả): khớp `09-tra-cuu-ve.phone/.desktop` (chỉ khác dữ liệu); mã gõ thường có dấu cách + SĐT có dấu cách/`+84`/dấu chấm đều tra được; Enter trong ô SĐT gửi form; Back từ vé về kết quả; context mới mở `?ma=` ⇒ tra rồi `Mở vé` được. Quá giới hạn thật (11 lần/phút) ⇒ `Bạn tra cứu quá nhiều lần`; 404 và mất mạng bằng route giả. Tương phản mọi chữ phụ ≥ 4,5, không tràn ngang ở 390.
 - [ ] 10 · Trạng thái đặc biệt (ngừng bán, hết vé, tạm ngưng online, không tìm thấy rạp, lỗi mạng)
   - [x] Phần rạp: không tìm thấy rạp, tạm ngưng bán online (`SpecialPage`, 390 và 1440 khớp ảnh thiết kế).
     - Tắt bán online ⇒ màn 1–4 (route `data.sales`) hiện trang tạm ngưng, giữ nguyên địa chỉ; `tra-cuu`, `don/:id/*` không bị chặn. Giữ ghế / tạo đơn bị `ONLINE_SALES_PAUSED` ⇒ đặt cờ tắt + chuyển trang.

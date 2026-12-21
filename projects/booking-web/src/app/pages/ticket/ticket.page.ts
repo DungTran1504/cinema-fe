@@ -18,6 +18,7 @@ import { firstValueFrom } from 'rxjs';
 import { TenantStore } from '../../core/tenant.store';
 import { OfflineStateComponent } from '../../shared/offline-state';
 import { NO_ACCESS, orderLink, orderStep } from '../../shared/order-step';
+import { lastLookup } from '../../shared/lookup.store';
 import { loadOrder } from '../../shared/order.store';
 import { NoSeatComponent } from './no-seat';
 import { TicketImage } from './ticket-image';
@@ -112,12 +113,14 @@ export class TicketPage {
     const my = ++this.seq;
     this.view.set({ kind: 'loading' });
     const stored = loadOrder(id);
-    if (!stored) {
+    const looked = stored ? null : lastLookup();
+    if (!stored && looked?.id !== id) {
       this.view.set({ kind: 'noaccess' });
       return;
     }
     try {
-      const o = await firstValueFrom(this.booking.getOrder(id, stored.holdToken));
+      // Mở từ tra cứu: đơn đã có sẵn, không cần token.
+      const o = stored ? await firstValueFrom(this.booking.getOrder(id, stored.holdToken)) : looked!;
       if (my !== this.seq) return;
       const step = orderStep(o.status);
       if (step !== 'ticket') {

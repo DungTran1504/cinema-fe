@@ -5,6 +5,7 @@ import { provideRouter, Router } from '@angular/router';
 import { OrderView } from '@cinema/api-client';
 import { ToastService } from '@cinema/ui';
 import { provideFakeTenant } from '../../core/tenant.store.fake';
+import { saveLookup } from '../../shared/lookup.store';
 import { saveOrder } from '../../shared/order.store';
 import { TicketImage } from './ticket-image';
 import { legacyOrder, paidOrder } from './ticket.fixture';
@@ -14,7 +15,10 @@ const URL = '/api/v1/booking/orders/o1';
 const wait = (ms: number) => new Promise((r) => setTimeout(r, ms));
 
 describe('TicketPage', () => {
-  beforeEach(() => localStorage.clear());
+  beforeEach(() => {
+    localStorage.clear();
+    sessionStorage.clear();
+  });
 
   function setup(stored = true) {
     if (stored) saveOrder({ orderId: 'o1', holdId: 'h1', holdToken: 't1', showtimeId: 's1', startsAt: '2026-12-12T12:30:00Z' });
@@ -175,5 +179,23 @@ describe('TicketPage', () => {
     await open(legacyOrder());
     expect(cards()).toHaveLength(1);
     expect(el.textContent).not.toMatch(/null|undefined/);
+  });
+
+  it('mở vé từ tra cứu: không cần cb-order, không gọi API', async () => {
+    saveLookup(paidOrder());
+    const { el, ctrl, settle, cards } = setup(false);
+    await settle();
+    ctrl.expectNone(URL);
+    expect(cards().length).toBe(1);
+    expect(el.textContent).toContain('Đặt vé thành công');
+  });
+
+  it('tra cứu đơn khác thì không mở được', async () => {
+    saveLookup(paidOrder({ id: 'o2' }));
+    const { el, ctrl, settle, cards } = setup(false);
+    await settle();
+    ctrl.expectNone(URL);
+    expect(cards().length).toBe(0);
+    expect(el.textContent).toContain('Không mở được đơn trên trình duyệt này');
   });
 });

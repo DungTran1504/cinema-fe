@@ -1,0 +1,84 @@
+<!-- Không đặt data-theme trên .fl: <html> đã dark, đặt lại sẽ ghi đè màu rạp của applyBrand. -->
+<div class="fl">
+  <div class="fl-wrap">
+    <header class="fl-head">
+      <a class="fl-iconlink" routerLink="/" aria-label="Về trang chủ rạp">
+        <svg cbIcon name="chevron-left" [size]="22"></svg>
+      </a>
+      @if (tenant(); as t) {
+        <cb-cinema-logo [name]="t.name" [src]="t.logoUrl" size="sm" />
+      }
+    </header>
+  </div>
+  <main class="fl-wrap lk-main">
+    <div class="fl-cols fl-cols--side">
+      <form class="lk-form" aria-labelledby="tcv" novalidate (submit)="$event.preventDefault(); submit()">
+        <div class="lk-intro">
+          <h1 id="tcv" class="fl-display lk-title">Tra cứu vé</h1>
+          <p class="fl-p">Nhập mã đơn và số điện thoại bạn dùng khi đặt vé.</p>
+        </div>
+        <cb-text-field label="Mã đơn" size="lg" prefixIcon="ticket" [error]="errors().code">
+          <input cbInput id="lk-code" [mono]="true" autocomplete="off" [value]="code()" (input)="set('code', $event)" />
+        </cb-text-field>
+        <cb-text-field label="Số điện thoại" size="lg" prefixIcon="smartphone" [error]="errors().phone">
+          <input cbInput id="lk-phone" type="tel" inputmode="tel" autocomplete="tel" [value]="phone()" (input)="set('phone', $event)" />
+        </cb-text-field>
+        <button type="submit" cbButton variant="primary" size="lg" [block]="true" icon="search" [loading]="busy()">Tra cứu</button>
+      </form>
+
+      @if (order(); as o) {
+        @if (meta(); as m) {
+          <section class="lk-result" aria-labelledby="kq">
+            <h2 id="kq" class="fl-micro lk-heading">{{ m.heading }}</h2>
+            <article class="fl-card lk-card">
+              <div class="lk-movie">
+                <div class="lk-poster"><cb-poster [title]="o.showtime.movieTitle" [src]="o.showtime.posterUrl" /></div>
+                <div class="lk-info">
+                  <div class="lk-name">
+                    <h3 class="lk-movie-title">{{ o.showtime.movieTitle }}</h3>
+                    @if (o.showtime.ageRating) {
+                      <cb-age-rating [rating]="toRating(o.showtime.ageRating)" />
+                    }
+                  </div>
+                  <span class="fl-cap">{{ m.place }}</span>
+                  <span class="lk-when">{{ m.when }}</span>
+                  <div><cb-status-badge [status]="m.status" /></div>
+                </div>
+              </div>
+              <ul class="lk-seats">
+                @for (l of lines(); track l.label) {
+                  <li class="lk-seat">
+                    <span class="lk-seat__name">{{ l.label }} <span class="fl-cap">{{ l.meta }}</span></span>
+                    @if (l.badge) {
+                      <cb-status-badge [status]="l.badge" />
+                    }
+                  </li>
+                }
+              </ul>
+              <div class="lk-foot">
+                <span class="lk-code">{{ o.code }}</span>
+                @if (m.open === 'ticket') {
+                  <button type="button" cbButton variant="secondary" icon="qr-code" (click)="open(o)">Mở vé</button>
+                } @else if (m.open === 'noseat') {
+                  <button type="button" cbButton variant="secondary" (click)="open(o)">Xem chi tiết</button>
+                }
+              </div>
+            </article>
+          </section>
+        }
+      } @else if (err(); as e) {
+        <section class="lk-result" aria-label="Kết quả tra cứu">
+          @if (e.status === 404) {
+            <cb-empty-state icon="search" title="Không tìm thấy vé" description="Kiểm tra lại mã đơn và số điện thoại bạn dùng khi đặt vé nhé." [compact]="true" />
+          } @else if (e.code === 'RATE_LIMITED') {
+            <cb-empty-state icon="clock" title="Bạn tra cứu quá nhiều lần" description="Bạn thử lại sau 1 phút nhé." [compact]="true" />
+          } @else if (e.code === 'NETWORK') {
+            <cb-error-state kind="offline" [compact]="true" />
+          } @else {
+            <cb-error-state kind="error" [compact]="true" />
+          }
+        </section>
+      }
+    </div>
+  </main>
+</div>
