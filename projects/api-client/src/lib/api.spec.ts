@@ -161,4 +161,53 @@ describe('BookingApi đơn hàng', () => {
     expect((err as ApiError).code).toBe('ORDER_PAYMENT_PENDING');
     expect((err as ApiError).message).toBe('Đơn đang tạo thanh toán, vui lòng thử lại sau giây lát');
   });
+
+  it('lookup gửi mã và SĐT', () => {
+    const { booking, ctrl } = setup();
+    let got: OrderView | undefined;
+    booking.lookup('MA123', '0912345678').subscribe((o) => (got = o));
+    const r = ctrl.expectOne((q) => q.method === 'POST' && q.url === '/api/v1/booking/tickets/lookup');
+    expect(r.request.body).toEqual({ code: 'MA123', phone: '0912345678' });
+    expect(r.request.headers.has('X-Hold-Token')).toBe(false);
+    r.flush(ORDER);
+    expect(got).toEqual(ORDER);
+  });
+
+  it('lookup treo quá 10 giây thành NETWORK', () => {
+    vi.useFakeTimers();
+    const { booking, ctrl } = setup();
+    let err: unknown;
+    booking.lookup('MA123', '0912345678').subscribe({ error: (e) => (err = e) });
+    ctrl.expectOne('/api/v1/booking/tickets/lookup');
+    vi.advanceTimersByTime(10_001);
+    expect((err as ApiError).code).toBe('NETWORK');
+  });
+
+  it('429 RATE_LIMITED giữ mã lỗi', () => {
+    const { booking, ctrl } = setup();
+    let err: unknown;
+    booking.lookup('MA123', '0912345678').subscribe({ error: (e) => (err = e) });
+    ctrl.expectOne('/api/v1/booking/tickets/lookup').flush(
+      { code: 'RATE_LIMITED', message: 'Bạn tra cứu quá nhiều lần, vui lòng thử lại sau 1 phút', details: {} },
+      { status: 429, statusText: 'Too Many Requests' },
+    );
+    expect((err as ApiError).code).toBe('RATE_LIMITED');
+  });
+
+  it('cancelOrder gửi token', () => {
+    const { booking, ctrl } = setup();
+    booking.cancelOrder('a/b', 't1').subscribe();
+    const r = ctrl.expectOne((q) => q.method === 'POST' && q.url === '/api/v1/booking/orders/a%2Fb/cancel');
+    expect(r.request.headers.get('X-Hold-Token')).toBe('t1');
+  });
+
+  it('cancelOrder treo quá 20 giây thành NETWORK', () => {
+    vi.useFakeTimers();
+    const { booking, ctrl } = setup();
+    let err: unknown;
+    booking.cancelOrder('o1', 't1').subscribe({ error: (e) => (err = e) });
+    ctrl.expectOne('/api/v1/booking/orders/o1/cancel');
+    vi.advanceTimersByTime(20_001);
+    expect((err as ApiError).code).toBe('NETWORK');
+  });
 });

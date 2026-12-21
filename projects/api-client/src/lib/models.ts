@@ -7,6 +7,8 @@ export interface TenantInfo {
   brandColor: string | null;
   /** Có từ cinema-be#18; thiếu thì coi như 8. */
   maxSeatsPerHold?: number;
+  /** Thiếu thì coi như true. */
+  onlineSalesEnabled?: boolean;
 }
 
 export interface CinemaView {
@@ -103,6 +105,8 @@ export interface HoldResult {
   expiresAt: string;
   seatIds: string[];
   status: string;
+  /** Đơn chờ thanh toán của lượt giữ (nếu có). */
+  orderId?: string | null;
 }
 
 export type OrderStatus = 'PENDING_PAYMENT' | 'PAID' | 'EXPIRED' | 'CANCELLED' | 'PAID_NO_SEAT' | 'REFUNDED';
@@ -147,6 +151,8 @@ export interface OrderView {
   paymentExpiresAt: string | null;
   createdAt: string;
   paidAt: string | null;
+  paymentStatus?: string | null;
+  refundedAt?: string | null;
   customerName: string;
   phone: string;
   email: string | null;

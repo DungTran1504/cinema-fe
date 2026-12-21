@@ -1,0 +1,13 @@
+/* Bố cục theo d2-PayFailed. */
+.fx-main { padding-top: var(--space-6); padding-bottom: 40px; }
+.fx-card { max-width: 440px; margin: 0 auto; display: flex; flex-direction: column; align-items: center; text-align: center; gap: 14px; padding: var(--space-8) var(--space-6) var(--space-6); }
+.fx-danger { background: var(--danger-soft); color: var(--danger); }
+.fx-muted { background: var(--surface-sunken); color: var(--ink-muted); box-shadow: inset 0 0 0 1px var(--line); }
+.fx-title { font-size: 20px; line-height: 26px; }
+.fx-held { width: 100%; box-sizing: border-box; display: flex; flex-direction: column; align-items: center; gap: 10px; padding: 14px; border-radius: var(--radius-md); background: var(--surface-sunken); }
+.fx-small { font-size: 14px; line-height: 20px; }
+.fx-lost { width: 100%; box-sizing: border-box; display: flex; align-items: flex-start; gap: 10px; padding: 12px 14px; border-radius: var(--radius-md); background: var(--warning-soft); text-align: left; font-size: 14px; line-height: 20px; }
+.fx-lost-icon { color: var(--warning); display: flex; padding-top: 1px; }
+.fx-actions { width: 100%; display: flex; flex-direction: column; gap: 10px; }
+.fx-dl { width: 100%; margin-top: 6px; padding-top: var(--space-4); border-top: 1px dashed var(--line-strong); text-align: left; }
+.fl-dl dd.fx-code { font-family: var(--font-mono); font-weight: 600; letter-spacing: 0.04em; }

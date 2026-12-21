@@ -1,10 +1,19 @@
 import { computed, inject, Injectable, signal } from '@angular/core';
-import { ApiError, BookingApi, ServerClock, toApiError } from '@cinema/api-client';
+import { ApiError, BookingApi, HoldResult, ServerClock, toApiError } from '@cinema/api-client';
 import { ToastService } from '@cinema/ui';
 import { firstValueFrom } from 'rxjs';
+import { latestOrderId, saveOrder } from '../../shared/order.store';
+import { orderStep } from '../../shared/order-step';
 import { clearHold, loadHold, purgeStaleHolds, saveHold, StoredHold } from './hold.store';
 
 export const maxSeatsText = (max: number) => `Bạn chỉ chọn được tối đa ${max} ghế mỗi lượt`;
+
+/** Đơn chờ thanh toán của lượt giữ đã lưu. */
+export interface PendingOrder {
+  orderId: string;
+  code: string;
+  labels: string[];
+}
 
 interface Seat {
   id: string;
@@ -35,7 +44,10 @@ export class SeatSelection {
   private readonly expiredSig = signal(false);
   private readonly shakeSig = signal<{ id: string; key: number } | undefined>(undefined);
   private readonly salesClosedSig = signal(false);
+  private readonly pausedSig = signal(false);
   private readonly pending = signal(0);
+  private readonly pendingOrderSig = signal<PendingOrder | undefined>(undefined);
+  private readonly cancellingSig = signal(false);
 
   readonly mine = this.mineSig.asReadonly();
   readonly taken = this.takenSig.asReadonly();
@@ -44,6 +56,11 @@ export class SeatSelection {
   readonly shake = this.shakeSig.asReadonly();
   /** Server trả SALES_CLOSED khi giữ ghế. */
   readonly salesClosed = this.salesClosedSig.asReadonly();
+  /** Server trả ONLINE_SALES_PAUSED: rạp vừa tắt bán online. */
+  readonly paused = this.pausedSig.asReadonly();
+  /** Lượt giữ đã thành đơn chờ trả: chưa cho chọn ghế cho tới khi hủy đơn. */
+  readonly pendingOrder = this.pendingOrderSig.asReadonly();
+  readonly cancelling = this.cancellingSig.asReadonly();
   readonly busy = computed(() => this.pending() > 0);
 
   private session?: Session;
@@ -59,12 +76,14 @@ export class SeatSelection {
     this.expiredSig.set(false);
     this.shakeSig.set(undefined);
     this.salesClosedSig.set(false);
+    this.pausedSig.set(false);
+    this.pendingOrderSig.set(undefined);
     return this.enqueue(s, () => this.restore(s));
   }
 
   toggle(seat: Seat, on: boolean): Promise<void> {
     const s = this.session;
-    if (!s || this.mineSig().has(seat.id) === on) return Promise.resolve();
+    if (!s || this.mineSig().has(seat.id) === on || (on && this.pendingOrderSig())) return Promise.resolve();
     this.mark(seat.id, on);
     const n = ++this.seq;
     s.last.set(seat.id, n);
@@ -89,6 +108,45 @@ export class SeatSelection {
     const t = this.takenSig();
     const drop = [...ids].filter((id) => t.has(id));
     if (drop.length) this.takenSig.set(new Set([...t].filter((id) => !drop.includes(id))));
+  }
+
+  /** Hủy đơn chờ trả để đổi ghế; thành công thì lượt giữ ACTIVE trở lại (ghế của tôi + đồng hồ). */
+  async cancelPending(): Promise<'cancelled' | 'paid' | 'failed'> {
+    const s = this.session;
+    const p = this.pendingOrderSig();
+    const h = s?.hold ?? (s ? loadHold(s.showtimeId) : null);
+    if (!s || !p || !h) return 'failed';
+    this.cancellingSig.set(true);
+    try {
+      await firstValueFrom(this.api.cancelOrder(p.orderId, h.holdToken));
+      if (s === this.session) this.toast.show({ tone: 'success', message: `Đã hủy đơn ${p.code}. Bạn chọn lại ghế nhé.` });
+    } catch (e) {
+      const err = toApiError(e);
+      if (err.code === 'ORDER_ALREADY_PAID') return 'paid';
+      if (err.code !== 'ORDER_NOT_PENDING') {
+        if (s === this.session) this.toast.show({ tone: 'danger', message: err.message });
+        return 'failed';
+      }
+      // Không còn chờ trả: có thể webhook đã áp SUCCESS; đã trả thì để màn sang xác nhận, đừng báo như đã hủy.
+      if (await this.isPaid(p.orderId, h.holdToken)) return 'paid';
+    } finally {
+      this.cancellingSig.set(false);
+    }
+    if (s !== this.session) return 'cancelled';
+    this.pendingOrderSig.set(undefined);
+    // Bỏ lượt giữ cũ trong phiên: nếu restore thấy nó đã hết hạn thì ghế bấm đầu tiên phải tạo lượt mới.
+    s.hold = undefined;
+    s.held = new Set();
+    await this.enqueue(s, () => this.restore(s));
+    return 'cancelled';
+  }
+
+  private async isPaid(orderId: string, token: string): Promise<boolean> {
+    try {
+      return orderStep((await firstValueFrom(this.api.getOrder(orderId, token))).status) === 'ticket';
+    } catch {
+      return false;
+    }
   }
 
   reset(): Promise<void> {
@@ -138,6 +196,7 @@ export class SeatSelection {
     try {
       const r = await firstValueFrom(this.api.getHold(saved.holdId, saved.holdToken));
       // Server tự trả EXPIRED khi quá hạn; không so với đồng hồ máy (có thể lệch).
+      if (r.status === 'CONVERTED') return await this.reconcileOrder(s, saved, r);
       if (r.status !== 'ACTIVE') {
         clearHold(s.showtimeId);
         return false;
@@ -159,6 +218,20 @@ export class SeatSelection {
     }
   }
 
+  /** Lượt giữ đã thành đơn: chờ trả thì giữ bản lưu + báo cho màn; đơn khác hoặc không có thì xoá bản lưu. Luôn false. */
+  private async reconcileOrder(s: Session, saved: StoredHold, r: HoldResult): Promise<false> {
+    const orderId = latestOrderId(r, saved.holdId);
+    const o = orderId ? await firstValueFrom(this.api.getOrder(orderId, saved.holdToken)) : null;
+    if (!o || orderStep(o.status) !== 'wait') {
+      clearHold(s.showtimeId);
+      return false;
+    }
+    saveOrder({ orderId: o.id, holdId: saved.holdId, holdToken: saved.holdToken, showtimeId: s.showtimeId, startsAt: o.showtime.startsAt });
+    s.hold = saved;
+    if (s === this.session) this.pendingOrderSig.set({ orderId: o.id, code: o.code, labels: o.seats.map((x) => x.label) });
+    return false;
+  }
+
   private async apply(s: Session, id: string, on: boolean): Promise<void> {
     const h = s.hold;
     if (on && !h) {
@@ -166,6 +239,10 @@ export class SeatSelection {
       const saved = loadHold(s.showtimeId);
       if (saved && (await this.reconcileStoredHold(s, saved))) {
         if (!s.held.has(id)) await this.apply(s, id, on);
+        return;
+      }
+      if (this.pendingOrderSig()) {
+        this.mark(id, false);
         return;
       }
       const r = await firstValueFrom(this.api.createHold(s.showtimeId, [id]));
@@ -229,6 +306,9 @@ export class SeatSelection {
         this.toast.show({ tone: 'warning', message: typeof max === 'number' ? maxSeatsText(max) : e.message });
         return;
       }
+      case 'ONLINE_SALES_PAUSED':
+        this.pausedSig.set(true);
+        return;
       case 'SALES_CLOSED':
         this.salesClosedSig.set(true);
         break;

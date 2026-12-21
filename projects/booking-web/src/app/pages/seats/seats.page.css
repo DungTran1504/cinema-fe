@@ -7,6 +7,8 @@
 .seats-thumb { width: 68px; flex: none; }
 .seats-thumb--skel { aspect-ratio: 2 / 3; }
 .seats-state { padding: 0; }
+.seats-alt { display: flex; flex-direction: column; align-items: center; gap: 10px; padding: 0 var(--space-6) var(--space-8); margin-top: calc(-1 * var(--space-6)); }
+.seats-alt__row { display: flex; flex-wrap: wrap; justify-content: center; gap: var(--space-2); }
 .seats-back:focus-visible, .seats-change:focus-visible { outline: none; box-shadow: var(--focus-ring); }
 
 /* Điện thoại */

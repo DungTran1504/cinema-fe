@@ -25,9 +25,11 @@ import {
   vnDateKey,
 } from '@cinema/ui';
 import { firstValueFrom } from 'rxjs';
+import { TenantStore } from '../../core/tenant.store';
 import { createLoader, LoadState } from '../../shared/loader';
+import { OfflineStateComponent } from '../../shared/offline-state';
 import { orderLink, orderStep } from '../../shared/order-step';
-import { findOrderByHold, purgeStaleOrders, saveOrder } from '../../shared/order.store';
+import { latestOrderId, purgeStaleOrders, saveOrder } from '../../shared/order.store';
 import { REDIRECT } from '../../shared/redirect';
 import { formatLabel } from '../../shared/showtimes';
 import { clearHold, loadHold, StoredHold } from '../seats/hold.store';
@@ -58,6 +60,7 @@ const LOST = ['HOLD_EXPIRED', 'HOLD_NOT_FOUND', 'HOLD_FORBIDDEN'];
     DialogComponent,
     EmptyStateComponent,
     ErrorStateComponent,
+    OfflineStateComponent,
     FieldComponent,
     FieldInputDirective,
     HoldTimerComponent,
@@ -81,6 +84,7 @@ export class CheckoutPage {
   private readonly toast = inject(ToastService);
   private readonly todaySvc = inject(TodayService);
   private readonly redirect = inject(REDIRECT);
+  private readonly tenantStore = inject(TenantStore);
   private readonly host = inject<ElementRef<HTMLElement>>(ElementRef).nativeElement;
 
   private readonly detailL = createLoader<ShowtimeDetail>();
@@ -249,7 +253,7 @@ export class CheckoutPage {
     void this.holdL.run(() => this.resolveHold(id, saved));
   }
 
-  /** ACTIVE ⇒ dùng tiếp; đã thành đơn chờ trả ⇒ điền sẵn, hạn theo đơn; đơn đã xong ⇒ sang màn của đơn; còn lại ⇒ hết giờ. */
+  /** ACTIVE ⇒ dùng tiếp (điền sẵn nếu từng có đơn thất bại); đã thành đơn chờ trả ⇒ điền sẵn, hạn theo đơn; đơn đã xong ⇒ sang màn của đơn; còn lại ⇒ hết giờ. */
   private async resolveHold(id: string, saved: StoredHold): Promise<HoldInfo | null> {
     let h;
     try {
@@ -259,10 +263,15 @@ export class CheckoutPage {
       if (err.status !== 403 && err.status !== 404) throw err;
       return this.lose(id);
     }
-    if (h.status === 'ACTIVE') return { seatIds: h.seatIds, expiresAt: this.clock.toClientMs(h.expiresAt) };
-    const stored = h.status === 'CONVERTED' ? findOrderByHold(saved.holdId) : null;
-    if (!stored) return this.lose(id);
-    const o = await firstValueFrom(this.booking.getOrder(stored.orderId, stored.holdToken));
+    const orderId = latestOrderId(h, saved.holdId);
+    if (h.status === 'ACTIVE') {
+      if (orderId) await this.prefillFromOrder(orderId, saved.holdToken);
+      return { seatIds: h.seatIds, expiresAt: this.clock.toClientMs(h.expiresAt) };
+    }
+    if (h.status !== 'CONVERTED' || !orderId) return this.lose(id);
+    const o = await firstValueFrom(this.booking.getOrder(orderId, saved.holdToken));
+    // Khôi phục bản lưu khi trình duyệt mất khoá cb-order.
+    saveOrder({ orderId: o.id, holdId: saved.holdId, holdToken: saved.holdToken, showtimeId: id, startsAt: o.showtime.startsAt });
     const step = orderStep(o.status);
     if (step !== 'wait') {
       this.leaving.set(true);
@@ -272,6 +281,16 @@ export class CheckoutPage {
     this.form.set({ name: o.customerName ?? '', phone: o.phone ?? '', email: o.email ?? '' });
     this.locked.set(true);
     return { seatIds: o.seats.map((s) => s.seatId), expiresAt: this.clock.toClientMs(o.paymentExpiresAt ?? h.expiresAt) };
+  }
+
+  /** Đơn trước đã thất bại/hủy: điền sẵn người nhận, vẫn cho sửa (đơn mới sẽ tạo lại). Lỗi thì bỏ qua. */
+  private async prefillFromOrder(orderId: string, token: string): Promise<void> {
+    try {
+      const o = await firstValueFrom(this.booking.getOrder(orderId, token));
+      if (orderStep(o.status) === 'failed') this.form.set({ name: o.customerName ?? '', phone: o.phone ?? '', email: o.email ?? '' });
+    } catch {
+      // form để trống
+    }
   }
 
   private lose(id: string): null {
@@ -288,6 +307,11 @@ export class CheckoutPage {
     if (e.code === 'VALIDATION_FAILED') {
       this.serverErrors.set(fieldErrors(e));
       if (this.focusFirstError(this.serverErrors())) return;
+    }
+    if (e.code === 'ONLINE_SALES_PAUSED') {
+      this.tenantStore.pauseOnlineSales();
+      void this.tenantStore.showPaused();
+      return;
     }
     if (e.code === 'SALES_CLOSED') {
       this.salesClosed.set(true);

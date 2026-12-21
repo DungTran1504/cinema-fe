@@ -1,0 +1,48 @@
+<!-- Không đặt data-theme trên .fl: <html> đã dark, đặt lại sẽ ghi đè màu rạp của applyBrand. -->
+<div class="fl">
+  <div class="fl-wrap">
+    <header class="fl-head">
+      @if (tenant(); as t) {
+        <cb-cinema-logo [name]="t.name" [src]="t.logoUrl" size="sm" />
+      }
+    </header>
+  </div>
+  <main class="fl-wrap ns-main">
+    <div class="fl-card ns-card">
+      <span class="fl-badge-icon ns-badge"><svg cbIcon name="triangle-alert" [size]="30"></svg></span>
+      <h1 class="fl-h2 ns-title">Xin lỗi, chúng tôi không giữ được ghế cho bạn</h1>
+      <p class="fl-p">Thanh toán của bạn đến sau khi hết thời gian giữ ghế, và ghế {{ seatText() }} đã có người khác mua trước.</p>
+      <div class="ns-refund" [class.ns-refund--wait]="!refunded()">
+        <span class="ns-refund-line">
+          @if (refunded()) {
+            <svg cbIcon name="circle-check" [size]="18"></svg>Chúng tôi đã hoàn tiền tự động
+          } @else {
+            <svg cbIcon name="clock" [size]="18"></svg>Chúng tôi đang hoàn tiền tự động
+          }
+        </span>
+        <span class="ns-amount">{{ amount() }}</span>
+        <span class="ns-note">Tiền về tài khoản của bạn theo thời gian xử lý của ngân hàng.</span>
+      </div>
+      <dl class="fl-dl ns-dl">
+        <dt>Mã đơn</dt><dd class="ns-code">{{ order().code }}</dd>
+        <dt>Trạng thái</dt>
+        <dd>
+          @if (refunded()) {
+            <cb-status-badge status="refunded" />
+          } @else {
+            <cb-status-badge tone="warning" icon="clock">Đang hoàn tiền</cb-status-badge>
+          }
+        </dd>
+        @if (refundedAt()) {
+          <dt>Hoàn lúc</dt><dd>{{ refundedAt() }}</dd>
+        }
+      </dl>
+      <div class="ns-actions">
+        @if (!cancelled()) {
+          <a cbButton variant="primary" size="lg" [block]="true" [routerLink]="['/suat', order().showtime.id, 'chon-ghe']" (click)="again()">Chọn lại ghế suất này</a>
+        }
+        <a cbButton variant="secondary" size="lg" [block]="true" [routerLink]="otherLink()" [queryParams]="otherParams()">Xem suất khác</a>
+      </div>
+    </div>
+  </main>
+</div>

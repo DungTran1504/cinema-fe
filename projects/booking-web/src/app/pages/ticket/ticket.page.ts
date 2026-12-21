@@ -16,16 +16,18 @@ import {
 } from '@cinema/ui';
 import { firstValueFrom } from 'rxjs';
 import { TenantStore } from '../../core/tenant.store';
+import { OfflineStateComponent } from '../../shared/offline-state';
 import { NO_ACCESS, orderLink, orderStep } from '../../shared/order-step';
+import { lastLookup } from '../../shared/lookup.store';
 import { loadOrder } from '../../shared/order.store';
-import { PlaceholderPage } from '../placeholder.page';
+import { NoSeatComponent } from './no-seat';
 import { TicketImage } from './ticket-image';
 import { ticketCards } from './ticket.model';
 
 type View =
   | { kind: 'loading' }
   | { kind: 'ticket'; order: OrderView }
-  | { kind: 'noseat' }
+  | { kind: 'noseat'; order: OrderView }
   | { kind: 'noaccess' }
   | { kind: 'error'; offline: boolean };
 
@@ -40,11 +42,12 @@ type View =
     CinemaLogoComponent,
     EmptyStateComponent,
     ErrorStateComponent,
+    OfflineStateComponent,
     IconDirective,
     PosterComponent,
     SkeletonComponent,
     TicketCardComponent,
-    PlaceholderPage,
+    NoSeatComponent,
   ],
   templateUrl: './ticket.page.html',
   styleUrl: './ticket.page.css',
@@ -67,6 +70,10 @@ export class TicketPage {
   protected readonly order = computed(() => {
     const v = this.view();
     return v.kind === 'ticket' ? v.order : undefined;
+  });
+  protected readonly noSeatOrder = computed(() => {
+    const v = this.view();
+    return v.kind === 'noseat' ? v.order : undefined;
   });
   protected readonly seatCount = computed(() => this.order()?.seats.length ?? 0);
   protected readonly canSplit = computed(() => (this.order()?.tickets.length ?? 0) > 1);
@@ -106,19 +113,21 @@ export class TicketPage {
     const my = ++this.seq;
     this.view.set({ kind: 'loading' });
     const stored = loadOrder(id);
-    if (!stored) {
+    const looked = stored ? null : lastLookup();
+    if (!stored && looked?.id !== id) {
       this.view.set({ kind: 'noaccess' });
       return;
     }
     try {
-      const o = await firstValueFrom(this.booking.getOrder(id, stored.holdToken));
+      // Mở từ tra cứu: đơn đã có sẵn, không cần token.
+      const o = stored ? await firstValueFrom(this.booking.getOrder(id, stored.holdToken)) : looked!;
       if (my !== this.seq) return;
       const step = orderStep(o.status);
       if (step !== 'ticket') {
         void this.router.navigate(orderLink(id, step), { replaceUrl: true });
         return;
       }
-      this.view.set(o.status === 'PAID' ? { kind: 'ticket', order: o } : { kind: 'noseat' });
+      this.view.set(o.status === 'PAID' ? { kind: 'ticket', order: o } : { kind: 'noseat', order: o });
     } catch (e) {
       if (my !== this.seq) return;
       const err = toApiError(e);

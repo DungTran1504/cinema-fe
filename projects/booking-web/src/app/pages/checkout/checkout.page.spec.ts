@@ -4,6 +4,7 @@ import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { provideRouter, Router } from '@angular/router';
 import { HoldResult, MovieView, OrderView, SeatMapSnapshot, SeatStateDto, ServerClock, ShowtimeDetail } from '@cinema/api-client';
 import { ToastService } from '@cinema/ui';
+import { TenantStore } from '../../core/tenant.store';
 import { provideFakeTenant } from '../../core/tenant.store.fake';
 import { loadOrder, saveOrder } from '../../shared/order.store';
 import { REDIRECT } from '../../shared/redirect';
@@ -237,6 +238,17 @@ describe('CheckoutPage', () => {
     expect(el.textContent).toContain('Số điện thoại gồm 10 số, bắt đầu bằng 0');
   });
 
+  it('rạp tạm ngưng khi tạo đơn', async () => {
+    const { boot, fill, payBtn, ctrl, settle, nav } = setup();
+    await boot();
+    fill();
+    payBtn().click();
+    ctrl.expectOne((r) => r.method === 'POST').flush({ code: 'ONLINE_SALES_PAUSED', message: 'Rạp đang tạm ngưng bán vé online', details: {} }, { status: 409, statusText: 'Conflict' });
+    await settle();
+    expect(TestBed.inject(TenantStore).onlineSales()).toBe(false);
+    expect(nav).toHaveBeenCalledWith(['/rap-tam-ngung'], { skipLocationChange: true });
+  });
+
   it('server báo lỗi không thuộc ô nào ⇒ toast, bấm lại được', async () => {
     const { boot, fill, payBtn, ctrl, settle, toasts, f } = setup();
     await boot();
@@ -296,6 +308,73 @@ describe('CheckoutPage', () => {
     f.detectChanges();
     expect(el.querySelector('[aria-busy="true"]')).not.toBeNull();
     expect(el.querySelector('#checkout-form')).toBeNull();
+  });
+
+  it('mất mạng thì Thử lại tải lại', async () => {
+    const { el, ctrl, settle } = setup();
+    await settle();
+    ctrl.expectOne(`${CORE}/showtimes/s1`).error(new ProgressEvent('error'), { status: 0 });
+    ctrl.expectOne(`${B}/showtimes/s1/seats`).flush(snap());
+    ctrl.expectOne((r) => r.method === 'GET' && r.url === `${B}/holds/h1`).flush(hold());
+    await settle();
+    expect(el.querySelector('app-offline-state')).not.toBeNull();
+    [...el.querySelectorAll<HTMLButtonElement>('.cb-state button')].find((b) => b.textContent!.trim() === 'Thử lại')!.click();
+    await settle();
+    ctrl.expectOne(`${CORE}/showtimes/s1`);
+  });
+
+  it('thử lại sau thất bại thì điền sẵn người nhận', async () => {
+    const { boot, ctrl, settle, input, f, payBtn, posts } = setup();
+    await boot(hold({ orderId: 'o1' }));
+    ctrl.expectOne((r) => r.method === 'GET' && r.url === `${B}/orders/o1`).flush(order({ status: 'CANCELLED', paymentStatus: 'FAILED' }));
+    await settle();
+    f.detectChanges();
+    expect(input('name').value).toBe('Nguyễn Minh Anh');
+    expect(input('tel').value).toBe('0912345678');
+    expect(input('name').readOnly).toBe(false);
+    payBtn().click();
+    expect(posts().length).toBe(1);
+  });
+
+  it('ACTIVE có đơn nhưng không đọc được đơn thì vẫn dùng form trống', async () => {
+    const { boot, ctrl, settle, input, f } = setup();
+    await boot(hold({ orderId: 'o1' }));
+    ctrl.expectOne((r) => r.method === 'GET' && r.url === `${B}/orders/o1`).flush({ code: 'X' }, { status: 500, statusText: 'err' });
+    await settle();
+    f.detectChanges();
+    expect(input('name').value).toBe('');
+    expect(input('name').readOnly).toBe(false);
+  });
+
+  it('mất đơn đã lưu vẫn trả tiếp', async () => {
+    const { el, boot, ctrl, settle, input, f } = setup();
+    await boot(hold({ status: 'CONVERTED', orderId: 'o1' }));
+    const r = ctrl.expectOne((x) => x.method === 'GET' && x.url === `${B}/orders/o1`);
+    expect(r.request.headers.get('X-Hold-Token')).toBe('t1');
+    r.flush(order({ paymentExpiresAt: '2026-12-12T11:12:00Z' }));
+    await settle();
+    f.detectChanges();
+    expect(input('name').readOnly).toBe(true);
+    expect(el.querySelector('.cb-timer')!.textContent).toContain('12:00');
+    expect(el.textContent).not.toContain('Hết thời gian giữ ghế');
+    expect(loadOrder('o1')?.holdToken).toBe('t1');
+  });
+
+  it('đơn mới nhất theo server', async () => {
+    saveOrder({ orderId: 'o-cu', holdId: 'h1', holdToken: 't1', showtimeId: 's1', startsAt: '2026-12-12T12:30:00Z' });
+    const { boot, ctrl, settle } = setup();
+    await boot(hold({ status: 'CONVERTED', orderId: 'o2' }));
+    ctrl.expectNone((x) => x.url === `${B}/orders/o-cu`);
+    ctrl.expectOne((x) => x.method === 'GET' && x.url === `${B}/orders/o2`).flush(order({ id: 'o2' }));
+    await settle();
+  });
+
+  it('đã thành đơn nhưng không biết đơn nào', async () => {
+    const { el, boot, ctrl } = setup();
+    await boot(hold({ status: 'CONVERTED', orderId: null }));
+    ctrl.expectNone((x) => x.url.includes('/orders/'));
+    expect(el.textContent).toContain('Hết thời gian giữ ghế');
+    expect(loadHold('s1')).toBeNull();
   });
 
   it('lượt giữ hết hạn', async () => {

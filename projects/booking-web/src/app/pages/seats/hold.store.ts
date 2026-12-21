@@ -53,3 +53,8 @@ export function clearHold(showtimeId: string): void {
     // không xoá được
   }
 }
+
+/** Chỉ xoá khi bản lưu của suất đúng là lượt giữ `holdId`: lượt giữ khác (mới hơn) thì để yên. */
+export function clearHoldOf(showtimeId: string, holdId: string | undefined): void {
+  if (holdId && loadHold(showtimeId)?.holdId === holdId) clearHold(showtimeId);
+}

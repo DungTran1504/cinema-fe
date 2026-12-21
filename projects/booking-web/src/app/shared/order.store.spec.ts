@@ -1,4 +1,4 @@
-import { findOrderByHold, loadOrder, purgeStaleOrders, saveOrder, StoredOrder } from './order.store';
+import { findOrderByHold, latestOrderId, loadOrder, purgeStaleOrders, saveOrder, StoredOrder } from './order.store';
 
 const o = (orderId: string, holdId: string, startsAt = '2026-12-13T12:30:00Z'): StoredOrder => ({ orderId, holdId, holdToken: 't-' + orderId, showtimeId: 's1', startsAt });
 
@@ -66,5 +66,26 @@ describe('order.store', () => {
     expect(loadOrder('o1')).toBeNull();
     expect(findOrderByHold('h1')).toBeNull();
     expect(() => purgeStaleOrders()).not.toThrow();
+  });
+
+  describe('latestOrderId', () => {
+    it('orderId của server thắng đơn đã lưu', () => {
+      saveOrder(o('o-cu', 'h1'));
+      expect(latestOrderId({ orderId: 'o2' }, 'h1')).toBe('o2');
+    });
+
+    it('server không báo ⇒ đơn lưu sau cùng của lượt giữ', () => {
+      const now = vi.spyOn(Date, 'now');
+      now.mockReturnValue(1_000);
+      saveOrder(o('o1', 'h1'));
+      now.mockReturnValue(2_000);
+      saveOrder(o('o2', 'h1'));
+      expect(latestOrderId({ orderId: null }, 'h1')).toBe('o2');
+      expect(latestOrderId({}, 'h1')).toBe('o2');
+    });
+
+    it('không có gì ⇒ null', () => {
+      expect(latestOrderId({ orderId: null }, 'h1')).toBeNull();
+    });
   });
 });

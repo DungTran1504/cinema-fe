@@ -1,15 +1,26 @@
-import { Provider, signal } from '@angular/core';
+import { inject, Provider, signal } from '@angular/core';
+import { Router } from '@angular/router';
 import { TenantInfo } from '@cinema/api-client';
 import { TenantState, TenantStore } from './tenant.store';
 
 /** TenantStore giả cho spec các màn: rạp đã sẵn sàng, không gọi API. */
-export function provideFakeTenant(info: Partial<TenantInfo> = {}): Provider {
+export function provideFakeTenant(info: Partial<TenantInfo> = {}, state: TenantState = 'ready'): Provider {
   const tenant: TenantInfo = { name: 'Rạp Mây Xanh', slug: 'may-xanh', logoUrl: null, brandColor: '#2f80ed', maxSeatsPerHold: 8, ...info };
-  const fake: Pick<TenantStore, 'state' | 'tenant' | 'maxSeats' | 'ensure'> = {
-    state: signal<TenantState>('ready'),
-    tenant: signal(tenant),
-    maxSeats: signal(tenant.maxSeatsPerHold ?? 8),
-    ensure: () => Promise.resolve('ready'),
+  return {
+    provide: TenantStore,
+    useFactory: () => {
+      const router = inject(Router);
+      const onlineSales = signal(tenant.onlineSalesEnabled !== false);
+      const fake: Pick<TenantStore, 'state' | 'tenant' | 'maxSeats' | 'ensure' | 'onlineSales' | 'pauseOnlineSales' | 'showPaused'> = {
+        state: signal<TenantState>(state),
+        tenant: signal(tenant),
+        maxSeats: signal(tenant.maxSeatsPerHold ?? 8),
+        ensure: () => Promise.resolve(state),
+        onlineSales,
+        pauseOnlineSales: () => onlineSales.set(false),
+        showPaused: () => router.navigate(['/rap-tam-ngung'], { skipLocationChange: true }),
+      };
+      return fake;
+    },
   };
-  return { provide: TenantStore, useValue: fake };
 }

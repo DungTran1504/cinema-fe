@@ -36,6 +36,11 @@ export function findOrderByHold(holdId: string): StoredOrder | null {
   return found;
 }
 
+/** Đơn mới nhất của lượt giữ: server báo thì tin server, không thì lấy bản lưu sau cùng. */
+export function latestOrderId(h: { orderId?: string | null }, holdId: string): string | null {
+  return h.orderId ?? findOrderByHold(holdId)?.orderId ?? null;
+}
+
 export function purgeStaleOrders(now = Date.now()): void {
   try {
     for (const k of keys()) {

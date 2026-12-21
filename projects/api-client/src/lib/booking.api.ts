@@ -11,6 +11,8 @@ const HOLD_TIMEOUT_MS = 15_000;
 /** Tạo đơn chờ cổng thanh toán (backend chờ tối đa ~9 giây); xem đơn thì 10 giây. */
 const ORDER_TIMEOUT_MS = 20_000;
 const GET_ORDER_TIMEOUT_MS = 10_000;
+const LOOKUP_TIMEOUT_MS = 10_000;
+const CANCEL_TIMEOUT_MS = 20_000;
 const timed = <T>(o: Observable<T>, ms: number) => o.pipe(timeout({ first: ms, with: () => throwError(networkError) }), mapApiError());
 const holdCall = <T>(o: Observable<T>) => timed(o, HOLD_TIMEOUT_MS);
 
@@ -56,5 +58,14 @@ export class BookingApi {
 
   getOrder(orderId: string, holdToken: string): Observable<OrderView> {
     return timed(this.http.get<OrderView>(`${BASE}/orders/${encodeURIComponent(orderId)}`, { headers: holdHeaders(holdToken) }), GET_ORDER_TIMEOUT_MS);
+  }
+
+  /** Tra cứu vé công khai theo mã đơn + SĐT (giới hạn 10 lần/phút/IP). */
+  lookup(code: string, phone: string): Observable<OrderView> {
+    return timed(this.http.post<OrderView>(`${BASE}/tickets/lookup`, { code, phone }), LOOKUP_TIMEOUT_MS);
+  }
+
+  cancelOrder(orderId: string, holdToken: string): Observable<OrderView> {
+    return timed(this.http.post<OrderView>(`${BASE}/orders/${encodeURIComponent(orderId)}/cancel`, null, { headers: holdHeaders(holdToken) }), CANCEL_TIMEOUT_MS);
   }
 }

@@ -118,6 +118,7 @@
   - Phát hiện ở backend (chưa sửa, ngoài phạm vi FE): Compose local không có delta realtime. Mỗi lần giữ/bỏ ghế `booking_publish_failures_total` tăng 1, Redis không nhận `PUBLISH seat:*` (nghe `PSUBSCRIBE` thấy rỗng), không có log WARN ⇒ nghi `SeatChangePublisher` bỏ qua ở nhánh `!guard.available()` (cầu dao `RedisGuard` mở; chưa rõ lời gọi nào bật, các `guard.call` không ghi log). FE vẫn đúng nhờ đồng bộ 30 giây + `resync` sau 409.
   - Sửa sau review (20/12): (1) đồng hồ giữ ghế không phụ thuộc giờ máy — `ServerClock` + `serverTimeInterceptor` (`@cinema/api-client`) đo độ lệch từ header `Date`, `expiresAt` đổi sang giờ máy; khôi phục chỉ tin `status` của server (máy nhanh 20 phút: đồng hồ `09:58` sau 2,5 giây, tải lại vẫn khôi phục). (2) Đổi ngày/cụm ở màn 1–2 không cuộn về đầu trang (`scroll: 'manual'` khi đồng bộ query; 390px: `scrollY` 375 → 375).
   - Sửa minor sau review (PR cinema-fe#6, 20/12): (1) bấm ghế sau khi khôi phục lỗi mạng thì đối soát lượt giữ đã lưu trước (ACTIVE ⇒ nhận lại rồi thêm ghế; hết hạn/403/404 ⇒ tạo mới; vẫn lỗi ⇒ hoàn tác + toast), không để lượt giữ cũ mồ côi. (2) Thử lại ở màn 1–3 tải lại cả thông tin rạp nếu lần đầu lỗi; bỏ dấu " · " thừa khi chưa có tên rạp. (3) Vào màn Chọn ghế dọn khoá `cb-hold:*` hỏng hoặc hết hạn quá 1 giờ. (4) Đổi suất giữ đầu trang + chip khi đang tải (focus không rơi về `body`); sơ đồ → ngừng bán thì focus về chip suất đang xem; `main` có `aria-busy` khi là khung xương. (5) Test mức trang: nhả lượt giữ khi đổi suất, ctrl/meta-click và chip suất hiện tại không nhả, huỷ màn đóng feed + dọn hẹn giờ ân hạn. (6) `api-client` mã hoá tham số đường dẫn. (7) Lời gọi lượt giữ treo quá 15 giây coi như mất mạng, hàng đợi chạy tiếp. (8) `seed-dev` tạo nốt suất còn thiếu của ngày và bán mẫu theo sơ đồ thật, lần chạy lỗi giữa chừng thì lần sau bù.
+  - Bước 4c: lượt giữ đã thành đơn chờ trả ⇒ hộp thoại tiếp tục thanh toán / hủy đơn (chữ tự đặt); hủy ở cổng trước rồi ghế về lại lượt giữ (đồng hồ chạy tiếp); hủy đúng lúc đã trả ⇒ sang màn xác nhận.
 - [x] 4 · Thông tin & thanh toán (bước 4b)
   - Route `/suat/:id/thanh-toan` (`:id` là suất, như 4a): đơn chỉ có khi bấm Thanh toán. Lượt giữ đọc từ `cb-hold:<suất>`; `GET /holds/:id` ⇒ ACTIVE dùng tiếp; `CONVERTED` + đơn đã lưu chờ trả ⇒ điền sẵn người nhận, đồng hồ theo hạn thanh toán của đơn; đơn đã xong ⇒ sang màn của đơn; còn lại ⇒ hộp thoại hết giờ (chữ màn 3).
   - Tạo đơn: `returnUrl = <origin>/don/{orderId}/xac-nhan` (cinema-be#22 thay `{orderId}`), email trống gửi `null`; lưu `cb-order:<mã đơn>` (holdToken, xoá sau giờ chiếu 12 giờ) rồi chuyển hẳn sang `payUrl`. Trang về từ bfcache (Back từ cổng) bật lại nút và tải lại lượt giữ.
@@ -156,10 +157,42 @@
     - Màn 4: chỉ chuyển sang cổng khi `payUrl` là http/https; giữ khung xương khi chuyển sang màn của đơn đã xong (hết chớp `Thanh toán 0 ₫`); test gửi form 2 lần chạm chốt `busy` (đã kiểm đột biến).
     - Vé: chấm trang `role="img"`; ảnh Lưu vé xuống dòng tên phim dài (`wrapLine`).
     - Nit: `labels` dùng lại `seatLines`; helper `offline(v)` ở màn 6; `ui/package.json` khai `qrcode-generator`.
-- [ ] 7 · Thanh toán thất bại / đã hủy
-- [ ] 8 · Không giữ được ghế
-- [ ] 9 · Tra cứu vé
-- [ ] 10 · Trạng thái đặc biệt (ngừng bán, hết vé, tạm ngưng online, không tìm thấy rạp, lỗi mạng)
+- [x] 7 · Thanh toán thất bại / đã hủy
+    - Lý do theo `paymentStatus`: `CANCELLED` ⇒ "Bạn đã hủy thanh toán", còn lại ⇒ "Thanh toán không thành công". Đơn `EXPIRED` dùng chữ tự đặt: `Đơn đã hết hạn thanh toán` / `Đơn quá thời gian thanh toán nên đã tự hủy. Chưa có khoản tiền nào bị trừ.`
+    - `Thử thanh toán lại` đi qua màn 4 (điền sẵn, sửa được) thay vì thẳng cổng như link bản mẫu; vào màn 7 khi lượt giữ còn ACTIVE thì ghi lại `cb-hold` để màn 3/4 tìm thấy.
+    - Đơn mới nhất của lượt giữ theo `HoldResult.orderId`, dự phòng `findOrderByHold` (`latestOrderId`): Back về trang thất bại của đơn cũ ⇒ đi theo đơn mới (chờ trả ⇒ màn 4, đã xong ⇒ màn của nó); màn 4 mất `cb-order` thì khôi phục từ server.
+- [x] 8 · Không giữ được ghế
+  - `/don/:id/ve` với `PAID_NO_SEAT`/`REFUNDED` chỉ vẽ `NoSeatComponent` (theo `d2-PaidNoSeat`), không có hero vé. Chữ "Chúng tôi đang hoàn tiền tự động" / nhãn `Đang hoàn tiền` (đơn `PAID_NO_SEAT`) là tự đặt; `Hoàn lúc` chỉ hiện khi có `refundedAt`.
+  - `Xem suất khác` lấy phim qua `GET /public/showtimes/{id}` (`/phim/<id>?ngay=`); chưa về/lỗi khác thì về `/?cum=&ngay=`. Suất bị hủy (404/400) cũng rơi vào màn này, giữ nguyên câu của thiết kế, chỉ ẩn `Chọn lại ghế suất này`. Bấm chọn lại ghế thì `clearHold`.
+  - Kiểm bằng Playwright (390 + 1440, rạp Mây Xanh) với route giả `GET /orders/:id` trả `REFUNDED`/`PAID_NO_SEAT` trên đơn đã trả thật: khớp `08-khong-giu-duoc-ghe.phone/.desktop` (chỉ khác dữ liệu), tương phản thấp nhất 7,95 (cả khối xanh/vàng), không tràn ngang. Luồng thật xem `WebhookApiTest`.
+- [x] 9 · Tra cứu vé
+  - Kết quả tra cứu giữ ở `sessionStorage['cb-lookup']` để mở vé không cần token (spec §5.5): `Mở vé` / `Xem chi tiết` ⇒ `/don/:id/ve` đọc đơn từ đó (không gọi API), tải lại vẫn mở được, đóng tab thì mất. SĐT không lên URL, chỉ `?ma=`; `?ma=` điền sẵn ô Mã đơn, focus ô SĐT, và hiện lại kết quả nếu trùng lần tra cuối.
+  - Chữ tự đặt: lỗi form, `Không tìm thấy vé`, `Bạn tra cứu quá nhiều lần`, nút `Xem chi tiết` (đơn không giữ được ghế). Đơn chưa trả (hủy, hết hạn, chờ trả) hiện trạng thái nhưng không có nút mở vé. Trạng thái trước khi tra (thiết kế không có): chỉ có form.
+  - Bỏ `PlaceholderPage`; không còn route `todo`.
+  - Kiểm bằng Playwright (390 + 1440, Mây Xanh, đơn thật đã trả): khớp `09-tra-cuu-ve.phone/.desktop` (chỉ khác dữ liệu); mã gõ thường có dấu cách + SĐT có dấu cách/`+84`/dấu chấm đều tra được; Enter trong ô SĐT gửi form; Back từ vé về kết quả; context mới mở `?ma=` ⇒ tra rồi `Mở vé` được. Quá giới hạn thật (11 lần/phút) ⇒ `Bạn tra cứu quá nhiều lần`; 404 và mất mạng bằng route giả. Tương phản mọi chữ phụ ≥ 4,5, không tràn ngang ở 390.
+- [x] 10 · Trạng thái đặc biệt (ngừng bán, hết vé, tạm ngưng online, không tìm thấy rạp, lỗi mạng)
+  - [x] Phần rạp: không tìm thấy rạp, tạm ngưng bán online (`SpecialPage`, 390 và 1440 khớp ảnh thiết kế).
+    - Tắt bán online ⇒ màn 1–4 (route `data.sales`) hiện trang tạm ngưng, giữ nguyên địa chỉ; `tra-cuu`, `don/:id/*` không bị chặn. Giữ ghế / tạo đơn bị `ONLINE_SALES_PAUSED` ⇒ đặt cờ tắt + chuyển trang.
+    - Trang tạm ngưng bỏ nút về (trang chủ cũng đang tạm ngưng); rạp bị nền tảng khóa dùng chung khung nhưng không có tra cứu (mọi API công khai 403).
+  - [x] Ngừng bán, hết vé, lỗi mạng (màn chọn ghế, thanh toán, vé; 390 khớp ảnh thiết kế).
+    - Hết vé: tính một lần khi sơ đồ REST về (không nhảy qua lại theo realtime), chỉ khi trình duyệt không giữ ghế nào ở suất; kèm nhóm `Còn vé hôm nay` (suất khác còn ghế, chưa ngừng bán). Ngừng bán ưu tiên hơn hết vé.
+    - Ngừng bán, hết vé giữ đầu trang phim + hàng chip (khác ảnh: ảnh không có đầu trang phim).
+    - Lỗi mạng: `OfflineStateComponent` với nút `Thử lại` chính, dùng ở màn 3, 4, 6; lỗi khác giữ thẻ lỗi chung.
+  - Khách tự hủy đơn để đổi ghế: màn 3 gặp lượt giữ có đơn chờ trả ⇒ hỏi `Tiếp tục thanh toán` hay hủy đơn (`POST /orders/{id}/cancel`, ghế về lại lượt giữ); `ORDER_NOT_PENDING` thì hỏi lại đơn một lần: đã trả ⇒ sang màn xác nhận, ngược lại coi như đã hủy; ca đua `ORDER_ALREADY_PAID` kiểm bằng route giả (không có thật vì cổng thử nghiệm đồng bộ).
+- [x] Vòng trọn màn 1–10 trên backend thật (bước 4c, 21/12, Playwright 390×844, Mây Xanh + Hải Đăng)
+  - Giữ B1+B3 → màn 4 → cổng `Thanh toán thất bại` → màn 5 → màn 7 (`Ghế B1, B3 vẫn được giữ cho bạn`, đồng hồ 09:55) → `Thử thanh toán lại` → màn 4 điền sẵn (họ tên + SĐT) → cổng `Thanh toán thành công` → màn 6. `GET /orders/<mới>` ⇒ `PAID` / `SUCCESS`; đơn cũ ⇒ `CANCELLED` / `FAILED`.
+  - Màn 6 → `Tra cứu vé` → mã đơn + SĐT (`0912345678`, gõ lại không dấu cách) → `Mở vé` ⇒ vé có cùng QR (SVG trùng từng ký tự) với màn 6.
+  - Ca biên: (1) tắt bán online khi màn 4 đang có lượt giữ `ACTIVE` ⇒ `Thanh toán` ⇒ `Rạp tạm ngưng bán vé online` (giữ nguyên địa chỉ, 409 `ONLINE_SALES_PAUSED` là lỗi console duy nhất); đơn đã tạo từ trước (cổng mở ở context khác) vẫn bấm `Thanh toán thành công` được và hiện vé. (2) Hải Đăng ở 390: `--brand` `#d93b0c`; nút chính màn 7 (`Thử thanh toán lại`), màn 9 (`Tra cứu`) đều `rgb(217, 59, 12)`; trang tạm ngưng không tràn ngang, chỉ còn nút `Tra cứu vé đã mua`. (3) `http://localhost:4200/tra-cuu` ⇒ `Không tìm thấy rạp`, 0 lệnh gọi `/api/`. Console: không lỗi nào ngoài 409 cố ý. Ảnh `4c-t11-*.png` ở `.playwright-mcp/`. Bán online Mây Xanh và Hải Đăng đã bật lại (`onlineSalesEnabled: true`).
+  - Kiểm tổng: lint 7 project sạch; test booking-web 283, cinema-admin 1, platform-admin 1, ui 130, seat-map 72, realtime 23, api-client 30, test:scripts xanh; `test:tz` (America/Los_Angeles) xanh cùng số; build 3 app xanh.
+  - Sửa sau review 4c: (1) hủy đơn gặp `ORDER_NOT_PENDING` mà đơn đã trả ⇒ sang `/xac-nhan`, không im lặng. (2) hủy khi lượt giữ đã hết hạn ⇒ bỏ lượt giữ cũ trong phiên, ghế bấm đầu tạo lượt mới. (3) tắt bán online mà còn lượt giữ của suất ⇒ vẫn vào màn thanh toán (cờ `salesAllowHold` trên route). (4) màn 7/8 chỉ xoá/ghi `cb-hold:<suất>` khi đúng lượt giữ của đơn đang xem.
+  - Quyết định của 4c:
+    - Cờ bán online nằm ở cài đặt rạp (`onlineSalesEnabled`), chặn màn 1–4 (route `data.sales`); `tra-cuu` và `don/:id/*` không bị chặn. Giữ ghế/tạo đơn gặp `ONLINE_SALES_PAUSED` ⇒ đặt cờ tắt + chuyển trang.
+    - Khách tự hủy đơn để đổi ghế (không để lượt giữ treo đơn chờ trả).
+    - Tra cứu: giới hạn 10 lần/phút/IP (429 ⇒ `Bạn tra cứu quá nhiều lần`); kết quả giữ trong `sessionStorage['cb-lookup']`, SĐT không lên URL.
+    - Hợp đồng mới: `paymentStatus`, `refundedAt` trên đơn; `HoldResult.orderId`.
+    - Hết vé/lỗi mạng giữ đầu trang phim + hàng chip như 4a (ảnh thiết kế không có đầu trang).
+  - Chênh lệch còn lại so với ảnh: màn 10 ngừng bán/hết vé giữ đầu trang phim; trang tạm ngưng không có nút về; trạng thái trước khi tra cứu (chỉ form) thiết kế không có.
+  - Minor để sau: 2 lượt giữ/đơn chờ trả thử nghiệm (LTEBMUCC) tự hết hạn.
 
 ## Bước 5 — Quầy và cửa phòng chiếu
 - [ ] Bán tại quầy 1366×768 và 1920×1080 (tiền mặt, thẻ, đã thanh toán)

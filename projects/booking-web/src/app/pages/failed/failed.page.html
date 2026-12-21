@@ -1,0 +1,73 @@
+<!-- Không đặt data-theme trên .fl: <html> đã dark, đặt lại sẽ ghi đè màu rạp của applyBrand. -->
+<div class="fl">
+  <div class="fl-wrap">
+    <header class="fl-head">
+      @if (tenant(); as t) {
+        <cb-cinema-logo [name]="t.name" [src]="t.logoUrl" size="sm" />
+      }
+    </header>
+  </div>
+  <main class="fl-wrap fx-main">
+    @switch (view().kind) {
+      @case ('loading') {
+        <div class="fl-card fx-card" aria-busy="true">
+          <cb-skeleton shape="circle" width="64px" height="64px" />
+          <cb-skeleton width="70%" height="26px" />
+          <cb-skeleton width="90%" />
+          <cb-skeleton shape="rect" width="100%" height="48px" radius="var(--radius-md)" />
+        </div>
+      }
+      @case ('noaccess') {
+        <div class="fl-card fx-card">
+          <cb-empty-state icon="ticket" [title]="noAccessText.title" [description]="noAccessText.description">
+            <a cbButton cbActions variant="secondary" icon="search" routerLink="/tra-cuu">{{ noAccessText.action }}</a>
+          </cb-empty-state>
+        </div>
+      }
+      @case ('error') {
+        <div class="fl-card fx-card">
+          @if (offline(view())) {
+            <app-offline-state (retry)="retry()" />
+          } @else {
+            <cb-error-state kind="error" [showRetry]="true" (retry)="retry()" />
+          }
+        </div>
+      }
+      @default {
+        @if (order(); as o) {
+          @if (text(); as t) {
+            <div class="fl-card fx-card">
+              <span class="fl-badge-icon" [class.fx-muted]="t.muted" [class.fx-danger]="!t.muted"><svg cbIcon [name]="t.icon" [size]="30"></svg></span>
+              <h1 class="fl-h2 fx-title">{{ t.title }}</h1>
+              <p class="fl-p">{{ t.description }}</p>
+              @if (held(); as until) {
+                <div class="fx-held">
+                  <cb-hold-timer [expiresAt]="until" (expire)="onExpire()" />
+                  <span class="fx-small">Ghế <strong>{{ seatText() }}</strong> vẫn được giữ cho bạn.</span>
+                </div>
+                <div class="fx-actions">
+                  <a cbButton variant="primary" size="lg" [block]="true" icon="rotate-ccw" [routerLink]="['/suat', o.showtime.id, 'thanh-toan']">Thử thanh toán lại</a>
+                  <a cbButton variant="secondary" size="lg" [block]="true" [routerLink]="['/suat', o.showtime.id, 'chon-ghe']">Đổi ghế</a>
+                </div>
+              } @else {
+                <div class="fx-lost">
+                  <span class="fx-lost-icon"><svg cbIcon name="hourglass" [size]="18"></svg></span>
+                  <span>Đã hết thời gian giữ ghế. Ghế {{ seatText() }} đã được nhả cho người khác.</span>
+                </div>
+                <div class="fx-actions">
+                  <a cbButton variant="primary" size="lg" [block]="true" [routerLink]="['/suat', o.showtime.id, 'chon-ghe']">Chọn lại ghế</a>
+                  <a cbButton variant="ghost" size="lg" [block]="true" routerLink="/" [queryParams]="{ cum: o.cinemaId }">Về trang chủ rạp</a>
+                </div>
+              }
+              <dl class="fl-dl fx-dl">
+                <dt>Mã đơn</dt><dd class="fx-code">{{ o.code }}</dd>
+                <dt>Suất</dt><dd>{{ suat() }}</dd>
+                <dt>Số tiền</dt><dd>{{ amount() }}</dd>
+              </dl>
+            </div>
+          }
+        }
+      }
+    }
+  </main>
+</div>

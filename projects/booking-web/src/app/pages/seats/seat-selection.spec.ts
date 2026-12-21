@@ -1,7 +1,7 @@
 import { provideHttpClient, withInterceptors } from '@angular/common/http';
 import { HttpTestingController, provideHttpClientTesting, TestRequest } from '@angular/common/http/testing';
 import { TestBed } from '@angular/core/testing';
-import { HoldResult, serverTimeInterceptor } from '@cinema/api-client';
+import { HoldResult, OrderView, serverTimeInterceptor } from '@cinema/api-client';
 import { ToastService } from '@cinema/ui';
 import { clearHold, loadHold, saveHold } from './hold.store';
 import { SeatSelection } from './seat-selection';
@@ -302,6 +302,19 @@ describe('SeatSelection', () => {
     expect(toast.toasts()[0]).toMatchObject({ tone: 'danger', message: 'Suất chiếu đã ngừng bán' });
   });
 
+  it('rạp tạm ngưng bán online: hoàn tác ghế, báo cho màn, không toast', async () => {
+    const { sel, ctrl, toast, resync } = setup();
+    await sel.init('s1', resync);
+    expect(sel.paused()).toBe(false);
+    const p = sel.toggle(A1, true);
+    await settle();
+    fail(ctrl.expectOne(`${B}/holds`), apiErr(409, 'ONLINE_SALES_PAUSED', {}, 'Rạp đang tạm ngưng bán vé online'));
+    await p;
+    expect(sel.mine().size).toBe(0);
+    expect(sel.paused()).toBe(true);
+    expect(toast.toasts()).toEqual([]);
+  });
+
   it('khôi phục sau tải lại', async () => {
     const { sel, ctrl, resync } = setup();
     saveHold('s1', { holdId: 'h1', holdToken: 't1', expiresAt: EXP });
@@ -506,5 +519,135 @@ describe('SeatSelection', () => {
     expect(sel.mine().size).toBe(0);
     expect(sel.holdId()).toBeUndefined();
     expect(sel.busy()).toBe(false);
+  });
+});
+
+describe('SeatSelection — đơn chờ trả của lượt giữ', () => {
+  const order = (status: string): OrderView =>
+    ({
+      id: 'o1',
+      code: 'MX-7K3Q9P',
+      status,
+      seats: [
+        { seatId: 'f7', label: 'F7', price: 75000, type: null },
+        { seatId: 'f8', label: 'F8', price: 75000, type: null },
+      ],
+      showtime: { startsAt: '2026-12-12T12:30:00Z' },
+    }) as unknown as OrderView;
+
+  /** Lượt giữ đã lưu thành đơn chờ trả: init dừng sau khi nhận đơn. */
+  async function pendingSetup(status = 'PENDING_PAYMENT') {
+    const t = setup();
+    saveHold('s1', { holdId: 'h1', holdToken: 't1', expiresAt: EXP });
+    const p = t.sel.init('s1', t.resync);
+    await settle();
+    t.ctrl.expectOne((r) => r.method === 'GET' && r.url === `${B}/holds/h1`).flush(hold(['f7', 'f8'], { holdToken: null, status: 'CONVERTED', orderId: 'o1' }));
+    await settle();
+    const g = t.ctrl.expectOne((r) => r.method === 'GET' && r.url === `${B}/orders/o1`);
+    expect(g.request.headers.get('X-Hold-Token')).toBe('t1');
+    g.flush(order(status));
+    await p;
+    return t;
+  }
+
+  it('lượt giữ có đơn chờ trả', async () => {
+    const { sel } = await pendingSetup();
+    expect(sel.pendingOrder()).toEqual({ orderId: 'o1', code: 'MX-7K3Q9P', labels: ['F7', 'F8'] });
+    expect(loadHold('s1')).not.toBeNull();
+    expect(sel.mine().size).toBe(0);
+    expect(JSON.parse(localStorage.getItem('cb-order:o1')!).holdToken).toBe('t1');
+  });
+
+  it('đơn của lượt giữ đã xong', async () => {
+    const { sel } = await pendingSetup('PAID');
+    expect(sel.pendingOrder()).toBeUndefined();
+    expect(loadHold('s1')).toBeNull();
+  });
+
+  it('có đơn chờ trả thì bấm ghế không tạo lượt giữ', async () => {
+    const { sel, holdsReqs } = await pendingSetup();
+    await sel.toggle(A1, true);
+    await settle();
+    expect(holdsReqs()).toEqual([]);
+    expect(sel.mine().size).toBe(0);
+  });
+
+  it('hủy đơn rồi giữ lại ghế', async () => {
+    const { sel, ctrl, messages } = await pendingSetup();
+    const p = sel.cancelPending();
+    await settle();
+    const c = ctrl.expectOne(`${B}/orders/o1/cancel`);
+    expect(c.request.method).toBe('POST');
+    expect(c.request.headers.get('X-Hold-Token')).toBe('t1');
+    c.flush(order('CANCELLED'));
+    await settle();
+    ctrl.expectOne((r) => r.method === 'GET' && r.url === `${B}/holds/h1`).flush(hold(['f7', 'f8'], { holdToken: null }));
+    expect(await p).toBe('cancelled');
+    expect(sel.pendingOrder()).toBeUndefined();
+    expect(sel.mine()).toEqual(new Set(['f7', 'f8']));
+    expect(sel.expiresAt()).toBe(Date.parse(EXP));
+    expect(messages()).toContain('Đã hủy đơn MX-7K3Q9P. Bạn chọn lại ghế nhé.');
+  });
+
+  it('hủy đúng lúc đã trả', async () => {
+    const { sel, ctrl } = await pendingSetup();
+    const p = sel.cancelPending();
+    await settle();
+    fail(ctrl.expectOne(`${B}/orders/o1/cancel`), apiErr(409, 'ORDER_ALREADY_PAID'));
+    expect(await p).toBe('paid');
+    expect(sel.pendingOrder()).toBeDefined();
+  });
+
+  it('đơn không còn chờ thì khôi phục lại lượt giữ', async () => {
+    const { sel, ctrl } = await pendingSetup();
+    const p = sel.cancelPending();
+    await settle();
+    fail(ctrl.expectOne(`${B}/orders/o1/cancel`), apiErr(409, 'ORDER_NOT_PENDING'));
+    await settle();
+    ctrl.expectOne((r) => r.method === 'GET' && r.url === `${B}/orders/o1`).flush(order('CANCELLED'));
+    await settle();
+    ctrl.expectOne((r) => r.method === 'GET' && r.url === `${B}/holds/h1`).flush(hold(['f7', 'f8'], { holdToken: null }));
+    await p;
+    expect(sel.pendingOrder()).toBeUndefined();
+    expect(sel.mine()).toEqual(new Set(['f7', 'f8']));
+  });
+
+  it('đơn đã trả trước khi hủy', async () => {
+    const { sel, ctrl, toast } = await pendingSetup();
+    const p = sel.cancelPending();
+    await settle();
+    fail(ctrl.expectOne(`${B}/orders/o1/cancel`), apiErr(409, 'ORDER_NOT_PENDING'));
+    await settle();
+    ctrl.expectOne((r) => r.method === 'GET' && r.url === `${B}/orders/o1`).flush(order('PAID'));
+    expect(await p).toBe('paid');
+    expect(sel.pendingOrder()).toBeDefined();
+    expect(loadHold('s1')).not.toBeNull();
+    expect(toast.toasts()).toEqual([]);
+  });
+
+  it('hủy khi lượt giữ đã hết hạn thì bấm ghế tạo lượt giữ mới', async () => {
+    const { sel, ctrl } = await pendingSetup();
+    const p = sel.cancelPending();
+    await settle();
+    ctrl.expectOne(`${B}/orders/o1/cancel`).flush(order('CANCELLED'));
+    await settle();
+    ctrl.expectOne((r) => r.method === 'GET' && r.url === `${B}/holds/h1`).flush(hold(['f7', 'f8'], { holdToken: null, status: 'EXPIRED' }));
+    expect(await p).toBe('cancelled');
+    expect(loadHold('s1')).toBeNull();
+    const t = sel.toggle(A1, true);
+    await settle();
+    ctrl.expectNone((r) => r.url === `${B}/holds/h1/seats`);
+    ctrl.expectOne((r) => r.method === 'POST' && r.url === `${B}/holds`).flush(hold(['a1'], { holdId: 'h2', holdToken: 't2' }));
+    await t;
+  });
+
+  it('cổng bận khi hủy', async () => {
+    const { sel, ctrl, toast } = await pendingSetup();
+    const p = sel.cancelPending();
+    await settle();
+    fail(ctrl.expectOne(`${B}/orders/o1/cancel`), apiErr(502, 'GATEWAY_ERROR', {}, 'Cổng bận'));
+    expect(await p).toBe('failed');
+    expect(toast.toasts().at(-1)).toMatchObject({ tone: 'danger', message: 'Cổng bận' });
+    expect(sel.pendingOrder()).toBeDefined();
   });
 });
