@@ -20,6 +20,13 @@ describe('routes', () => {
     expect(await r.loadComponent!()).toBe(CheckoutPage);
   });
 
+  it('màn 5 Đang xác nhận', async () => {
+    const group = routes.find((r) => r.path === '' && r.children)!;
+    const r = group.children!.find((c) => c.path === 'don/:id/xac-nhan')!;
+    const { ConfirmPage } = await import('./pages/confirm/confirm.page');
+    expect(await r.loadComponent!()).toBe(ConfirmPage);
+  });
+
   it('route đơn hàng (trang tạm của bước sau)', () => {
     const group = routes.find((r) => r.path === '' && r.children)!;
     const child = (p: string) => group.children!.find((r) => r.path === p)!;

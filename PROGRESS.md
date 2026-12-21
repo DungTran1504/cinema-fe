@@ -125,7 +125,9 @@
   - Kiểm bằng Playwright (Mây Xanh Quận 1, suất 09:45 ngày 22/12, giữ 2 ghế VIP qua API rồi gắn `cb-hold`): 390×844 và 1440×900 khớp `04-thanh-toan.phone/.desktop` (chỉ khác dữ liệu). Tab: nút về → Họ tên → SĐT → Email → lựa chọn cổng → tóm tắt → nút Thanh toán. Enter trong ô SĐT khi trống ⇒ 2 lỗi, focus Họ tên, `aria-describedby` trỏ lời nhắc. Điền + Enter ⇒ cổng đúng mã đơn + `Vé xem phim · 2 ghế`; Back ⇒ màn 4 điền sẵn, đồng hồ `14:58` (hạn thanh toán), bấm lại ⇒ cùng `paymentId`. Tương phản thấp nhất 4,59 (nút màu rạp). Không tràn ngang ở 390.
   - Chênh lệch: trên điện thoại khối tóm tắt đứng trước form (CSS `order`, như nguồn) nhưng thứ tự Tab theo DOM (form trước).
 - [x] Cổng thanh toán thử nghiệm (payment-mock, cinema-be#22): `pay.html` theo `d2-Gateway`, bản sao token/phông/bundle/flow; 390 + 1440 khớp `payment-mock/cong-thanh-toan.*` (khác dữ liệu); Tab qua 3 nút; tương phản ≥ 6,66; giao dịch đã xong hiện kết quả + `Quay về trang của rạp`.
-- [ ] 5 · Đang xác nhận (+ quá 30 giây)
+- [x] 5 · Đang xác nhận (+ quá 30 giây) (bước 4b)
+  - `/don/:id/xac-nhan`: đọc `cb-order:<mã đơn>` (không có ⇒ `Không mở được đơn trên trình duyệt này` + `Tra cứu vé`), `OrderPoller` hỏi `GET /orders/:id` mỗi 2 giây, quá 30 giây đổi lời (`Thanh toán đang được xác nhận` + nút `Tra cứu vé bằng mã đơn` → `/tra-cuu?ma=<mã>`) và giãn 5 giây; không chồng lời gọi; tab ẩn thì dừng, hiện lại hỏi ngay; lỗi mạng im lặng hỏi tiếp; 403/404 dừng. `PAID`/`PAID_NO_SEAT`/`REFUNDED` ⇒ `/ve`, `CANCELLED`/`EXPIRED` ⇒ `/that-bai` (thay lịch sử). Thẻ là `section role=status` (bản mẫu là link mô phỏng).
+  - Kiểm bằng Playwright (đơn thật chờ trả): 390 + 1440 khớp `05-dang-xac-nhan.phone/.desktop`, 31 giây sau khớp `05-dang-xac-nhan.qua-30-giay.phone` (16 lần hỏi trong ~31 giây). Cổng `Thanh toán thành công` ⇒ màn 5 ⇒ `/ve` sau ~2,4 giây; `Thanh toán thất bại` ⇒ `/that-bai` (trang tạm 4c). Chữ dùng cùng token với màn 4 (tương phản đã đo ≥ 8).
 - [ ] 6 · Vé điện tử
 - [ ] 7 · Thanh toán thất bại / đã hủy
 - [ ] 8 · Không giữ được ghế
