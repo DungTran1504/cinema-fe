@@ -34,10 +34,11 @@ describe('routes', () => {
     expect(await r.loadComponent!()).toBe(TicketPage);
   });
 
-  it('route đơn hàng (trang tạm của bước sau)', () => {
+  it('màn 7 Thanh toán thất bại', async () => {
     const group = routes.find((r) => r.path === '' && r.children)!;
-    const child = (p: string) => group.children!.find((r) => r.path === p)!;
-    expect(child('don/:id/that-bai').data).toEqual({ kind: 'todo', title: 'Thanh toán không thành công', step: '4c' });
+    const r = group.children!.find((c) => c.path === 'don/:id/that-bai')!;
+    const { FailedPage } = await import('./pages/failed/failed.page');
+    expect(await r.loadComponent!()).toBe(FailedPage);
   });
 
   it('màn 10 ngoài guard, đúng kind', async () => {

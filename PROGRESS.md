@@ -156,7 +156,10 @@
     - Màn 4: chỉ chuyển sang cổng khi `payUrl` là http/https; giữ khung xương khi chuyển sang màn của đơn đã xong (hết chớp `Thanh toán 0 ₫`); test gửi form 2 lần chạm chốt `busy` (đã kiểm đột biến).
     - Vé: chấm trang `role="img"`; ảnh Lưu vé xuống dòng tên phim dài (`wrapLine`).
     - Nit: `labels` dùng lại `seatLines`; helper `offline(v)` ở màn 6; `ui/package.json` khai `qrcode-generator`.
-- [ ] 7 · Thanh toán thất bại / đã hủy
+- [x] 7 · Thanh toán thất bại / đã hủy
+    - Lý do theo `paymentStatus`: `CANCELLED` ⇒ "Bạn đã hủy thanh toán", còn lại ⇒ "Thanh toán không thành công". Đơn `EXPIRED` dùng chữ tự đặt: `Đơn đã hết hạn thanh toán` / `Đơn quá thời gian thanh toán nên đã tự hủy. Chưa có khoản tiền nào bị trừ.`
+    - `Thử thanh toán lại` đi qua màn 4 (điền sẵn, sửa được) thay vì thẳng cổng như link bản mẫu; vào màn 7 khi lượt giữ còn ACTIVE thì ghi lại `cb-hold` để màn 3/4 tìm thấy.
+    - Đơn mới nhất của lượt giữ theo `HoldResult.orderId`, dự phòng `findOrderByHold` (`latestOrderId`): Back về trang thất bại của đơn cũ ⇒ đi theo đơn mới (chờ trả ⇒ màn 4, đã xong ⇒ màn của nó); màn 4 mất `cb-order` thì khôi phục từ server.
 - [ ] 8 · Không giữ được ghế
 - [ ] 9 · Tra cứu vé
 - [ ] 10 · Trạng thái đặc biệt (ngừng bán, hết vé, tạm ngưng online, không tìm thấy rạp, lỗi mạng)
