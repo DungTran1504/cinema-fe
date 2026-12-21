@@ -19,14 +19,14 @@ import { TenantStore } from '../../core/tenant.store';
 import { OfflineStateComponent } from '../../shared/offline-state';
 import { NO_ACCESS, orderLink, orderStep } from '../../shared/order-step';
 import { loadOrder } from '../../shared/order.store';
-import { PlaceholderPage } from '../placeholder.page';
+import { NoSeatComponent } from './no-seat';
 import { TicketImage } from './ticket-image';
 import { ticketCards } from './ticket.model';
 
 type View =
   | { kind: 'loading' }
   | { kind: 'ticket'; order: OrderView }
-  | { kind: 'noseat' }
+  | { kind: 'noseat'; order: OrderView }
   | { kind: 'noaccess' }
   | { kind: 'error'; offline: boolean };
 
@@ -46,7 +46,7 @@ type View =
     PosterComponent,
     SkeletonComponent,
     TicketCardComponent,
-    PlaceholderPage,
+    NoSeatComponent,
   ],
   templateUrl: './ticket.page.html',
   styleUrl: './ticket.page.css',
@@ -69,6 +69,10 @@ export class TicketPage {
   protected readonly order = computed(() => {
     const v = this.view();
     return v.kind === 'ticket' ? v.order : undefined;
+  });
+  protected readonly noSeatOrder = computed(() => {
+    const v = this.view();
+    return v.kind === 'noseat' ? v.order : undefined;
   });
   protected readonly seatCount = computed(() => this.order()?.seats.length ?? 0);
   protected readonly canSplit = computed(() => (this.order()?.tickets.length ?? 0) > 1);
@@ -120,7 +124,7 @@ export class TicketPage {
         void this.router.navigate(orderLink(id, step), { replaceUrl: true });
         return;
       }
-      this.view.set(o.status === 'PAID' ? { kind: 'ticket', order: o } : { kind: 'noseat' });
+      this.view.set(o.status === 'PAID' ? { kind: 'ticket', order: o } : { kind: 'noseat', order: o });
     } catch (e) {
       if (my !== this.seq) return;
       const err = toApiError(e);

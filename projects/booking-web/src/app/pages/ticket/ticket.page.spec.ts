@@ -127,8 +127,18 @@ describe('TicketPage', () => {
   it('không giữ được ghế', async () => {
     const { el, open, cards } = setup();
     await open(paidOrder({ status: 'PAID_NO_SEAT' }));
-    expect(el.textContent).toContain('Không giữ được ghế');
+    expect(el.querySelector('app-no-seat')).not.toBeNull();
+    expect(el.textContent).toContain('Xin lỗi, chúng tôi không giữ được ghế cho bạn');
+    expect(el.textContent).not.toContain('Màn này làm ở bước');
     expect(cards()).toHaveLength(0);
+  });
+
+  it('đã hoàn tiền cũng vào màn không giữ được ghế', async () => {
+    const { el, open } = setup();
+    await open(paidOrder({ status: 'REFUNDED', refundedAt: '2026-12-12T12:24:00Z' }));
+    expect(el.querySelector('app-no-seat')).not.toBeNull();
+    expect(el.textContent).toContain('Xin lỗi, chúng tôi không giữ được ghế cho bạn');
+    expect(el.textContent).not.toContain('Màn này làm ở bước');
   });
 
   it('không có đơn đã lưu', async () => {

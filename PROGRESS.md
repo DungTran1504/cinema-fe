@@ -160,7 +160,10 @@
     - Lý do theo `paymentStatus`: `CANCELLED` ⇒ "Bạn đã hủy thanh toán", còn lại ⇒ "Thanh toán không thành công". Đơn `EXPIRED` dùng chữ tự đặt: `Đơn đã hết hạn thanh toán` / `Đơn quá thời gian thanh toán nên đã tự hủy. Chưa có khoản tiền nào bị trừ.`
     - `Thử thanh toán lại` đi qua màn 4 (điền sẵn, sửa được) thay vì thẳng cổng như link bản mẫu; vào màn 7 khi lượt giữ còn ACTIVE thì ghi lại `cb-hold` để màn 3/4 tìm thấy.
     - Đơn mới nhất của lượt giữ theo `HoldResult.orderId`, dự phòng `findOrderByHold` (`latestOrderId`): Back về trang thất bại của đơn cũ ⇒ đi theo đơn mới (chờ trả ⇒ màn 4, đã xong ⇒ màn của nó); màn 4 mất `cb-order` thì khôi phục từ server.
-- [ ] 8 · Không giữ được ghế
+- [x] 8 · Không giữ được ghế
+  - `/don/:id/ve` với `PAID_NO_SEAT`/`REFUNDED` chỉ vẽ `NoSeatComponent` (theo `d2-PaidNoSeat`), không có hero vé. Chữ "Chúng tôi đang hoàn tiền tự động" / nhãn `Đang hoàn tiền` (đơn `PAID_NO_SEAT`) là tự đặt; `Hoàn lúc` chỉ hiện khi có `refundedAt`.
+  - `Xem suất khác` lấy phim qua `GET /public/showtimes/{id}` (`/phim/<id>?ngay=`); chưa về/lỗi khác thì về `/?cum=&ngay=`. Suất bị hủy (404/400) cũng rơi vào màn này, giữ nguyên câu của thiết kế, chỉ ẩn `Chọn lại ghế suất này`. Bấm chọn lại ghế thì `clearHold`.
+  - Kiểm bằng Playwright (390 + 1440, rạp Mây Xanh) với route giả `GET /orders/:id` trả `REFUNDED`/`PAID_NO_SEAT` trên đơn đã trả thật: khớp `08-khong-giu-duoc-ghe.phone/.desktop` (chỉ khác dữ liệu), tương phản thấp nhất 7,95 (cả khối xanh/vàng), không tràn ngang. Luồng thật xem `WebhookApiTest`.
 - [ ] 9 · Tra cứu vé
 - [ ] 10 · Trạng thái đặc biệt (ngừng bán, hết vé, tạm ngưng online, không tìm thấy rạp, lỗi mạng)
   - [x] Phần rạp: không tìm thấy rạp, tạm ngưng bán online (`SpecialPage`, 390 và 1440 khớp ảnh thiết kế).
