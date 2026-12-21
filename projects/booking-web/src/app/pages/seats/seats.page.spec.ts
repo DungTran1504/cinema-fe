@@ -620,4 +620,47 @@ describe('SeatsPage', () => {
       vi.unstubAllGlobals();
     }
   });
+
+  describe('đơn chờ trả', () => {
+    const pendingBoot = async () => {
+      saveHold('s1', { holdId: 'h1', holdToken: 't1', expiresAt: '2026-12-12T12:40:00Z' });
+      const t = setup();
+      await t.boot();
+      t.ctrl
+        .expectOne((r) => r.method === 'GET' && r.url === `${B}/holds/h1`)
+        .flush({ holdId: 'h1', holdToken: null, expiresAt: '2026-12-12T12:40:00Z', seatIds: ['f7', 'f8'], status: 'CONVERTED', orderId: 'o1' });
+      await t.settle();
+      t.ctrl.expectOne((r) => r.method === 'GET' && r.url === `${B}/orders/o1`).flush({
+        id: 'o1',
+        code: 'MX-7K3Q9P',
+        status: 'PENDING_PAYMENT',
+        seats: [
+          { seatId: 'f7', label: 'F7', price: 75000, type: null },
+          { seatId: 'f8', label: 'F8', price: 75000, type: null },
+        ],
+        showtime: { startsAt: '2026-12-12T12:30:00Z' },
+      });
+      await t.settle();
+      return t;
+    };
+    const btn = (el: HTMLElement, label: string) => [...el.querySelectorAll<HTMLButtonElement>('.cb-dialog button')].find((b) => text(b) === label)!;
+
+    it('hộp thoại đơn chờ trả', async () => {
+      const { el, nav } = await pendingBoot();
+      expect(text(el.querySelector('.cb-dialog__title'))).toBe('Bạn đang có đơn chờ thanh toán');
+      expect(text(el.querySelector('.cb-dialog__desc'))).toBe('Ghế F7, F8 đang chờ thanh toán ở đơn MX-7K3Q9P. Muốn đổi ghế, bạn hủy đơn này trước.');
+      expect(el.querySelector('.cb-dialog [aria-label="Đóng"]')).toBeNull();
+      expect(btn(el, 'Hủy đơn và chọn lại ghế')).toBeTruthy();
+      btn(el, 'Tiếp tục thanh toán').click();
+      expect(nav).toHaveBeenCalledWith(['/suat', 's1', 'thanh-toan']);
+    });
+
+    it('đã trả thì sang xác nhận', async () => {
+      const { el, nav, selection } = await pendingBoot();
+      vi.spyOn(selection(), 'cancelPending').mockResolvedValue('paid');
+      btn(el, 'Hủy đơn và chọn lại ghế').click();
+      await new Promise((r) => setTimeout(r));
+      expect(nav).toHaveBeenCalledWith(['/don', 'o1', 'xac-nhan']);
+    });
+  });
 });

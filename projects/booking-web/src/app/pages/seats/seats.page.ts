@@ -33,7 +33,7 @@ import { mediaSignal } from '../../shared/media';
 import { availabilityMap, formatLabel, groupShowtimes } from '../../shared/showtimes';
 import { specialText } from '../../shared/special-state';
 import { loadHold } from './hold.store';
-import { maxSeatsText, SeatSelection } from './seat-selection';
+import { maxSeatsText, PendingOrder, SeatSelection } from './seat-selection';
 import { liveFromSnapshot, pricesOf, seatState, shownConnection } from './seat-state';
 
 /** Chưa có snapshot WebSocket thì 5 giây đầu vẫn coi là "Trực tiếp". */
@@ -323,6 +323,15 @@ export class SeatsPage {
 
   protected onLimit(): void {
     this.toast.show({ tone: 'warning', message: maxSeatsText(this.maxSeats()) });
+  }
+
+  protected pendingText(p: PendingOrder): string {
+    return `Ghế ${p.labels.join(', ')} đang chờ thanh toán ở đơn ${p.code}. Muốn đổi ghế, bạn hủy đơn này trước.`;
+  }
+
+  protected async cancelPending(): Promise<void> {
+    const orderId = this.selection.pendingOrder()?.orderId;
+    if ((await this.selection.cancelPending()) === 'paid' && orderId) void this.router.navigate(['/don', orderId, 'xac-nhan']);
   }
 
   protected next(): void {

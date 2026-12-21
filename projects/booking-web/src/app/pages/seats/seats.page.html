@@ -146,6 +146,13 @@
   <button cbButton cbActions variant="primary" (click)="selection.reset()">Chọn lại</button>
 </cb-dialog>
 
+@if (selection.pendingOrder(); as po) {
+  <cb-dialog [open]="true" tone="warning" [dismissible]="false" title="Bạn đang có đơn chờ thanh toán" [description]="pendingText(po)">
+    <button cbButton cbActions variant="primary" (click)="next()">Tiếp tục thanh toán</button>
+    <button cbButton cbActions variant="secondary" [loading]="selection.cancelling()" (click)="cancelPending()">Hủy đơn và chọn lại ghế</button>
+  </cb-dialog>
+}
+
 <ng-template #chipsT let-size>
   @for (t of chips(); track t.id) {
     @if (bookable(t)) {
