@@ -31,3 +31,5 @@ export * from './lib/browse/cinema-logo';
 export * from './lib/browse/movie-card';
 export * from './lib/ticket/qr';
 export * from './lib/ticket/ticket-card';
+export * from './lib/ticket/ticket-print';
+export * from './lib/occupancy/occupancy-bar';
