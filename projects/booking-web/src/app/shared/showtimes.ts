@@ -1,13 +1,5 @@
 import { Availability, ShowtimeView } from '@cinema/api-client';
-import { formatTime, ShowtimeGroup } from '@cinema/ui';
-
-const LANGUAGES: Record<string, string> = { SUB: 'Phụ đề', DUB: 'Lồng tiếng' };
-
-/** "2D" + "SUB" ⇒ "2D · Phụ đề" */
-export function formatLabel(format: string, language: string, sep = ' · '): string {
-  const lang = LANGUAGES[language] ?? language;
-  return lang ? `${format}${sep}${lang}` : format;
-}
+import { formatLabel, formatTime, ShowtimeGroup } from '@cinema/ui';
 
 export function availabilityMap(list: Availability[]): Map<string, Availability> {
   return new Map(list.map((a) => [a.showtimeId, a]));

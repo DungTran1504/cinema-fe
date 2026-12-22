@@ -1,1 +1,11 @@
-/* You can add global styles to this file, and also import other style files */
+/* Vé in (PrintService). Để ngoài khung nhìn thay vì display: none thì mới đo được chiều cao. */
+.print-area { position: fixed; top: 0; left: -10000px; visibility: hidden; }
+
+@media print {
+  /* Chỉ khi đang in vé: Ctrl+P ở trang khác vẫn in như thường. */
+  body:has(> .print-area) > :not(.print-area) { display: none !important; }
+  html:has(.print-area), body:has(> .print-area) { background: var(--qr-ground); }
+  .print-area { position: static; visibility: visible; }
+  .print-area > cb-ticket-print { break-after: page; }
+  .print-area > cb-ticket-print:last-child { break-after: auto; }
+}

@@ -1,8 +1,16 @@
+import { provideHttpClient, withInterceptors } from '@angular/common/http';
 import { ApplicationConfig, provideBrowserGlobalErrorListeners } from '@angular/core';
-import { provideRouter } from '@angular/router';
+import { provideRouter, withComponentInputBinding } from '@angular/router';
+import { AUTH_SESSION, serverTimeInterceptor, staffAuthInterceptor } from '@cinema/api-client';
 
 import { routes } from './app.routes';
+import { SessionStore } from './core/session.store';
 
 export const appConfig: ApplicationConfig = {
-  providers: [provideBrowserGlobalErrorListeners(), provideRouter(routes)],
+  providers: [
+    provideBrowserGlobalErrorListeners(),
+    provideHttpClient(withInterceptors([staffAuthInterceptor, serverTimeInterceptor])),
+    { provide: AUTH_SESSION, useExisting: SessionStore },
+    provideRouter(routes, withComponentInputBinding()),
+  ],
 };

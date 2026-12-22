@@ -3,12 +3,14 @@ import {
   formatDateKey,
   formatDayLabel,
   formatDuration,
+  formatLabel,
   formatTime,
   formatVND,
   nextDays,
   parseVnDateKey,
   speakVND,
   startOfVnDay,
+  ticketDate,
   vnDateKey,
 } from './format';
 
@@ -102,5 +104,19 @@ describe('ngày theo giờ VN cho API', () => {
   it('startOfVnDay', () => {
     expect(startOfVnDay(new Date('2026-12-12T20:00:00Z')).toISOString()).toBe('2026-12-12T17:00:00.000Z');
     expect(startOfVnDay(Date.parse('2026-12-12T16:59:59Z')).toISOString()).toBe('2026-12-11T17:00:00.000Z');
+  });
+});
+
+describe('formatLabel', () => {
+  it('phụ đề, lồng tiếng', () => {
+    expect(formatLabel('2D', 'SUB')).toBe('2D · Phụ đề');
+    expect(formatLabel('3D', 'DUB', ' ')).toBe('3D Lồng tiếng');
+  });
+});
+
+describe('ticketDate', () => {
+  it('giờ VN, luôn thứ viết tắt', () => {
+    expect(ticketDate('2026-12-12T12:30:00Z')).toBe('T7 · 12/12/2026');
+    expect(ticketDate('2026-12-12T17:15:00Z')).toBe('CN · 13/12/2026');
   });
 });

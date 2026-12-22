@@ -1,0 +1,65 @@
+<div class="lg">
+  <section class="lg-art" data-theme="dark" aria-hidden="true">
+    <div class="ad-row">
+      <span class="lg-mark">«»</span>
+      <b class="lg-platform">«Tên nền tảng»</b>
+    </div>
+    <div class="lg-seats">
+      @for (s of seats; track $index) {
+        <i class="lg-seat" [class]="'lg-seat--' + s"></i>
+      }
+    </div>
+    <div class="ad-col lg-pitch">
+      <p class="lg-pitch__title">Lịch chiếu, quầy vé và cửa phòng chiếu trên cùng một sơ đồ ghế.</p>
+      <p class="lg-pitch__sub">Trang quản trị dùng chung cho mọi rạp trên «Tên nền tảng».</p>
+    </div>
+  </section>
+  <main class="lg-main">
+    <form class="lg-form" aria-labelledby="lg-h" novalidate (submit)="$event.preventDefault(); submit()">
+      <div class="ad-col lg-intro">
+        <h1 id="lg-h" class="ad-h1 lg-title">Đăng nhập</h1>
+        <p class="ad-sub">Một tài khoản cho chủ rạp, quản lý, thu ngân và soát vé.</p>
+      </div>
+      @if (failed(); as message) {
+        <div class="ad-banner ad-banner--danger" role="alert">
+          <svg cbIcon name="circle-alert" [size]="20"></svg>
+          <span>{{ message }}</span>
+        </div>
+      }
+      <cb-text-field label="Email" size="lg" [error]="errors().email">
+        <input cbInput id="lg-email" type="email" autocomplete="username" [value]="email()" (input)="set('email', $event)" />
+      </cb-text-field>
+      <cb-text-field label="Mật khẩu" size="lg" [error]="errors().password">
+        <input
+          cbInput
+          id="lg-password"
+          [type]="shown() ? 'text' : 'password'"
+          autocomplete="current-password"
+          autocapitalize="none"
+          spellcheck="false"
+          [value]="password()"
+          (input)="set('password', $event)"
+        />
+        <button cbSuffix type="button" class="ad-iconbtn lg-eye" aria-label="Hiện mật khẩu" [attr.aria-pressed]="shown()" (click)="shown.set(!shown())">
+          <svg cbIcon [name]="shown() ? 'eye-off' : 'eye'" [size]="18"></svg>
+        </button>
+      </cb-text-field>
+      <div class="ad-row">
+        <button cbSwitch class="lg-remember" label="Ghi nhớ trên máy này" [(checked)]="remember"></button>
+      </div>
+      <button type="submit" cbButton variant="primary" size="lg" [block]="true" [loading]="busy()">Đăng nhập</button>
+      <div class="ad-card lg-roles">
+        <span class="ad-cap lg-roles__cap">Sau khi đăng nhập, bạn vào thẳng màn của vai trò mình:</span>
+        <ul class="ad-list lg-roles__list">
+          @for (r of roles; track r.role) {
+            <li>
+              <svg cbIcon [name]="r.icon" [size]="16"></svg>
+              <span class="ad-spacer">{{ r.role }}</span>
+              <span class="lg-roles__home">{{ r.home }}</span>
+            </li>
+          }
+        </ul>
+      </div>
+    </form>
+  </main>
+</div>

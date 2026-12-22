@@ -89,3 +89,17 @@ export function formatTime(date: Date): string {
   const p = vnParts(date);
   return `${pad(p.hour)}:${pad(p.minute)}`;
 }
+
+const LANGUAGES: Record<string, string> = { SUB: 'Phụ đề', DUB: 'Lồng tiếng' };
+
+/** "2D" + "SUB" ⇒ "2D · Phụ đề" */
+export function formatLabel(format: string, language: string, sep = ' · '): string {
+  const lang = LANGUAGES[language] ?? language;
+  return lang ? `${format}${sep}${lang}` : format;
+}
+
+/** Ngày trên vé, giờ VN: "T7 · 12/12/2026" (không đổi thành "Hôm nay"). */
+export function ticketDate(iso: string): string {
+  const d = new Date(iso);
+  return `${formatDayLabel(d).full}/${vnDateKey(d).slice(0, 4)}`;
+}

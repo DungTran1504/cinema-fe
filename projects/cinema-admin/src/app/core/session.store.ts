@@ -1,0 +1,174 @@
+import { inject, Injectable, signal } from '@angular/core';
+import { ApiError, AuthApi, AuthSession, StaffUser, toApiError, TokenResponse } from '@cinema/api-client';
+import { firstValueFrom } from 'rxjs';
+
+export type SessionState = 'unknown' | 'in' | 'out' | 'expired' | 'error';
+
+/** Khoá storage của refresh token, cũng là tên khóa giữa các tab. */
+const KEY = 'cb-admin-refresh';
+const EARLY_MS = 30_000;
+const LOCK_WAIT_MS = 15_000;
+const STORES = [() => sessionStorage, () => localStorage];
+
+const expiredError = () => new ApiError(401, 'SESSION_EXPIRED', 'Phiên đăng nhập đã hết hạn');
+
+/** Phiên nhân viên: access token chỉ ở bộ nhớ, refresh token ở storage và đổi mới sau mỗi lần dùng. */
+@Injectable({ providedIn: 'root' })
+export class SessionStore implements AuthSession {
+  private readonly api = inject(AuthApi);
+  private readonly stateSig = signal<SessionState>('unknown');
+  private readonly userSig = signal<StaffUser | null>(null);
+  private access: { token: string; until: number } | null = null;
+  /** Refresh token khi trình duyệt chặn storage: dùng tới khi đóng trang. */
+  private memory: string | null = null;
+  /** Tăng khi đăng nhập/đăng xuất: lần làm mới bắt đầu trước đó không được ghi vào phiên hiện tại. */
+  private epoch = 0;
+  private refreshing: Promise<string> | null = null;
+
+  readonly state = this.stateSig.asReadonly();
+  /** Hết phiên vẫn giữ, để màn đang xem phía sau hộp thoại không trống. */
+  readonly user = this.userSig.asReadonly();
+
+  async login(email: string, password: string, remember: boolean): Promise<void> {
+    const r = await firstValueFrom(this.api.login(email, password));
+    if (r.user.tenantId === null) {
+      this.revoke(r.refreshToken);
+      throw new ApiError(403, 'NOT_STAFF', 'Tài khoản này không thuộc rạp nào. Bạn đăng nhập ở trang quản trị nền tảng nhé.');
+    }
+    this.reset();
+    try {
+      (remember ? localStorage : sessionStorage).setItem(KEY, r.refreshToken);
+    } catch {
+      this.memory = r.refreshToken;
+    }
+    this.accept(r);
+  }
+
+  /** Gọi trước khi mở màn cần đăng nhập. Token bị từ chối lúc này là 'out': chưa có màn nào đang xem để báo hết phiên. */
+  async ensure(): Promise<SessionState> {
+    if (this.stateSig() === 'in') return 'in';
+    let next: SessionState = 'out';
+    if (this.read()) {
+      try {
+        await this.refresh();
+      } catch (e) {
+        next = toApiError(e).code === 'SESSION_EXPIRED' ? 'out' : 'error';
+      }
+    }
+    if (this.stateSig() !== 'in') this.stateSig.set(next);
+    return this.stateSig();
+  }
+
+  accessToken(): string | null {
+    return this.access && this.access.until - Date.now() >= EARLY_MS ? this.access.token : null;
+  }
+
+  refresh(): Promise<string> {
+    if (this.refreshing) return this.refreshing;
+    const epoch = this.epoch;
+    const p = this.locked(() => this.rotate(epoch)).finally(() => {
+      if (this.refreshing === p) this.refreshing = null;
+    });
+    return (this.refreshing = p);
+  }
+
+  async logout(): Promise<void> {
+    const token = this.read();
+    this.reset();
+    this.userSig.set(null);
+    this.stateSig.set('out');
+    if (token) await this.revoke(token);
+  }
+
+  /** Mỗi refresh token chỉ dùng được một lần, nên đọc token bên trong khóa: tab khác có thể vừa đổi. */
+  private async rotate(epoch: number): Promise<string> {
+    const stale = () => epoch !== this.epoch;
+    let sent: string | null = null;
+    for (let i = 0; i < 2 && !stale(); i++) {
+      const token = this.read();
+      if (!token || token === sent) break;
+      sent = token;
+      const r = await firstValueFrom(this.api.refresh(token)).catch((e: ApiError) => {
+        if (e.status === 401) return null;
+        throw e;
+      });
+      if (r && this.read() === token) {
+        this.replace(r.refreshToken);
+        this.accept(r);
+        return r.accessToken;
+      }
+      // Đã đăng xuất (tab này hoặc tab khác) trong lúc chờ: bỏ token vừa nhận.
+      if (r) this.revoke(r.refreshToken);
+    }
+    if (!stale()) {
+      if (sent) this.drop(sent);
+      this.access = null;
+      this.stateSig.set('expired');
+    }
+    throw expiredError();
+  }
+
+  /** Khóa bị chặn hoặc tab giữ khóa bị treo thì chạy không khóa. */
+  private async locked(run: () => Promise<string>): Promise<string> {
+    const locks = navigator.locks as LockManager | undefined;
+    if (!locks) return run();
+    let started = false;
+    const once = () => {
+      started = true;
+      return run();
+    };
+    try {
+      return await locks.request(KEY, { signal: AbortSignal.timeout(LOCK_WAIT_MS) }, once);
+    } catch (e) {
+      if (started) throw e;
+      return run();
+    }
+  }
+
+  private accept(r: TokenResponse): void {
+    this.access = { token: r.accessToken, until: Date.now() + r.expiresIn * 1000 };
+    this.userSig.set(r.user);
+    this.stateSig.set('in');
+  }
+
+  private reset(): void {
+    this.epoch++;
+    this.refreshing = null;
+    this.access = null;
+    this.drop();
+  }
+
+  private revoke(refreshToken: string): Promise<void> {
+    return firstValueFrom(this.api.logout(refreshToken)).catch(() => undefined);
+  }
+
+  private read(): string | null {
+    try {
+      return sessionStorage.getItem(KEY) ?? localStorage.getItem(KEY) ?? this.memory;
+    } catch {
+      return this.memory;
+    }
+  }
+
+  /** Ghi token mới vào đúng chỗ của token cũ. */
+  private replace(token: string): void {
+    try {
+      const store = STORES.map((s) => s()).find((s) => s.getItem(KEY) !== null);
+      if (store) store.setItem(KEY, token);
+      else this.memory = token;
+    } catch {
+      this.memory = token;
+    }
+  }
+
+  /** Xoá token đã lưu; có `only` thì chỉ xoá khi đúng token đó. */
+  private drop(only?: string): void {
+    if (!only || this.memory === only) this.memory = null;
+    for (const s of STORES)
+      try {
+        if (!only || s().getItem(KEY) === only) s().removeItem(KEY);
+      } catch {
+        // storage bị chặn: không có gì để xoá
+      }
+  }
+}

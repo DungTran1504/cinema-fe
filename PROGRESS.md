@@ -195,13 +195,80 @@
   - Minor để sau: 2 lượt giữ/đơn chờ trả thử nghiệm (LTEBMUCC) tự hết hạn.
 
 ## Bước 5 — Quầy và cửa phòng chiếu
-- [ ] Bán tại quầy 1366×768 và 1920×1080 (tiền mặt, thẻ, đã thanh toán)
-- [ ] Vé in 80 mm
-- [ ] Soát vé: đang quét, hợp lệ, 4 lý do không hợp lệ, nhập mã tay
+- [x] Bán tại quầy 1366×768 và 1920×1080 (tiền mặt, thẻ, đã thanh toán)
+  - Khác nguồn `d3-Pos`: bỏ `Quầy 2` (backend không có khái niệm quầy); không điền sẵn `Khách đưa`; sơ đồ cao theo khung thay vì 512/790px cố định; nút Đăng xuất (và Soát vé cho quản lý) thay `Về trang quản trị`; thêm ô chọn cụm khi nhân viên có nhiều cụm; nhiều ghế thì danh sách ghế cuộn riêng để tổng tiền và tiền thối luôn thấy.
+  - Tự đặt: `Vé của đơn này chưa in lại. Bấm In lại nếu khách chưa có vé.` (đơn tìm lại sau khi tải trang: không tự in, vì in trùng vé là rủi ro ở quầy) và `Chưa in được vé. Bạn bấm In lại nhé.` (lệnh in lỗi).
+  - `Bỏ chọn tất cả`, `Chọn lại`, đổi suất, đơn mới đều xoá số tiền khách đưa; ghế vừa mất lúc thu thì giữ số đó.
+  - Enter hoặc bấm chuột trong 600 ms sau khi màn đã thanh toán hiện (hoặc sau khi hộp thoại in đóng) không mở đơn mới; bấm đúp `In lại` chỉ in một lần.
+  - Kiểm bằng Playwright trên backend thật (Mây Xanh, `window.print` giả):
+    - So với `ban-tai-quay.1366`, `.da-thanh-toan.1366`, `.the.1920`: khớp, chỉ khác dữ liệu và các điểm trên. Sau khi chọn ghế còn 2 thao tác (bấm `200.000`, Enter).
+    - `POST /counter/orders` 201; giữ Enter 2 giây, Enter thừa, bấm đúp Xác nhận đều chỉ thu một lần. Mất phản hồi rồi bấm lại ra cùng mã đơn; tải lại trang thì lượt giữ `CONVERTED` kèm `orderId`, hiện đúng đơn.
+    - Bán một đơn chỉ bằng bàn phím được (F2 → tìm → Enter → Tab, mũi tên, Enter → `Đủ tiền` → Xác nhận). Tương phản chữ trong giỏ thấp nhất 4,59:1.
+- [x] Vé in 80 mm
+  - `@page { size: 80mm <cao>mm }` với chiều cao đo từ vé cao nhất, không dùng `80mm auto` như SCREENS.md (cú pháp không hợp lệ, trình duyệt bỏ cả dòng và in khổ A4). PDF của 3 vé: 3 trang, mỗi trang 227×408 pt (80×144 mm), không trang trắng.
+  - CSS in chỉ áp khi đang có vé in, Ctrl+P ở trang khác vẫn in như thường.
+  - Vận hành: chạy Chrome với `--kiosk-printing` để in không hỏi. `Đã gửi … vé tới máy in` chỉ nghĩa là đã mở lệnh in, trình duyệt không cho biết máy in có in được hay không.
+  - Chưa thử hộp thoại in thật và máy in nhiệt thật. Suất mở bán trước cinema-be 4b không có phân loại tuổi và định dạng nên vé in thiếu hai dòng đó.
+- [x] Soát vé: đang quét, hợp lệ, 4 lý do không hợp lệ, nhập mã tay
+  - Khác nguồn `d3-Gate`: bỏ `Cửa 1` (backend không có khái niệm cửa); người chỉ soát vé có nút Đăng xuất thay link về quầy; thêm ô chọn cụm khi nhân viên có nhiều cụm; lớp kết quả phủ theo khung nhìn (trang dài hơn màn hình); màn rộng thì nội dung giữ bề ngang 480px; đơn từ 7 ghế trở lên và máy thấp dưới 700px thì thu nhỏ chữ, dấu để không đè dòng chân.
+  - Tự đặt: kết quả khác cụm, QR lạ, mất mạng (dải báo, không phủ đỏ), các trạng thái camera, `Vé này vừa quét xong`, `Đang kiểm vé…`, `Chạm để bật âm báo`, `Chưa quét vé nào`, `Hôm nay cụm này không có suất chiếu`, `Đã chuyển sang soát suất …`.
+  - Suất người soát vé đã chọn thì giữ tới khi suất không còn trong danh sách; suất trang tự chọn thì giữ tới khi hết phim. Đổi sang suất khác thì có thông báo. `Tất cả suất hôm nay` cộng số khách của mọi suất trong danh sách.
+  - Kiểm bằng Playwright trên backend thật (Mây Xanh, 390×844), camera giả là canvas vẽ QR của đơn thật, giải mã bằng `jsqr` thật:
+    - Khớp 7 ảnh `soat-ve.*`, chỉ khác dữ liệu và các điểm trên; số khách đã vào cỡ 34px theo `gate.css`, trong ảnh nhỏ hơn.
+    - Giữ QR trong khung 10 giây: một lần gửi, không chuyển đỏ. Hai máy cùng quét một vé: một xanh, một đỏ; máy kia thấy số khách mới sau 14 giây. Vé ngày mai khi chọn tất cả suất: `Sai suất chiếu`, vé vẫn `VALID`.
+    - Từ chối camera: có hướng dẫn, chạm để thử lại, nhập mã tay chạy. Hết phiên khi kết quả hoặc bảng nhập tay đang mở: hộp thoại vẫn bấm được. Rời trang: camera tắt, theme sáng, hết hỏi số khách.
+    - Tương phản thấp nhất: nền xanh 8,23:1, nền đỏ 5,18:1, trang 5,25:1. Ảnh xám: nền hợp lệ sáng 148/255, không hợp lệ 88/255. Không tràn ngang ở 320, 390, 768, 844, 1366px.
+  - Vé hủy chỉ kiểm được bằng cách sửa DB, vì chưa có chức năng hủy vé.
+  - Chưa thử camera và rung trên điện thoại thật. Màn hình có thể tự tắt khi để lâu (chưa dùng Wake Lock).
+- [x] Vòng trọn khách → quầy → soát vé trên backend thật (bước 5, 22/12, Playwright, Mây Xanh Quận 1, suất 22:15 cùng ngày)
+  - Ba máy cùng lúc: khách 390×844, thu ngân 1366×768, soát vé 390×844.
+    - Khách và thu ngân cùng bấm một ghế, thử cả hai chiều: một bên được ghế, bên kia thấy `Ghế … vừa có người khác chọn`, giỏ đang có không đổi.
+    - Khách trả tiền online 2 ghế ⇒ quầy thấy `đã bán`. Thu ngân bán 2 ghế tiền mặt (đưa 200.000, thối 10.000), in 2 vé ⇒ trang khách thấy `đã bán`.
+    - Soát vé: QR trên điện thoại khách ⇒ hợp lệ 2 khách; QR cắt từ bản in PDF của vé quầy thứ nhất ⇒ hợp lệ; mã in của vé quầy thứ hai gõ tay chữ thường ⇒ hợp lệ; quét lại đơn online ⇒ `Vé đã dùng lúc …`. `Đã vào` tăng đúng 4 khách, lượt quét lại không cộng thêm. Tra cứu vé của khách hiện `Đã soát` ở cả 2 ghế.
+    - Đơn 3 ghế tách vé: soát một vé lẻ rồi quét QR cả đơn ⇒ hợp lệ cho 2 ghế còn lại, quét lần nữa ⇒ đã dùng.
+  - Ca biên:
+    - Tắt bán online: trang khách hiện trang tạm ngưng, giữ ghế online bị `ONLINE_SALES_PAUSED`, quầy vẫn bán được. Đã bật lại.
+    - Hải Đăng: `--brand` `#d93b0c` ở quầy (nền sáng) và soát vé (nền tối), nút chính `rgb(217, 59, 12)`. Bán 2 vé, soát một vé hợp lệ; vé Mây Xanh ở cửa Hải Đăng ⇒ `Vé không thuộc rạp này` (QR và nhập tay).
+    - Thu tiền khi access token hết hạn: server từ chối token hết hạn thật sau 16 phút, 401 giả một lần, và token hết hạn theo đồng hồ máy ⇒ cả ba tự làm mới, đơn tạo đúng một lần, in một lần.
+    - Hết phiên thật (refresh token bị thu hồi) khi đang giữ ghế, và đúng lúc bấm Xác nhận: hộp thoại hết phiên, không tạo đơn; đăng nhập lại về đúng suất, ghế còn trong giỏ (ca đang giữ ghế đã bán tiếp được).
+    - Dừng `realtime-gateway`: dải `Đang kết nối lại…`, không chọn được ghế mới bằng chuột hay bàn phím, ghế đã giữ vẫn thu tiền và in được. Bật lại ⇒ tự nối, sơ đồ đúng.
+    - Tải lại trang quầy: giỏ còn ghế ⇒ ghế và đồng hồ còn nguyên, ô Khách đưa trống; đang chờ phản hồi thu tiền ⇒ hiện lại đúng đơn, không tự in; đang ở màn đã thanh toán ⇒ đơn còn (không hiện lại tiền thối), không tự in, `In lại` được, kể cả khi lệnh in vừa lỗi hoặc đã hết suất bán; bấm Đơn mới, chọn ghế mới, đổi suất, đổi cụm hoặc đăng xuất thì thôi.
+    - Kéo một vùng mà một ghế vừa mất: báo đúng ghế đó, giữ các ghế còn lại.
+    - Quản lý cụm đi quầy ⇄ soát vé: ghế được nhả khi rời quầy, đơn vừa thu còn khi quay lại, theme đổi tối/sáng đúng. Thu ngân mở `/soat-ve`, người soát vé mở `/quay` ⇒ trang không có quyền.
+    - Suất sau 0 giờ: từ 20:00 hiện ở quầy và soát vé kèm `ngày mai`, bán và soát được trước nửa đêm; vé in đúng ngày của suất.
+    - Quét QR rồi nhập tay (hoặc ngược lại) cùng một vé: nhắc `Vé này vừa quét xong`, không chuyển đỏ; mất phản hồi ở lần trước ⇒ có câu giải thích.
+  - Dùng giả: camera (canvas phát ảnh QR thật, `jsqr` giải mã thật), `window.print`.
+  - Console: chỉ có 401, 409 cố ý và lỗi WebSocket trong lúc dừng `realtime-gateway`.
+  - Quyết định của bước 5 (chốt 22/12):
+    1. Kéo màn Đăng nhập từ bước 6 lên bước 5; khung thanh bên, Tổng quan và đổi mật khẩu vẫn ở bước 6.
+    2. Quầy giữ tối đa 20 ghế mỗi đơn (`max(20, mức của rạp)`), online giữ mức của rạp.
+    3. Bỏ `Quầy 2`, `Cửa 1` khỏi chữ vì backend không có quầy, cửa.
+    4. Mã vé là `<mã đơn>-<số thứ tự>`. Nhập tay nhận cả mã đơn (cả nhóm vào) lẫn mã vé (một ghế).
+    5. Đọc QR bằng `jsqr` 1.4.0, chỉ tải ở màn Soát vé. Chưa thử điện thoại thật (cần HTTPS trong mạng LAN).
+    6. Hủy vé, hoàn tiền tại quầy: không làm ở bước 5, quyết khi làm màn Đơn hàng (bước 6).
+  - Chênh lệch còn lại so với ảnh: các điểm "Khác nguồn" ghi ở ba mục trên; vé in của suất mở bán trước cinema-be 4b thiếu phân loại tuổi và định dạng.
+  - Minor để sau:
+    - Tab khác đăng nhập bằng người khác thì tab này tự đổi sang người đó ở lần làm mới token kế tiếp, danh sách cụm vẫn của người cũ.
+    - Đang chưa rõ kết quả thu tiền mà người khác đăng nhập trên tab đó thì mất dấu đơn (không báo).
+    - Đăng xuất có thể chớp hộp thoại hết phiên; hết phiên đúng lúc bấm Xác nhận thì vừa có hộp thoại vừa có toast cùng câu.
+    - Hết phiên rồi đăng nhập lại ở Soát vé thì về suất gần giờ nhất, không giữ suất đã chọn.
+    - Đổi cụm đúng lúc đang kiểm vé có thể báo `Vé này vừa quét xong` dù chưa có kết quả.
+    - Nhiều yêu cầu cùng bị 401 mà về lệch nhau thì làm mới token thừa.
+    - Bán xong khi đang mất kết nối trực tiếp thì ghế vừa bán hiện `Quầy khác giữ` tới khi nối lại.
+  - Cần đổi `cinema-be` mới hết: mất phản hồi khi làm mới token (vd. F5 hai lần liền) thì phải đăng nhập lại; mất phản hồi khi vừa tạo lượt giữ ở quầy thì ghế bị giữ tới hết hạn 10 phút.
 
 ## Bước 6 — cinema-admin (1440)
 - [ ] Khung chung: thanh bên theo vai trò, thanh trên
-- [ ] Đăng nhập
+- [x] Đăng nhập
+  - Làm sớm ở bước 5 vì Quầy và Soát vé cần tài khoản nhân viên. Đi kèm: phiên tự làm mới token, chặn trang theo vai trò, trang mất mạng / không có quyền, hộp thoại hết phiên.
+  - Khác nguồn `.dc.html`: bỏ `Quên mật khẩu?` (chưa có API, chưa có email); tên màn trong danh sách vai trò là chữ, không phải link; dưới 960px ẩn cột trái. Thêm dải báo lỗi phía trên ô Email (sai mật khẩu, bị khoá, mất mạng) vì nguồn không có.
+  - Chủ rạp và quản lý cụm tạm vào `/quay` tới khi có Tổng quan. Đổi mật khẩu tạm để bước 6.
+  - Kiểm bằng Playwright trên backend thật:
+    - 1440×900 so với `dang-nhap.png`: vị trí tiêu đề, ô, nút, hộp vai trò và hình ghế khớp. 1366×768 không cuộn; 320, 390, 959, 960px không tràn ngang.
+    - Hộp thoại so với `trang-thai.het-phien.png` (chỉ hộp thoại): khớp; Esc và bấm nền không đóng; đăng nhập lại về đúng `/quay?suat=…`.
+    - Hai tab làm mới token cùng lúc 10 lượt: 20 lần gọi, không lần nào bị từ chối. Đăng xuất giữa lúc đang làm mới: không vào lại, token về muộn bị thu hồi.
+    - Tương phản 17 phần tử chữ (thấp nhất 4,52:1), form khi báo lỗi và hộp thoại (4,59:1) đều đạt AA. Tab: Email → Mật khẩu → hiện mật khẩu → ghi nhớ → Đăng nhập, đều có vòng focus.
+  - Còn lại: tải lại trang đúng lúc đang làm mới token (vd. bấm F5 hai lần liền) thì phải đăng nhập lại, vì backend huỷ token cũ ngay khi cấp token mới; đăng nhập xong vẫn về đúng trang. Muốn hết phải cho token cũ thêm vài giây ở `cinema-be`.
 - [ ] Tổng quan
 - [ ] Lịch chiếu (+ tạo suất, trùng giờ, mở bán hàng loạt)
 - [ ] Phim (+ sửa)

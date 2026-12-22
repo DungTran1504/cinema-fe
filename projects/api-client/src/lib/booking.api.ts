@@ -1,19 +1,17 @@
 import { HttpClient, HttpHeaders, HttpParams } from '@angular/common/http';
 import { inject, Injectable } from '@angular/core';
-import { Observable, of, throwError, timeout } from 'rxjs';
-import { mapApiError, networkError } from './errors';
+import { Observable, of } from 'rxjs';
+import { mapApiError } from './errors';
 import { Availability, CreateOrderRequest, HoldResult, OrderView, SeatMapSnapshot } from './models';
+import { HOLD_TIMEOUT_MS, timed } from './timed';
 
 const BASE = '/api/v1/booking';
 const holdHeaders = (token: string) => new HttpHeaders({ 'X-Hold-Token': token });
-/** Lời gọi lượt giữ treo quá 15 giây coi như mất mạng: không chặn hàng đợi giữ ghế. */
-const HOLD_TIMEOUT_MS = 15_000;
 /** Tạo đơn chờ cổng thanh toán (backend chờ tối đa ~9 giây); xem đơn thì 10 giây. */
 const ORDER_TIMEOUT_MS = 20_000;
 const GET_ORDER_TIMEOUT_MS = 10_000;
 const LOOKUP_TIMEOUT_MS = 10_000;
 const CANCEL_TIMEOUT_MS = 20_000;
-const timed = <T>(o: Observable<T>, ms: number) => o.pipe(timeout({ first: ms, with: () => throwError(networkError) }), mapApiError());
 const holdCall = <T>(o: Observable<T>) => timed(o, HOLD_TIMEOUT_MS);
 
 /** API công khai của booking-service: sơ đồ ghế, số ghế còn, giữ ghế. */

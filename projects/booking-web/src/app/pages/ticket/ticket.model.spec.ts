@@ -1,12 +1,5 @@
 import { legacyOrder, paidOrder } from './ticket.fixture';
-import { ticketCards, ticketDate } from './ticket.model';
-
-describe('ticketDate', () => {
-  it('giờ VN, luôn thứ viết tắt', () => {
-    expect(ticketDate('2026-12-12T12:30:00Z')).toBe('T7 · 12/12/2026');
-    expect(ticketDate('2026-12-12T17:15:00Z')).toBe('CN · 13/12/2026');
-  });
-});
+import { ticketCards } from './ticket.model';
 
 describe('ticketCards', () => {
   it('gộp', () => {

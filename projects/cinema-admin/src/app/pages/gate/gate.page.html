@@ -1,0 +1,138 @@
+<!-- Không đặt data-theme trên .gt: đặt lại sẽ ghi đè màu rạp của applyBrand. -->
+<div class="gt">
+  <header class="gt-head">
+    <div class="gt-bar">
+      @if (canSell()) {
+        <a class="gt-back" routerLink="/quay" aria-label="Về Bán tại quầy"><svg cbIcon name="chevron-left" [size]="22"></svg></a>
+      } @else {
+        <button type="button" class="gt-back" aria-label="Đăng xuất" [disabled]="loggingOut()" (click)="logout()"><svg cbIcon name="log-out" [size]="20"></svg></button>
+      }
+      <h1>Soát vé</h1>
+      <span class="ad-spacer"></span>
+      <span class="ad-avatar" aria-hidden="true">{{ avatar() }}</span>
+    </div>
+    @if (cinemas().length > 1) {
+      <cb-select size="lg">
+        <select #place cbInput aria-label="Cụm rạp" (change)="pickCinema(place.value)">
+          @for (c of cinemas(); track c.id) {
+            <option [value]="c.id" [selected]="c.id === cinema()?.id">{{ c.name }}</option>
+          }
+        </select>
+      </cb-select>
+    }
+    @switch (listState()) {
+      @case ('loading') {
+        <cb-skeleton shape="rect" width="100%" height="48px" radius="var(--radius-md)" />
+        <cb-skeleton shape="rect" width="100%" height="84px" radius="var(--radius-lg)" />
+      }
+      @case ('ready') {
+        <cb-select size="lg">
+          <select #which cbInput aria-label="Suất đang soát" (change)="pickShow(which.value)">
+            @for (o of options(); track o.id) {
+              <option [value]="o.id" [selected]="o.id === chosen()">{{ o.label }}</option>
+            }
+          </select>
+        </cb-select>
+        <div class="gt-count" role="status" [attr.aria-label]="countLabel()">
+          <div class="gt-count__nums">
+            <span class="gt-count__label">Đã vào</span>
+            @if (guests(); as g) {
+              <b>{{ g.in }}</b><span>/ {{ g.all }}</span><span class="ad-spacer"></span><span class="gt-count__left">còn {{ g.left }} khách</span>
+            } @else {
+              <b>–</b>
+            }
+          </div>
+          <div class="gt-track"><span [style.width.%]="guests()?.percent ?? 0"></span></div>
+        </div>
+      }
+      @case ('empty') {
+        <cb-empty-state icon="calendar-clock" title="Hôm nay cụm này không có suất chiếu" [compact]="true">
+          <button cbButton cbActions variant="secondary" icon="refresh-cw" [loading]="reloading()" (click)="loadDay()">Tải lại</button>
+        </cb-empty-state>
+      }
+      @default {
+        <cb-error-state [kind]="listState() === 'offline' ? 'offline' : 'error'" [compact]="true" [showRetry]="true" (retry)="loadDay()" />
+      }
+    }
+  </header>
+  <button type="button" class="gt-cam" [attr.aria-label]="cameraLabel()" (click)="tapCamera()">
+    <!-- [muted]: thuộc tính muted viết sẵn không tắt tiếng thẻ video tạo bằng mã. -->
+    <video #video class="gt-cam__video" [muted]="true" playsinline></video>
+    @if (cameraOn()) {
+      <span class="gt-cam__live">Camera đang bật</span>
+      <span class="gt-cam__frame" aria-hidden="true"><i></i><i></i><i></i><i></i><span class="gt-cam__line"></span></span>
+      <span class="gt-cam__hint">{{ hint() }}<span>Máy tự quét, không cần bấm</span></span>
+    } @else {
+      <span class="gt-cam__off">{{ hint() }}</span>
+    }
+    @if (feedback.locked()) {
+      <span class="gt-cam__sound"><svg cbIcon name="volume-2" [size]="16"></svg>Chạm để bật âm báo</span>
+    }
+  </button>
+  @if (gate.problem(); as p) {
+    <div class="ad-banner ad-banner--danger" role="alert"><svg cbIcon name="triangle-alert" [size]="20"></svg><span>{{ p }}</span></div>
+  }
+  <div class="ad-row">
+    <button cbButton variant="secondary" size="lg" icon="keyboard" [block]="true" (click)="openManual()">Nhập mã tay</button>
+  </div>
+  <section class="gt-recent" aria-labelledby="gt-recent">
+    <h2 id="gt-recent">10 lượt quét gần nhất</h2>
+    @if (gate.recent().length) {
+      <ul class="gt-list">
+        @for (r of gate.recent(); track r) {
+          <li class="gt-item">
+            <span class="gt-item__ic" [class]="r.ok ? 'gt-item__ic--ok' : 'gt-item__ic--bad'">
+              <svg cbIcon [name]="r.ok ? 'check' : 'x'" [size]="16" [strokeWidth]="3" [label]="r.ok ? 'Hợp lệ' : 'Không hợp lệ'"></svg>
+            </span>
+            <span class="gt-item__time">{{ r.time }}</span>
+            <span class="gt-item__text">{{ r.text }}</span>
+          </li>
+        }
+      </ul>
+    } @else {
+      <p class="ad-sub">Chưa quét vé nào</p>
+    }
+  </section>
+
+  @if (gate.view(); as v) {
+    <div class="gt-result" [class]="v.ok ? 'gt-result--ok' : 'gt-result--bad'" role="alert">
+      <span class="gt-result__mark"><svg cbIcon [name]="v.ok ? 'check' : 'x'" [size]="96" [strokeWidth]="3"></svg></span>
+      <p class="gt-result__title">{{ v.ok ? 'Hợp lệ' : 'Không hợp lệ' }}</p>
+      <p class="gt-result__main">{{ v.main }}</p>
+      @if (v.seat) {
+        <p class="gt-result__seat" [class.gt-result__seat--many]="v.seat.length > 28">{{ v.seat }}</p>
+      }
+      @if (v.sub) {
+        <p class="gt-result__sub">{{ v.sub }}</p>
+      }
+      <div class="gt-result__foot">
+        @if (done(); as d) {
+          <span><svg cbIcon name="volume-2" [size]="18"></svg>{{ d }}</span>
+        }
+        <div class="gt-drain" aria-hidden="true"><span></span></div>
+        <span>Tự quay lại quét sau 1,5 giây</span>
+      </div>
+    </div>
+  }
+  <cb-bottom-sheet [open]="manual()" title="Nhập mã vé" (dismiss)="manual.set(false)">
+    <form id="gt-manual" class="gt-manual" (submit)="submit($event)">
+      <p class="ad-sub">Dùng khi mã QR bị mờ, rách hoặc màn hình điện thoại khách quá tối.</p>
+      <cb-text-field label="Mã vé" size="lg" [hint]="gate.ready() ? 'In ngay dưới mã QR, ví dụ 9PUUA8UA-1' : 'Chưa có danh sách suất nên chưa kiểm tra vé được.'">
+        <input
+          #box
+          cbInput
+          [mono]="true"
+          type="text"
+          autocapitalize="characters"
+          autocomplete="off"
+          spellcheck="false"
+          enterkeyhint="go"
+          data-autofocus
+          [value]="code()"
+          (input)="code.set(box.value)"
+        />
+      </cb-text-field>
+    </form>
+    <button cbButton cbFooter type="submit" form="gt-manual" variant="primary" size="lg" [block]="true" icon="search" [disabled]="!code().trim() || !gate.ready()">Kiểm tra vé</button>
+  </cb-bottom-sheet>
+</div>

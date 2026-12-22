@@ -1,0 +1,234 @@
+import { HttpClient, HttpErrorResponse, provideHttpClient, withInterceptors } from '@angular/common/http';
+import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
+import { TestBed } from '@angular/core/testing';
+import { AuthApi } from './auth.api';
+import { CheckinApi } from './checkin.api';
+import { CounterApi } from './counter.api';
+import { ApiError, mapApiError, networkError } from './errors';
+import { StaffApi } from './staff.api';
+import { AUTH_SESSION, staffAuthInterceptor } from './staff-auth';
+
+function setup(token: string | null = 't1') {
+  let current = token;
+  const session = {
+    accessToken: () => current,
+    refresh: vi.fn(async () => (current = 't2')),
+  };
+  TestBed.configureTestingModule({
+    providers: [provideHttpClient(withInterceptors([staffAuthInterceptor])), provideHttpClientTesting(), { provide: AUTH_SESSION, useValue: session }],
+  });
+  return {
+    session,
+    http: TestBed.inject(HttpClient),
+    ctrl: TestBed.inject(HttpTestingController),
+    auth: TestBed.inject(AuthApi),
+    staff: TestBed.inject(StaffApi),
+    counter: TestBed.inject(CounterApi),
+    checkin: TestBed.inject(CheckinApi),
+  };
+}
+
+/** Chờ promise của refresh() chạy xong. */
+const settle = () => new Promise((r) => setTimeout(r));
+const UNAUTHORIZED = [{ code: 'UNAUTHORIZED', message: 'x', details: {} }, { status: 401, statusText: 'Unauthorized' }] as const;
+
+describe('staffAuthInterceptor', () => {
+  it('gắn Bearer, bỏ qua /auth/', () => {
+    const { http, ctrl, session } = setup();
+    http.get('/api/v1/booking/holds/h1').subscribe();
+    expect(ctrl.expectOne('/api/v1/booking/holds/h1').request.headers.get('Authorization')).toBe('Bearer t1');
+    http.post('/api/v1/core/auth/refresh', {}).subscribe();
+    expect(ctrl.expectOne('/api/v1/core/auth/refresh').request.headers.has('Authorization')).toBe(false);
+    http.get('/assets/x.json').subscribe();
+    expect(ctrl.expectOne('/assets/x.json').request.headers.has('Authorization')).toBe(false);
+    expect(session.refresh).not.toHaveBeenCalled();
+  });
+
+  it('chưa có access token thì làm mới trước khi gửi', async () => {
+    const { http, ctrl, session } = setup(null);
+    let err: HttpErrorResponse | undefined;
+    http.get('/api/v1/core/admin/cinemas').subscribe({ error: (e) => (err = e) });
+    await settle();
+    const r = ctrl.expectOne('/api/v1/core/admin/cinemas');
+    expect(r.request.headers.get('Authorization')).toBe('Bearer t2');
+    // token vừa làm mới mà vẫn 401 thì không làm mới thêm
+    r.flush(...UNAUTHORIZED);
+    await settle();
+    ctrl.verify();
+    expect(err?.status).toBe(401);
+    expect(session.refresh).toHaveBeenCalledTimes(1);
+  });
+
+  it('401 thì làm mới một lần rồi gửi lại', async () => {
+    const { http, ctrl, session } = setup();
+    let err: HttpErrorResponse | undefined;
+    const body = { holdId: 'h1', paymentMethod: 'CASH' };
+    http.post('/api/v1/booking/counter/orders', body).subscribe({ error: (e) => (err = e) });
+    ctrl.expectOne('/api/v1/booking/counter/orders').flush(...UNAUTHORIZED);
+    await settle();
+    expect(session.refresh).toHaveBeenCalledTimes(1);
+    const again = ctrl.expectOne('/api/v1/booking/counter/orders');
+    expect(again.request.method).toBe('POST');
+    expect(again.request.headers.get('Authorization')).toBe('Bearer t2');
+    expect(again.request.body).toEqual(body);
+    again.flush(...UNAUTHORIZED);
+    await settle();
+    ctrl.verify();
+    expect(err?.status).toBe(401);
+    expect(session.refresh).toHaveBeenCalledTimes(1);
+  });
+
+  it('nhiều request cùng gặp 401, mỗi request chỉ gửi lại một lần', async () => {
+    const { http, ctrl } = setup();
+    const got: unknown[] = [];
+    http.get('/api/v1/a').subscribe((v) => got.push(v));
+    http.get('/api/v1/b').subscribe((v) => got.push(v));
+    ctrl.expectOne('/api/v1/a').flush(...UNAUTHORIZED);
+    ctrl.expectOne('/api/v1/b').flush(...UNAUTHORIZED);
+    await settle();
+    ctrl.expectOne('/api/v1/a').flush('A');
+    ctrl.expectOne('/api/v1/b').flush('B');
+    expect(got).toEqual(['A', 'B']);
+  });
+
+  it('lỗi khác 401 không làm mới', async () => {
+    const { http, ctrl, session } = setup();
+    let err: HttpErrorResponse | undefined;
+    http.get('/api/v1/a').subscribe({ error: (e) => (err = e) });
+    ctrl.expectOne('/api/v1/a').flush({ code: 'FORBIDDEN', message: 'x' }, { status: 403, statusText: 'Forbidden' });
+    await settle();
+    expect(err?.status).toBe(403);
+    expect(session.refresh).not.toHaveBeenCalled();
+  });
+
+  it('làm mới lỗi mạng thì trả NETWORK', async () => {
+    const { http, ctrl, session } = setup();
+    session.refresh.mockRejectedValue(networkError());
+    let err: unknown;
+    http.get('/api/v1/a').pipe(mapApiError()).subscribe({ error: (e) => (err = e) });
+    ctrl.expectOne('/api/v1/a').flush(...UNAUTHORIZED);
+    await settle();
+    ctrl.verify();
+    expect(err).toBeInstanceOf(ApiError);
+    expect((err as ApiError).code).toBe('NETWORK');
+  });
+});
+
+describe('API cho nhân viên', () => {
+  afterEach(() => vi.useRealTimers());
+
+  it('đăng nhập, làm mới, đăng xuất đúng đường dẫn và thân', () => {
+    const { auth, ctrl } = setup();
+    auth.login('a@b.c', 'pw').subscribe();
+    const l = ctrl.expectOne('/api/v1/core/auth/login');
+    expect([l.request.method, l.request.body]).toEqual(['POST', { email: 'a@b.c', password: 'pw' }]);
+    auth.refresh('r1').subscribe();
+    expect(ctrl.expectOne('/api/v1/core/auth/refresh').request.body).toEqual({ refreshToken: 'r1' });
+    auth.logout('r1').subscribe();
+    expect(ctrl.expectOne('/api/v1/core/auth/logout').request.body).toEqual({ refreshToken: 'r1' });
+  });
+
+  it('đăng nhập treo quá 10 giây thành NETWORK', () => {
+    vi.useFakeTimers();
+    const { auth, ctrl } = setup();
+    let err: unknown;
+    auth.refresh('r1').subscribe({ error: (e) => (err = e) });
+    ctrl.expectOne('/api/v1/core/auth/refresh');
+    vi.advanceTimersByTime(9_999);
+    expect(err).toBeUndefined();
+    vi.advanceTimersByTime(2);
+    expect((err as ApiError | undefined)?.code).toBe('NETWORK');
+  });
+
+  it('danh mục quản trị', () => {
+    const { staff, ctrl } = setup();
+    staff.cinemas().subscribe();
+    ctrl.expectOne('/api/v1/core/admin/cinemas');
+    staff.movies().subscribe();
+    ctrl.expectOne('/api/v1/core/admin/movies');
+    staff.showtimes({ cinemaId: 'c1', date: '2026-12-22' }).subscribe();
+    const s = ctrl.expectOne((r) => r.url === '/api/v1/core/admin/showtimes');
+    expect(s.request.urlWithParams).toContain('cinemaId=c1&date=2026-12-22');
+  });
+
+  it('giữ ghế quầy không có X-Hold-Token', () => {
+    const { counter, ctrl } = setup();
+    const check = (method: string, url: string) => {
+      const r = ctrl.expectOne((q) => q.method === method && q.url === url);
+      expect(r.request.headers.has('X-Hold-Token')).toBe(false);
+      return r.request;
+    };
+    counter.createHold('s1', ['x']).subscribe();
+    expect(check('POST', '/api/v1/booking/holds').body).toEqual({ showtimeId: 's1', seatIds: ['x'] });
+    counter.addSeats('h/1', ['y']).subscribe();
+    expect(check('POST', '/api/v1/booking/holds/h%2F1/seats').body).toEqual({ seatIds: ['y'] });
+    counter.removeSeat('h1', '../y').subscribe();
+    check('DELETE', '/api/v1/booking/holds/h1/seats/..%2Fy');
+    counter.releaseHold('h1').subscribe();
+    check('DELETE', '/api/v1/booking/holds/h1');
+    counter.getHold('h1').subscribe();
+    check('GET', '/api/v1/booking/holds/h1');
+  });
+
+  it('giữ ghế quầy treo quá 15 giây thành NETWORK', () => {
+    vi.useFakeTimers();
+    const { counter, ctrl } = setup();
+    let err: unknown;
+    counter.createHold('s1', ['x']).subscribe({ error: (e) => (err = e) });
+    ctrl.expectOne('/api/v1/booking/holds');
+    vi.advanceTimersByTime(14_999);
+    expect(err).toBeUndefined();
+    vi.advanceTimersByTime(2);
+    expect((err as ApiError | undefined)?.code).toBe('NETWORK');
+  });
+
+  it('confirm gửi holdId và cách trả', () => {
+    vi.useFakeTimers();
+    const { counter, ctrl } = setup();
+    let err: unknown;
+    counter.confirm('h1', 'CARD').subscribe({ error: (e) => (err = e) });
+    const r = ctrl.expectOne('/api/v1/booking/counter/orders');
+    expect([r.request.method, r.request.body]).toEqual(['POST', { holdId: 'h1', paymentMethod: 'CARD' }]);
+    vi.advanceTimersByTime(19_999);
+    expect(err).toBeUndefined();
+    vi.advanceTimersByTime(2);
+    expect((err as ApiError | undefined)?.code).toBe('NETWORK');
+  });
+
+  it('order bóc .order', () => {
+    const { counter, ctrl } = setup();
+    let got: unknown;
+    counter.order('a/b').subscribe((o) => (got = o));
+    ctrl.expectOne('/api/v1/booking/admin/orders/a%2Fb').flush({ order: { id: 'a/b', code: 'X' }, events: [] });
+    expect(got).toEqual({ id: 'a/b', code: 'X' });
+  });
+
+  it('checkin treo quá 10 giây thành NETWORK', () => {
+    vi.useFakeTimers();
+    const { checkin, ctrl } = setup();
+    let err: unknown;
+    const req = { code: '9PUUA8UA-1', showtimeIds: ['s1'] };
+    checkin.check(req).subscribe({ error: (e) => (err = e) });
+    const r = ctrl.expectOne('/api/v1/booking/checkin');
+    expect([r.request.method, r.request.body]).toEqual(['POST', req]);
+    vi.advanceTimersByTime(9_999);
+    expect(err).toBeUndefined();
+    vi.advanceTimersByTime(2);
+    expect((err as ApiError | undefined)?.code).toBe('NETWORK');
+  });
+
+  it('stats nối id bằng dấu phẩy', () => {
+    const { checkin, ctrl } = setup();
+    checkin.stats(['s1', 's2']).subscribe();
+    const r = ctrl.expectOne((q) => q.url === '/api/v1/booking/checkin/stats');
+    expect(r.request.urlWithParams).toBe('/api/v1/booking/checkin/stats?showtimeId=s1,s2');
+  });
+
+  it('stats rỗng không gọi mạng', () => {
+    const { checkin, ctrl } = setup();
+    let got: unknown;
+    checkin.stats([]).subscribe((v) => (got = v));
+    ctrl.expectNone(() => true);
+    expect(got).toEqual({ checkedIn: 0, sold: 0, guestsIn: 0, guests: 0 });
+  });
+});

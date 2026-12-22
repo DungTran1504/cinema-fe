@@ -1,12 +1,5 @@
 import { OrderView } from '@cinema/api-client';
-import { formatDayLabel, formatTime, TicketCardData, toRating, vnDateKey } from '@cinema/ui';
-import { formatLabel } from '../../shared/showtimes';
-
-/** Ngày trên vé, giờ VN: "T7 · 12/12/2026" (không đổi thành "Hôm nay"). */
-export function ticketDate(iso: string): string {
-  const d = new Date(iso);
-  return `${formatDayLabel(d).full}/${vnDateKey(d).slice(0, 4)}`;
-}
+import { formatLabel, formatTime, ticketDate, TicketCardData, toRating } from '@cinema/ui';
 
 /** Thẻ vé của đơn: gộp 1 mã QR cho cả đơn, hoặc tách mỗi ghế một thẻ (chỉ khi có từ 2 vé). */
 export function ticketCards(o: OrderView, cinema: string, split: boolean): TicketCardData[] {

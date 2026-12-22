@@ -1,9 +1,9 @@
 import { NgTemplateOutlet } from '@angular/common';
 import { afterRenderEffect, ChangeDetectionStrategy, Component, computed, effect, ElementRef, inject, input, linkedSignal, signal, untracked } from '@angular/core';
 import { Router, RouterLink } from '@angular/router';
-import { Availability, BookingApi, CatalogApi, SeatMapSnapshot, ShowtimeDetail, ShowtimeView } from '@cinema/api-client';
+import { Availability, BookingApi, CatalogApi, createLoader, LoadState, SeatMapSnapshot, ShowtimeDetail, ShowtimeView } from '@cinema/api-client';
 import { SeatFeed, SeatsLive, SeatSocket } from '@cinema/realtime';
-import { HoldTimerComponent, roomFromSnapshot, SeatData, SeatLegendComponent, SeatMapComponent, SummaryBarComponent } from '@cinema/seat-map';
+import { HoldTimerComponent, liveFromSnapshot, pricesOf, roomFromSnapshot, SeatData, SeatLegendComponent, SeatMapComponent, seatState, shownConnection, SummaryBarComponent } from '@cinema/seat-map';
 import {
   ActionsSlotDirective,
   AgeRatingComponent,
@@ -14,6 +14,7 @@ import {
   ErrorStateComponent,
   formatDayLabel,
   formatDuration,
+  formatLabel,
   formatTime,
   IconDirective,
   PosterComponent,
@@ -27,14 +28,12 @@ import {
 } from '@cinema/ui';
 import { firstValueFrom } from 'rxjs';
 import { TenantStore } from '../../core/tenant.store';
-import { createLoader, LoadState } from '../../shared/loader';
 import { OfflineStateComponent } from '../../shared/offline-state';
 import { mediaSignal } from '../../shared/media';
-import { availabilityMap, formatLabel, groupShowtimes } from '../../shared/showtimes';
+import { availabilityMap, groupShowtimes } from '../../shared/showtimes';
 import { specialText } from '../../shared/special-state';
 import { loadHold } from './hold.store';
 import { maxSeatsText, PendingOrder, SeatSelection } from './seat-selection';
-import { liveFromSnapshot, pricesOf, seatState, shownConnection } from './seat-state';
 
 /** Chưa có snapshot WebSocket thì 5 giây đầu vẫn coi là "Trực tiếp". */
 const GRACE_MS = 5000;
