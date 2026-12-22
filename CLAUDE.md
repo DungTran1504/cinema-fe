@@ -23,6 +23,10 @@ Node **20.19.0** (`.nvmrc`). Luôn gọi CLI bằng `npx ng` (bản trong `node_
 
 - booking-web **phải** chạy cổng 4200: backend chỉ nhận `returnUrl` trỏ về `http://localhost:4200/` hoặc `http://{slug}.localhost:4200/`.
 - Mở trang của một rạp bằng tên miền con: `http://may-xanh.localhost:4200` (trình duyệt tự hiểu `*.localhost` là máy mình).
+- cinema-admin (`http://localhost:4201`): `/dang-nhap`, `/quay` (`?suat=<id suất>`; chủ rạp, quản lý cụm, thu ngân), `/soat-ve` (chủ rạp, quản lý cụm, soát vé). Rạp lấy theo tài khoản, không theo tên miền con.
+  - Tài khoản mẫu: `chu-rap@`, `quan-ly@`, `thu-ngan@`, `soat-ve@` + `may-xanh.example.com` hoặc `hai-dang.example.com`; mật khẩu là `SEED_STAFF_PASSWORD` trong `scripts/seed-dev.example.env`. Sai 5 lần trong 15 phút thì bị khoá.
+  - In vé: thu tiền xong tự mở hộp thoại in, khổ giấy 80 mm do trang tự đặt. Chạy Chrome với `--kiosk-printing` để in thẳng, không hỏi.
+  - Camera ở `/soat-ve` chỉ mở được trên `localhost` hoặc HTTPS; không có camera thì bấm `Nhập mã tay`.
 - `proxy.conf.json` chuyển `/api/v1/core` → 18081, `/api/v1/booking` → 18082, `/ws` → 18083 (Docker Compose của `cinema-be`). Mở Docker Desktop phải hỏi người dùng trước.
 - Bật backend: trong `../cinema-be` chạy `export JAVA_HOME=$(/usr/libexec/java_home -v 21) && ./mvnw -q -DskipTests package jib:dockerBuild && docker compose --profile apps up -d`, chờ `curl -s localhost:1808{1,2,3}/actuator/health/readiness` đều `UP`, rồi `npm run seed:dev`. Mật khẩu dev ở `scripts/seed-dev.example.env`.
 

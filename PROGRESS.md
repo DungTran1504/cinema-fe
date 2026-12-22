@@ -220,6 +220,42 @@
     - Tương phản thấp nhất: nền xanh 8,23:1, nền đỏ 5,18:1, trang 5,25:1. Ảnh xám: nền hợp lệ sáng 148/255, không hợp lệ 88/255. Không tràn ngang ở 320, 390, 768, 844, 1366px.
   - Vé hủy chỉ kiểm được bằng cách sửa DB, vì chưa có chức năng hủy vé.
   - Chưa thử camera và rung trên điện thoại thật. Màn hình có thể tự tắt khi để lâu (chưa dùng Wake Lock).
+- [x] Vòng trọn khách → quầy → soát vé trên backend thật (bước 5, 22/12, Playwright, Mây Xanh Quận 1, suất 22:15 cùng ngày)
+  - Ba máy cùng lúc: khách 390×844, thu ngân 1366×768, soát vé 390×844.
+    - Khách và thu ngân cùng bấm một ghế, thử cả hai chiều: một bên được ghế, bên kia thấy `Ghế … vừa có người khác chọn`, giỏ đang có không đổi.
+    - Khách trả tiền online 2 ghế ⇒ quầy thấy `đã bán`. Thu ngân bán 2 ghế tiền mặt (đưa 200.000, thối 10.000), in 2 vé ⇒ trang khách thấy `đã bán`.
+    - Soát vé: QR trên điện thoại khách ⇒ hợp lệ 2 khách; QR cắt từ bản in PDF của vé quầy thứ nhất ⇒ hợp lệ; mã in của vé quầy thứ hai gõ tay chữ thường ⇒ hợp lệ; quét lại đơn online ⇒ `Vé đã dùng lúc …`. `Đã vào` tăng đúng 4 khách, lượt quét lại không cộng thêm. Tra cứu vé của khách hiện `Đã soát` ở cả 2 ghế.
+    - Đơn 3 ghế tách vé: soát một vé lẻ rồi quét QR cả đơn ⇒ hợp lệ cho 2 ghế còn lại, quét lần nữa ⇒ đã dùng.
+  - Ca biên:
+    - Tắt bán online: trang khách hiện trang tạm ngưng, giữ ghế online bị `ONLINE_SALES_PAUSED`, quầy vẫn bán được. Đã bật lại.
+    - Hải Đăng: `--brand` `#d93b0c` ở quầy (nền sáng) và soát vé (nền tối), nút chính `rgb(217, 59, 12)`. Bán 2 vé, soát một vé hợp lệ; vé Mây Xanh ở cửa Hải Đăng ⇒ `Vé không thuộc rạp này` (QR và nhập tay).
+    - Thu tiền khi access token hết hạn: server từ chối token hết hạn thật sau 16 phút, 401 giả một lần, và token hết hạn theo đồng hồ máy ⇒ cả ba tự làm mới, đơn tạo đúng một lần, in một lần.
+    - Hết phiên thật (refresh token bị thu hồi) khi đang giữ ghế, và đúng lúc bấm Xác nhận: hộp thoại hết phiên, không tạo đơn; đăng nhập lại về đúng suất, ghế còn trong giỏ (ca đang giữ ghế đã bán tiếp được).
+    - Dừng `realtime-gateway`: dải `Đang kết nối lại…`, không chọn được ghế mới bằng chuột hay bàn phím, ghế đã giữ vẫn thu tiền và in được. Bật lại ⇒ tự nối, sơ đồ đúng.
+    - Tải lại trang quầy: giỏ còn ghế ⇒ ghế và đồng hồ còn nguyên, ô Khách đưa trống; đang chờ phản hồi thu tiền ⇒ hiện lại đúng đơn, không tự in; đang ở màn đã thanh toán ⇒ đơn còn (không hiện lại tiền thối), không tự in, `In lại` được, kể cả khi lệnh in vừa lỗi hoặc đã hết suất bán; bấm Đơn mới, chọn ghế mới, đổi suất, đổi cụm hoặc đăng xuất thì thôi.
+    - Kéo một vùng mà một ghế vừa mất: báo đúng ghế đó, giữ các ghế còn lại.
+    - Quản lý cụm đi quầy ⇄ soát vé: ghế được nhả khi rời quầy, đơn vừa thu còn khi quay lại, theme đổi tối/sáng đúng. Thu ngân mở `/soat-ve`, người soát vé mở `/quay` ⇒ trang không có quyền.
+    - Suất sau 0 giờ: từ 20:00 hiện ở quầy và soát vé kèm `ngày mai`, bán và soát được trước nửa đêm; vé in đúng ngày của suất.
+    - Quét QR rồi nhập tay (hoặc ngược lại) cùng một vé: nhắc `Vé này vừa quét xong`, không chuyển đỏ; mất phản hồi ở lần trước ⇒ có câu giải thích.
+  - Dùng giả: camera (canvas phát ảnh QR thật, `jsqr` giải mã thật), `window.print`.
+  - Console: chỉ có 401, 409 cố ý và lỗi WebSocket trong lúc dừng `realtime-gateway`.
+  - Quyết định của bước 5 (chốt 22/12):
+    1. Kéo màn Đăng nhập từ bước 6 lên bước 5; khung thanh bên, Tổng quan và đổi mật khẩu vẫn ở bước 6.
+    2. Quầy giữ tối đa 20 ghế mỗi đơn (`max(20, mức của rạp)`), online giữ mức của rạp.
+    3. Bỏ `Quầy 2`, `Cửa 1` khỏi chữ vì backend không có quầy, cửa.
+    4. Mã vé là `<mã đơn>-<số thứ tự>`. Nhập tay nhận cả mã đơn (cả nhóm vào) lẫn mã vé (một ghế).
+    5. Đọc QR bằng `jsqr` 1.4.0, chỉ tải ở màn Soát vé. Chưa thử điện thoại thật (cần HTTPS trong mạng LAN).
+    6. Hủy vé, hoàn tiền tại quầy: không làm ở bước 5, quyết khi làm màn Đơn hàng (bước 6).
+  - Chênh lệch còn lại so với ảnh: các điểm "Khác nguồn" ghi ở ba mục trên; vé in của suất mở bán trước cinema-be 4b thiếu phân loại tuổi và định dạng.
+  - Minor để sau:
+    - Tab khác đăng nhập bằng người khác thì tab này tự đổi sang người đó ở lần làm mới token kế tiếp, danh sách cụm vẫn của người cũ.
+    - Đang chưa rõ kết quả thu tiền mà người khác đăng nhập trên tab đó thì mất dấu đơn (không báo).
+    - Đăng xuất có thể chớp hộp thoại hết phiên; hết phiên đúng lúc bấm Xác nhận thì vừa có hộp thoại vừa có toast cùng câu.
+    - Hết phiên rồi đăng nhập lại ở Soát vé thì về suất gần giờ nhất, không giữ suất đã chọn.
+    - Đổi cụm đúng lúc đang kiểm vé có thể báo `Vé này vừa quét xong` dù chưa có kết quả.
+    - Nhiều yêu cầu cùng bị 401 mà về lệch nhau thì làm mới token thừa.
+    - Bán xong khi đang mất kết nối trực tiếp thì ghế vừa bán hiện `Quầy khác giữ` tới khi nối lại.
+  - Cần đổi `cinema-be` mới hết: mất phản hồi khi làm mới token (vd. F5 hai lần liền) thì phải đăng nhập lại; mất phản hồi khi vừa tạo lượt giữ ở quầy thì ghế bị giữ tới hết hạn 10 phút.
 
 ## Bước 6 — cinema-admin (1440)
 - [ ] Khung chung: thanh bên theo vai trò, thanh trên
