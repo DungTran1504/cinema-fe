@@ -5,7 +5,8 @@ import { provideRouter, Router, withComponentInputBinding } from '@angular/route
 import { RouterTestingHarness } from '@angular/router/testing';
 import { AUTH_SESSION, staffAuthInterceptor, StaffRole } from '@cinema/api-client';
 import { routes } from '../app.routes';
-import { AUTH, CINEMAS_URL, flushRap, flushStart, KEY, settle, TENANT_URL, tokens } from './session.fixture';
+import { FakeResizeObserver } from '../shared/resize-observer.fixture';
+import { AUTH, CINEMAS_URL, flushRap, flushStart, KEY, settle, TENANT, TENANT_URL, tokens } from './session.fixture';
 import { SessionStore } from './session.store';
 import { homeOf, internalPath } from './staff.guard';
 
@@ -65,6 +66,7 @@ describe('staffGuard', () => {
   beforeEach(() => {
     localStorage.clear();
     sessionStorage.clear();
+    FakeResizeObserver.install(); // màn quầy đo khung sơ đồ
   });
   afterEach(() => document.documentElement.removeAttribute('style'));
 
@@ -85,7 +87,7 @@ describe('staffGuard', () => {
     await settle();
     const r = ctrl.match((q) => [TENANT_URL, CINEMAS_URL].includes(q.url));
     expect(r.map((q) => q.request.headers.get('Authorization'))).toEqual(['Bearer A2', 'Bearer A2']);
-    r[0].flush({});
+    r[0].flush(TENANT);
     r[1].flush([]);
     await nav;
     expect(router.url).toBe('/quay');

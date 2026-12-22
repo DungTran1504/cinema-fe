@@ -1,0 +1,17 @@
+/* Phần viết thẳng trong d3-Pos.dc.html; bố cục chung ở styles/pos.css. */
+.pos { --pos-h: 100dvh; }
+.pos-clock { font-weight: 700; }
+.pos-user { gap: 10px; }
+.pos-user__name { display: flex; flex-direction: column; line-height: 18px; }
+.pos-day { padding: 10px 20px 2px; }
+.pos-skel { display: flex; flex-direction: column; gap: var(--space-2); padding: var(--space-2); }
+.pos-showhead__meta { font-size: 14px; }
+.pos-legends { gap: 6px; }
+.pos-hint .ad-row { gap: 6px; }
+.pos-free { font-weight: 700; color: var(--ink); }
+.pos-carthead__text { display: flex; flex-direction: column; flex: 1; min-width: 0; }
+.pos-total span { font-weight: 600; }
+/* Khung xương nằm thẳng trên nền cột giữa, trùng màu nền thì không thấy. */
+.pos-center > cb-skeleton { --surface-sunken: var(--surface-raised); }
+/* Màn quá thấp thì sơ đồ giữ 320px và cuộn trong khung. */
+.pos-map { overflow: auto; }

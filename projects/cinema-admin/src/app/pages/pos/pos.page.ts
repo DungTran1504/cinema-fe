@@ -1,0 +1,441 @@
+import { ChangeDetectionStrategy, Component, computed, DestroyRef, effect, ElementRef, inject, input, linkedSignal, signal, untracked, viewChild } from '@angular/core';
+import { ActivatedRoute, Router, RouterLink } from '@angular/router';
+import { Availability, BookingApi, createLoader, LoadState, OrderView, SeatMapSnapshot, ServerClock, StaffRole } from '@cinema/api-client';
+import { SeatFeed, SeatsLive, SeatSocket } from '@cinema/realtime';
+import {
+  HoldTimerComponent,
+  liveFromSnapshot,
+  roomFromSnapshot,
+  SEAT_TYPES,
+  SeatData,
+  SeatLegendComponent,
+  SeatMapComponent,
+  seatState,
+  shownConnection,
+  toSeatType,
+} from '@cinema/seat-map';
+import {
+  ActionsSlotDirective,
+  AgeRatingComponent,
+  ButtonComponent,
+  CinemaLogoComponent,
+  DialogComponent,
+  EmptyStateComponent,
+  ErrorStateComponent,
+  FieldComponent,
+  FieldInputDirective,
+  FieldSuffixDirective,
+  formatDayLabel,
+  formatLabel,
+  formatTime,
+  IconDirective,
+  initials,
+  OccupancyBarComponent,
+  SkeletonComponent,
+  ToastService,
+  VndPipe,
+} from '@cinema/ui';
+import { firstValueFrom } from 'rxjs';
+import { RapStore } from '../../core/rap.store';
+import { SessionStore } from '../../core/session.store';
+import { CHECKERS } from '../../core/staff.guard';
+import { DayShow, DayShowsLoader } from '../../shared/day-shows';
+import { pollWhileVisible } from '../../shared/poll';
+import { CounterCart } from './counter-cart';
+import { COUNTER_MAX_SEATS, PosShow, posShows, UNSURE_TEXT } from './pos.model';
+
+const MINUTE = 60_000;
+const OCCUPANCY_MS = 15_000;
+const DAY_MS = 5 * MINUTE;
+/** Chưa có snapshot WebSocket thì 5 giây đầu vẫn coi là "Trực tiếp". */
+const GRACE_MS = 5000;
+/** Phần khung .pos-map chừa quanh sơ đồ, và chiều cao tối thiểu của sơ đồ. */
+const MAP_GAP = 28;
+const MAP_MIN = 320;
+
+const ROLE_NAMES: [StaffRole, string][] = [
+  ['TENANT_OWNER', 'Chủ rạp'],
+  ['CINEMA_MANAGER', 'Quản lý cụm'],
+  ['CASHIER', 'Thu ngân'],
+];
+
+interface Occupancy {
+  sold: number;
+  held: number;
+  total: number;
+}
+
+interface Day {
+  cinemaId: string;
+  list: DayShow[];
+}
+
+/** Bán tại quầy: suất hôm nay · sơ đồ ghế trực tiếp · giỏ. */
+@Component({
+  selector: 'app-pos-page',
+  changeDetection: ChangeDetectionStrategy.OnPush,
+  providers: [CounterCart],
+  imports: [
+    RouterLink,
+    ActionsSlotDirective,
+    AgeRatingComponent,
+    ButtonComponent,
+    CinemaLogoComponent,
+    DialogComponent,
+    EmptyStateComponent,
+    ErrorStateComponent,
+    FieldComponent,
+    FieldInputDirective,
+    FieldSuffixDirective,
+    HoldTimerComponent,
+    IconDirective,
+    OccupancyBarComponent,
+    SeatLegendComponent,
+    SeatMapComponent,
+    SkeletonComponent,
+    VndPipe,
+  ],
+  templateUrl: './pos.page.html',
+  styleUrl: './pos.page.css',
+})
+export class PosPage {
+  /** Query ?suat=. */
+  readonly suat = input<string>();
+
+  private readonly booking = inject(BookingApi);
+  private readonly clock = inject(ServerClock);
+  private readonly days = inject(DayShowsLoader);
+  private readonly rap = inject(RapStore);
+  private readonly route = inject(ActivatedRoute);
+  private readonly router = inject(Router);
+  private readonly session = inject(SessionStore);
+  private readonly socket = inject(SeatSocket);
+  private readonly toast = inject(ToastService);
+  protected readonly cart = inject(CounterCart);
+
+  protected readonly maxSeats = COUNTER_MAX_SEATS;
+  protected readonly tenant = this.rap.tenant;
+  protected readonly cinemas = this.rap.cinemas;
+  protected readonly cinema = this.rap.cinema;
+  private readonly cinemaId = computed(() => this.cinema()?.id);
+
+  private readonly user = this.session.user;
+  protected readonly userName = computed(() => this.user()?.name ?? '');
+  protected readonly avatar = computed(() => initials(this.userName()));
+  protected readonly roleName = computed(() => ROLE_NAMES.find(([r]) => this.user()?.roles.includes(r))?.[1] ?? '');
+  protected readonly canCheck = computed(() => !!this.user()?.roles.some((r) => CHECKERS.includes(r)));
+  protected readonly loggingOut = signal(false);
+
+  /** Giờ server, chẵn phút. */
+  private readonly now = signal(this.minute());
+  protected readonly clockText = computed(() => {
+    const d = new Date(this.now());
+    return `${formatTime(d)} · ${formatDayLabel(d).full}`;
+  });
+
+  // Suất hôm nay
+  private readonly dayL = createLoader<Day>();
+  /** Tải lại định kỳ hoặc lỗi thì vẫn hiện danh sách cũ. */
+  private readonly day = linkedSignal<LoadState<Day>, Day | undefined>({
+    source: () => this.dayL.state(),
+    computation: (s, prev) => (s.status === 'ready' ? s.value : prev?.value),
+  });
+  private readonly list = computed<DayShow[] | undefined>(() => {
+    const id = this.cinemaId();
+    if (!id) return [];
+    const d = this.day();
+    return d?.cinemaId === id ? d.list : undefined;
+  });
+  private readonly onSale = computed(() => {
+    const list = this.list();
+    return list && posShows(list, this.now(), '');
+  });
+  protected readonly listState = computed(() => {
+    if (this.list()) return { kind: 'ready' as const };
+    const s = this.dayL.state();
+    return s.status === 'error' ? { kind: 'error' as const, offline: s.error.code === 'NETWORK' } : { kind: 'loading' as const };
+  });
+
+  /** Suất đang mở. */
+  protected readonly show = signal<DayShow | undefined>(undefined);
+  private readonly showId = computed(() => this.show()?.id);
+  /** Đơn đã thu tiền, tìm thấy khi mở lại trang. */
+  protected readonly paid = signal<OrderView | null>(null);
+  /** Còn việc dở ở suất đang mở: không tự chuyển suất dù suất đã đóng bán. */
+  private readonly keep = computed(() => this.cart.mine().size > 0 || this.cart.locked() || !!this.paid());
+
+  protected readonly query = signal('');
+  private readonly shows = computed(() => {
+    const list = this.list() ?? [];
+    const cur = this.show();
+    if (!cur || !this.keep()) return posShows(list, this.now(), this.query());
+    const kept = { ...cur, closeMs: Infinity };
+    const all = list.some((s) => s.id === cur.id) ? list.map((s) => (s.id === cur.id ? kept : s)) : [...list, kept].sort((a, b) => a.startMs - b.startMs);
+    return posShows(all, this.now(), this.query());
+  });
+  private readonly occupancy = signal<ReadonlyMap<string, Occupancy>>(new Map());
+  protected readonly rows = computed(() => {
+    const [id, live, occ] = [this.showId(), this.live(), this.occupancy()];
+    return this.shows().map((s) => ({ ...s, on: s.id === id, occ: (s.id === id && live) || occ.get(s.id) }));
+  });
+
+  // Sơ đồ
+  private readonly seatsL = createLoader<SeatMapSnapshot>();
+  private readonly feed = signal<SeatFeed | undefined>(undefined);
+  private readonly graceOver = signal(false);
+  private graceTimer?: ReturnType<typeof setTimeout>;
+  /** Nối lại: đã từng trực tiếp rồi rớt. */
+  private wasLive = false;
+  private dropped = false;
+  private readonly mapBox = viewChild.required<ElementRef<HTMLElement>>('mapBox');
+  protected readonly mapHeight = signal(MAP_MIN);
+
+  private readonly rest = computed(() => {
+    const s = this.seatsL.state();
+    return s.status === 'ready' ? s.value : undefined;
+  });
+  private readonly snap = computed(() => (this.show() ? (this.feed()?.snapshot() ?? this.rest()) : undefined));
+  protected readonly room = computed(() => {
+    const s = this.snap();
+    return s && roomFromSnapshot(s);
+  });
+  private readonly base = computed<SeatsLive>(() => {
+    const f = this.feed();
+    if (f?.snapshot()) return f.seats();
+    const r = this.rest();
+    return r ? liveFromSnapshot(r) : {};
+  });
+  protected readonly state = computed(() => seatState(this.base(), this.cart.mine(), this.cart.taken()));
+  protected readonly connection = computed(() => {
+    const f = this.feed();
+    return f ? shownConnection(f.connection(), !!f.snapshot(), this.graceOver()) : 'live';
+  });
+  protected readonly seatsError = computed(() => {
+    const s = this.seatsL.state();
+    return s.status === 'error' ? { offline: s.error.code === 'NETWORK' } : undefined;
+  });
+  /** Đếm như availability của server: ghế trong giỏ là đang giữ, bỏ ghế không bán. */
+  protected readonly live = computed(() => {
+    if (!this.snap()) return undefined;
+    const count = { available: 0, mine: 0, held: 0, sold: 0, blocked: 0 };
+    for (const s of Object.values(this.state())) count[typeof s === 'string' ? s : s.status]++;
+    const [free, held, sold] = [count.available, count.held + count.mine, count.sold];
+    return { free, held, sold, total: free + held + sold };
+  });
+  protected readonly showMeta = computed(() => {
+    const s = this.show();
+    return s ? `${s.room} · ${s.time} – ${s.endTime} · ${formatLabel(s.format, s.language, ' ')}` : '';
+  });
+
+  // Giỏ
+  protected readonly lines = computed(() => {
+    const mine = this.cart.mine();
+    return (this.snap()?.seats ?? [])
+      .filter((s) => mine.has(s.seatId))
+      .sort((a, b) => a.row - b.row || a.col - b.col)
+      .map((s) => ({ id: s.seatId, label: s.label, type: SEAT_TYPES[toSeatType(s.type)], price: s.price }));
+  });
+  protected readonly total = computed(() => this.lines().reduce((n, l) => n + l.price, 0));
+  protected readonly countText = computed(() => (this.lines().length ? `${this.lines().length} ghế đã chọn` : 'Chưa có ghế'));
+
+  /** Số lần tự ghi địa chỉ chưa xong. */
+  private writing = 0;
+  private asked = 0;
+  private shown = 0;
+
+  constructor() {
+    const stops = [pollWhileVisible(() => void this.loadOccupancy(), OCCUPANCY_MS), pollWhileVisible(() => this.loadDay(), DAY_MS)];
+    const tick = setInterval(() => this.now.set(this.minute()), 1000);
+    inject(DestroyRef).onDestroy(() => {
+      stops.forEach((stop) => stop());
+      clearInterval(tick);
+      this.closeFeed();
+      // Hết phiên thì giữ bản lưu để đăng nhập lại còn thấy ghế.
+      if (this.session.state() === 'in') this.cart.leave();
+    });
+
+    effect(() => {
+      if (this.cinemaId()) untracked(() => this.loadDay());
+    });
+    effect(() => {
+      const open = this.onSale();
+      const keep = this.keep();
+      if (open) untracked(() => this.follow(open, keep));
+    });
+    const ids = computed(() => this.onSale()?.map((s) => s.id).join() ?? '');
+    effect(() => {
+      if (ids()) untracked(() => void this.loadOccupancy());
+    });
+    effect(() => {
+      const id = this.suat();
+      untracked(() => this.onAddress(id));
+    });
+    // Suất bị hủy hoặc đóng bán sớm hơn đồng hồ của trang.
+    const closed = computed(() => this.cart.salesClosed() || (this.snap()?.salesStatus ?? 'ON_SALE') !== 'ON_SALE');
+    effect(() => {
+      if (closed()) untracked(() => this.loadDay());
+    });
+    effect(() => {
+      const order = this.cart.recovered();
+      if (order) untracked(() => this.paid.set(order));
+    });
+    // Ghế 409: realtime đã báo không còn trống thì thôi giữ trong taken, lần về AVAILABLE sau hiện đúng.
+    effect(() => {
+      const base = this.base();
+      const seen = [...this.cart.taken()].filter((id) => base[id] && base[id].status !== 'AVAILABLE');
+      if (seen.length) untracked(() => this.cart.forgetTaken(seen));
+    });
+    effect(() => {
+      const live = !!this.feed()?.snapshot() && this.connection() === 'live';
+      untracked(() => {
+        if (!live) {
+          this.dropped ||= this.wasLive;
+          return;
+        }
+        if (this.dropped) this.toast.show({ tone: 'success', message: 'Đã cập nhật sơ đồ ghế' });
+        this.wasLive = true;
+        this.dropped = false;
+      });
+    });
+    effect((onCleanup) => {
+      const ro = new ResizeObserver(([e]) => this.mapHeight.set(Math.max(MAP_MIN, Math.floor(e.contentRect.height) - MAP_GAP)));
+      ro.observe(this.mapBox().nativeElement);
+      onCleanup(() => ro.disconnect());
+    });
+  }
+
+  protected pickShow(s: PosShow): void {
+    if (s.id !== this.showId() && !this.blocked()) this.open(s);
+  }
+
+  protected pickCinema(sel: HTMLSelectElement): void {
+    const cur = this.cinemaId() ?? '';
+    if (sel.value === cur) return;
+    if (this.blocked()) {
+      sel.value = cur;
+      return;
+    }
+    this.open(undefined);
+    this.rap.selectCinema(sel.value);
+  }
+
+  protected async logout(): Promise<void> {
+    if (this.blocked()) return;
+    this.loggingOut.set(true);
+    // Nhả ghế trước: đăng xuất rồi thì không còn token để gọi.
+    await this.cart.clear();
+    void this.session.logout();
+    await this.router.navigateByUrl('/dang-nhap');
+  }
+
+  protected onToggle(e: { seat: SeatData; on: boolean }): void {
+    if (e.on) this.onSelect([e.seat]);
+    else void this.cart.unselect(e.seat.id);
+  }
+
+  protected onSelect(seats: SeatData[]): void {
+    this.paid.set(null);
+    void this.cart.select(seats.map((s) => ({ id: s.id, label: s.label })));
+  }
+
+  protected onLimit(): void {
+    this.toast.show({ tone: 'warning', message: `Bạn chỉ chọn được tối đa ${COUNTER_MAX_SEATS} ghế mỗi lượt` });
+  }
+
+  protected loadDay(): void {
+    const cinemaId = this.cinemaId();
+    if (cinemaId) void this.dayL.run(async () => ({ cinemaId, list: await this.days.load(cinemaId, this.serverNow()) }));
+  }
+
+  protected loadSeats(): void {
+    const id = this.showId();
+    if (id) void this.seatsL.run(() => firstValueFrom(this.booking.seats(id)));
+  }
+
+  protected paidSeats(o: OrderView): string {
+    return o.seats.map((s) => s.label).join(', ');
+  }
+
+  private serverNow(): number {
+    return Date.now() + this.clock.offsetMs;
+  }
+
+  private minute(): number {
+    return Math.floor(this.serverNow() / MINUTE) * MINUTE;
+  }
+
+  /** Đang thu tiền hoặc chưa rõ kết quả thì không rời suất được. */
+  private blocked(): boolean {
+    if (!this.cart.locked()) return false;
+    this.toast.show({ tone: 'warning', message: this.cart.unsure() ? UNSURE_TEXT : 'Đang thu tiền, bạn chờ một chút nhé.' });
+    return true;
+  }
+
+  /** Mở một suất với giỏ mới; undefined: không còn suất nào hoặc đang đổi cụm. */
+  private open(show: DayShow | undefined): void {
+    this.cart.leave();
+    this.closeFeed();
+    this.paid.set(null);
+    this.show.set(show);
+    if (!show) return;
+    const feed = this.socket.watch(show.id);
+    this.feed.set(feed);
+    this.graceTimer = setTimeout(() => this.graceOver.set(true), GRACE_MS);
+    void this.cart.init(show.id, () => feed.resync()).then((order) => order && this.paid.set(order));
+    this.loadSeats();
+    void this.writeAddress();
+  }
+
+  private closeFeed(): void {
+    clearTimeout(this.graceTimer);
+    this.feed()?.close();
+    this.feed.set(undefined);
+    this.graceOver.set(false);
+    this.wasLive = this.dropped = false;
+  }
+
+  /** Danh sách hoặc giờ vừa đổi: suất đang mở hết bán mà không còn việc dở thì sang suất khác. */
+  private follow(open: PosShow[], keep: boolean): void {
+    const cur = this.show();
+    const fresh = this.list()?.find((s) => s.id === cur?.id);
+    if (fresh) this.show.set(fresh);
+    if (cur && (keep || open.some((s) => s.id === cur.id))) return;
+    if (cur) this.toast.show({ tone: 'info', message: `Suất ${cur.time} đã ngừng bán` });
+    const asked = cur ? undefined : open.find((s) => s.id === this.suat());
+    const next = asked ?? open.find((s) => s.soon) ?? open.at(0);
+    if (cur || next) this.open(next);
+  }
+
+  /** ?suat= đổi từ ngoài (Quay lại, Tiến, gõ địa chỉ). Không mở được suất đó thì trả địa chỉ về suất đang mở. */
+  private onAddress(id: string | undefined): void {
+    if (!this.show() || id === this.showId()) return;
+    const asked = this.onSale()?.find((s) => s.id === id);
+    if (asked && !this.blocked()) this.open(asked);
+    else void this.writeAddress();
+  }
+
+  /** Đang rời trang thì thôi, để không hủy lượt chuyển trang đó. */
+  private async writeAddress(): Promise<void> {
+    const suat = this.showId();
+    if (!this.writing && (suat === this.suat() || this.router.currentNavigation())) return;
+    this.writing++;
+    try {
+      await this.router.navigate([], { relativeTo: this.route, queryParams: { suat }, replaceUrl: true });
+    } finally {
+      this.writing--;
+    }
+  }
+
+  /** Phản hồi về lộn thứ tự thì chỉ nhận cái mới nhất; lỗi thì giữ số cũ. */
+  private async loadOccupancy(): Promise<void> {
+    const ids = this.onSale()?.map((s) => s.id);
+    if (!ids?.length) return;
+    const my = ++this.asked;
+    const list = await firstValueFrom(this.booking.availability(ids)).catch(() => undefined);
+    if (!list || my < this.shown) return;
+    this.shown = my;
+    this.occupancy.set(new Map(list.map((a) => [a.showtimeId, toOccupancy(a)])));
+  }
+}
+
+const toOccupancy = (a: Availability): Occupancy => ({ sold: a.sold ?? a.total - a.available, held: a.held ?? 0, total: a.total });

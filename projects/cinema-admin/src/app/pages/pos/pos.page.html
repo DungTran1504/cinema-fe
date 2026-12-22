@@ -1,0 +1,190 @@
+<!-- Không đặt data-theme trên .pos: đặt lại sẽ ghi đè màu rạp của applyBrand. -->
+<div class="pos">
+  <header class="pos-top">
+    @if (tenant(); as t) {
+      <cb-cinema-logo [name]="t.name" [src]="t.logoUrl" [sub]="cinema()?.name" size="sm" />
+    }
+    <span class="ad-spacer"></span>
+    @if (cinemas().length > 1) {
+      <cb-select size="sm">
+        <select #sel cbInput aria-label="Cụm rạp" (change)="pickCinema(sel)">
+          @for (c of cinemas(); track c.id) {
+            <option [value]="c.id" [selected]="c.id === cinema()?.id">{{ c.name }}</option>
+          }
+        </select>
+      </cb-select>
+    }
+    <span class="ad-num pos-clock">{{ clockText() }}</span>
+    <span class="pos-top__sep" aria-hidden="true"></span>
+    <span class="ad-row pos-user">
+      <span class="ad-avatar" aria-hidden="true">{{ avatar() }}</span>
+      <span class="pos-user__name"><b>{{ userName() }}</b><span class="ad-cap">{{ roleName() }}</span></span>
+    </span>
+    @if (canCheck()) {
+      <a class="ad-iconbtn" routerLink="/soat-ve" aria-label="Soát vé"><svg cbIcon name="scan-line" [size]="18"></svg></a>
+    }
+    <button type="button" class="ad-iconbtn" aria-label="Đăng xuất" [disabled]="loggingOut()" (click)="logout()">
+      <svg cbIcon name="log-out" [size]="18"></svg>
+    </button>
+  </header>
+  <div class="pos-body">
+    <nav class="pos-left" aria-label="Suất chiếu hôm nay" [attr.aria-busy]="listState().kind === 'loading' || null">
+      <div class="pos-search">
+        <cb-text-field size="lg" prefixIcon="search">
+          <input #q cbInput type="text" aria-label="Tìm suất chiếu" placeholder="Tìm phim hoặc giờ…" autocomplete="off" [value]="query()" (input)="query.set(q.value)" />
+          <span cbSuffix class="ad-kbd">F2</span>
+        </cb-text-field>
+      </div>
+      <div class="ad-row pos-day">
+        <span class="ad-micro">Hôm nay · sắp chiếu trước</span>
+      </div>
+      @switch (listState().kind) {
+        @case ('loading') {
+          <div class="pos-skel">
+            @for (i of [0, 1, 2, 3, 4]; track i) {
+              <cb-skeleton shape="rect" width="100%" height="88px" radius="var(--radius-md)" />
+            }
+          </div>
+        }
+        @case ('error') {
+          <cb-error-state [kind]="listState().offline ? 'offline' : 'error'" [compact]="true" [showRetry]="true" (retry)="loadDay()" />
+        }
+        @default {
+          @if (rows().length) {
+            <ul class="pos-shows">
+              @for (s of rows(); track s.id) {
+                <li>
+                  <button type="button" class="pos-show" [class.pos-show--soon]="s.soon" [attr.aria-pressed]="s.on" (click)="pickShow(s)">
+                    <span class="pos-show__time">{{ s.time }}</span>
+                    <span class="pos-show__title"><span>{{ s.title }}</span></span>
+                    <span class="pos-show__meta"><cb-age-rating [rating]="s.rating" [tooltip]="false" /> {{ s.meta }}</span>
+                    <span class="pos-show__occ">
+                      @if (s.occ; as o) {
+                        <cb-occupancy-bar [sold]="o.sold" [held]="o.held" [capacity]="o.total" />
+                      } @else {
+                        <cb-skeleton shape="rect" width="100%" height="8px" radius="var(--radius-full)" />
+                      }
+                    </span>
+                  </button>
+                </li>
+              }
+            </ul>
+          } @else if (query().trim()) {
+            <cb-empty-state icon="search" title="Không có suất nào khớp" [compact]="true" />
+          } @else {
+            <cb-empty-state icon="calendar-clock" title="Hôm nay không còn suất đang bán" [compact]="true" />
+          }
+        }
+      }
+    </nav>
+    <main class="pos-center" [attr.aria-busy]="listState().kind === 'loading' || null">
+      @if (show(); as s) {
+        <div class="pos-showhead">
+          <h1>{{ s.title }}</h1>
+          <cb-age-rating [rating]="s.rating" size="lg" />
+          <span class="ad-cap pos-showhead__meta">{{ showMeta() }}</span>
+        </div>
+        <div class="ad-col pos-legends">
+          <cb-seat-legend [prices]="s.prices" [states]="['available']" mode="cashier" />
+          <cb-seat-legend [types]="[]" [states]="['mine', 'held', 'sold', 'blocked']" mode="cashier" />
+        </div>
+      } @else if (listState().kind === 'loading') {
+        <cb-skeleton shape="rect" width="60%" height="28px" radius="var(--radius-sm)" />
+        <cb-skeleton shape="rect" width="80%" height="44px" radius="var(--radius-sm)" />
+      }
+      <div #mapBox class="pos-map">
+        @if (show(); as s) {
+          @if (room(); as r) {
+            <cb-seat-map
+              mode="cashier"
+              [room]="r"
+              [state]="state()"
+              [prices]="s.prices"
+              [connection]="connection()"
+              [maxSeats]="maxSeats"
+              [legend]="false"
+              [height]="mapHeight()"
+              [shake]="cart.shake()"
+              [label]="'Sơ đồ ghế ' + s.room + ', suất ' + s.time"
+              (toggle)="onToggle($event)"
+              (selectMany)="onSelect($event)"
+              (limit)="onLimit()"
+            />
+          } @else if (seatsError(); as e) {
+            <cb-error-state [kind]="e.offline ? 'offline' : 'error'" [showRetry]="true" (retry)="loadSeats()" />
+          } @else {
+            <cb-skeleton shape="rect" width="100%" [height]="mapHeight() + 'px'" radius="var(--radius-md)" />
+          }
+        } @else if (listState().kind === 'loading') {
+          <cb-skeleton shape="rect" width="100%" [height]="mapHeight() + 'px'" radius="var(--radius-md)" />
+        }
+      </div>
+      <div class="pos-hint">
+        <span class="ad-row"><svg cbIcon name="mouse-pointer-2" [size]="16"></svg>Bấm ghế hoặc kéo chuột để chọn cả vùng</span>
+        <span class="ad-row"><span class="ad-kbd">F2</span>Tìm suất</span>
+        <span class="ad-row"><span class="ad-kbd">Esc</span>Bỏ chọn</span>
+        <span class="ad-spacer"></span>
+        @if (live(); as l) {
+          <span class="ad-num pos-free">Còn {{ l.free }} / {{ l.total }} ghế</span>
+        }
+      </div>
+    </main>
+    <aside class="pos-cart" aria-label="Giỏ">
+      <div class="pos-carthead">
+        <div class="pos-carthead__text">
+          <span class="ad-micro">Đơn mới</span>
+          <h2>{{ countText() }}</h2>
+        </div>
+        @if (lines().length && cart.expiresAt(); as at) {
+          <cb-hold-timer [expiresAt]="at" (expire)="cart.expire()" />
+        }
+      </div>
+      <div class="pos-cartbody">
+        @if (paid(); as o) {
+          <div class="ad-banner ad-banner--success" role="status">
+            <svg cbIcon name="circle-check" [size]="20"></svg>
+            <span><b>Đơn {{ o.code }} đã thanh toán</b> · ghế {{ paidSeats(o) }}. Không cần thu tiền lại.</span>
+          </div>
+        }
+        @if (lines().length) {
+          <ul class="pos-lines">
+            @for (l of lines(); track l.id) {
+              <li class="pos-line">
+                <span class="pos-line__seat">{{ l.label }}</span>
+                <span class="pos-line__type">{{ l.type }}</span>
+                <span class="pos-line__price">{{ l.price | vnd }}</span>
+                <button type="button" class="pos-x" [attr.aria-label]="'Bỏ ghế ' + l.label" [disabled]="cart.locked()" (click)="cart.unselect(l.id)">
+                  <svg cbIcon name="x" [size]="18"></svg>
+                </button>
+              </li>
+            }
+          </ul>
+          <div class="pos-total"><span>Tổng tiền</span><b>{{ total() | vnd }}</b></div>
+        } @else if (listState().kind === 'loading') {
+          <cb-skeleton shape="rect" width="100%" height="44px" radius="var(--radius-sm)" />
+          <cb-skeleton shape="rect" width="100%" height="44px" radius="var(--radius-sm)" />
+        } @else {
+          <cb-empty-state
+            icon="armchair"
+            title="Chưa chọn ghế"
+            description="Bấm ghế trên sơ đồ, hoặc kéo chuột để chọn nhiều ghế liền nhau."
+            [compact]="true"
+          />
+        }
+      </div>
+      <div class="pos-foot">
+        <button cbButton variant="ghost" [block]="true" shortcut="Esc" [disabled]="!lines().length || cart.locked()" (click)="cart.clear()">Bỏ chọn tất cả</button>
+      </div>
+    </aside>
+  </div>
+</div>
+
+<cb-dialog
+  [open]="cart.expired()"
+  tone="warning"
+  [dismissible]="false"
+  title="Hết thời gian giữ ghế"
+  description="Ghế bạn chọn đã được nhả. Bạn chọn lại ghế nhé."
+>
+  <button cbButton cbActions variant="primary" (click)="cart.clear()">Chọn lại</button>
+</cb-dialog>

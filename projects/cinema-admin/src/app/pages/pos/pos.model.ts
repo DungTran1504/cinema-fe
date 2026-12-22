@@ -6,6 +6,12 @@ const MINUTE = 60_000;
 const SOON_MINUTES = 60;
 const MAX_MONEY_DIGITS = 9;
 
+/** Mức của backend cho mỗi lượt giữ ở quầy. */
+export const COUNTER_MAX_SEATS = 20;
+
+/** Đã gửi thu tiền mà không nhận được phản hồi. */
+export const UNSURE_TEXT = 'Chưa biết đơn đã ghi nhận hay chưa. Bấm Xác nhận lại để kiểm tra, đừng thu tiền lần hai.';
+
 /** Tờ tiền bấm nhanh ở ô Khách đưa. */
 export const QUICK = [100_000, 200_000, 500_000];
 
