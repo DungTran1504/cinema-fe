@@ -622,6 +622,28 @@ describe('GatePage: soát vé', () => {
     expect(await scan('T.2')).toHaveLength(1);
   });
 
+  it('nhập tay hợp lệ rồi camera đọc được chính vé đó: không phủ đỏ, không phát tiếng lỗi, không thêm lượt', async () => {
+    const { $, $$, click, type, scan, checkCalls, feedback, settle, boot, button } = await setup();
+    await boot();
+    vi.useFakeTimers({ toFake: ['Date', 'setTimeout', 'clearTimeout'], shouldAdvanceTime: true });
+    await click('Nhập mã tay');
+    await type('9PUUA8UA-1');
+    button('Kiểm tra vé')!.click();
+    await settle();
+    checkCalls()[0].flush(result());
+    await settle();
+    expect($('.gt-result--ok')).not.toBeNull();
+    vi.advanceTimersByTime(1500);
+    await settle();
+    const [again] = await scan('T.1');
+    again.flush(result({ result: 'ALREADY_USED', usedAt: NOW }));
+    await settle();
+    expect($('.gt-result')).toBeNull();
+    expect(text($('.gt-cam__hint'))).toContain('Vé này vừa quét xong');
+    expect($$('.gt-item')).toHaveLength(1);
+    expect(feedback.play.mock.calls).toEqual([[true]]);
+  });
+
   it('nhập tay bị mất mạng: báo lỗi, mở lại bảng còn mã đã gõ', async () => {
     const { $, box, click, type, checkCalls, settle, boot } = await setup();
     await boot();

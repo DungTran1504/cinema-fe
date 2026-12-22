@@ -378,7 +378,7 @@ describe('GateSession: nhập tay', () => {
     expect([gate.phase(), gate.view()]).toEqual(['checking', null]);
     const typed = req();
     expect(typed.request.body).toEqual({ code: '9PUUA8UA-1', showtimeIds: ['s1'] });
-    await answer(usedAt(Date.now()), typed);
+    await answer({ ...usedAt(Date.now()), seatLabels: ['F9'], guests: 1 }, typed);
     expect([gate.view()?.ok, done.mock.calls.length, checked]).toEqual([false, 1, [true, false]]);
   });
 
@@ -423,6 +423,108 @@ describe('GateSession: nhập tay', () => {
     void gate.submitCode('9puua8ua 1');
     await answer(usedAt(at));
     expect(gate.view()!.sub).toContain(NOTE);
+  });
+});
+
+describe('GateSession: cùng một vé, quét và nhập tay', () => {
+  const CODE = '9PUUA8UA-1';
+  const other = { seatLabels: ['F9'], guests: 1 };
+  /** Hai cách đưa vé A: mã QR trước camera, hoặc mã in gõ tay. */
+  const [typed, scanned] = [(g: GateSession) => void g.submitCode(CODE), (g: GateSession) => g.seen(A)];
+  const WAYS = [['nhập tay', 'quét', typed, scanned], ['quét', 'nhập tay', scanned, typed]] as const;
+
+  it.each(WAYS)('%s hợp lệ rồi %s lại chính vé đó: báo vừa quét xong, không đỏ, không ghi lượt lỗi', async (_a, _b, one, two) => {
+    const { gate, answer, checked } = setup();
+    const at = Date.now();
+    one(gate);
+    await answer(OK);
+    await wait(1500);
+    two(gate);
+    await answer(usedAt(at));
+    expect([gate.phase(), gate.view(), gate.justSeen(), gate.problem()]).toEqual(['scanning', null, true, null]);
+    expect(gate.recent()).toEqual([{ ok: true, time: '19:24', text: 'Ghế F7, F8 · Phòng 3 · 2 khách' }]);
+    expect(checked).toEqual([true]);
+  });
+
+  it('camera đọc được vé vừa nhập tay thì mã còn trong khung cũng không bị gửi lại', async () => {
+    const { gate, answer, hold } = setup();
+    void gate.submitCode(CODE);
+    await answer(OK);
+    await wait(1500);
+    gate.seen(A);
+    await answer(usedAt(Date.now()));
+    await hold(A, 10_000);
+    expect([gate.phase(), gate.justSeen(), gate.recent().length]).toEqual(['scanning', true, 1]);
+  });
+
+  it('mã nhập tay của chính vé đang kiểm: chờ xong lượt quét rồi báo vừa quét xong', async () => {
+    const { gate, req, answer } = setup();
+    gate.seen(A);
+    const [scan, done] = [req(), vi.fn()];
+    void gate.submitCode(CODE).then(done);
+    await answer(OK, scan);
+    await wait(1500);
+    await answer(usedAt(Date.now()));
+    expect([gate.view(), gate.justSeen(), gate.recent().length, done.mock.calls.length]).toEqual([null, true, 1, 1]);
+  });
+
+  it('chỉ trong 4,5 giây từ lúc hợp lệ; sau đó là lượt đưa vé khác', async () => {
+    for (const [ms, ok] of [[4500, undefined], [4501, false]] as const) {
+      const { gate, answer } = setup();
+      const at = Date.now();
+      void gate.submitCode(CODE);
+      await answer(OK);
+      await wait(ms);
+      gate.seen(A);
+      await answer(usedAt(at));
+      expect(gate.view()?.ok, `${ms} ms`).toBe(ok);
+      TestBed.resetTestingModule();
+    }
+  });
+
+  it('vé khác của cùng đơn, đơn khác cùng ghế thì vẫn báo đã dùng', async () => {
+    for (const p of [other, { seatLabels: ['F7'], guests: 1 }, { orderCode: 'K2M4N6P8' }]) {
+      const { gate, answer, checked } = setup();
+      void gate.submitCode(CODE);
+      await answer(OK);
+      await wait(1500);
+      gate.seen(B);
+      await answer({ ...usedAt(Date.now() - 60_000), ...p });
+      expect([gate.view()?.ok, checked, gate.recent()[0].ok]).toEqual([false, [true, false], false]);
+      TestBed.resetTestingModule();
+    }
+  });
+
+  it('chưa có lượt hợp lệ nào trước đó thì vẫn báo đã dùng', async () => {
+    const { gate, answer } = setup();
+    void gate.submitCode(CODE);
+    await answer(usedAt(Date.now() - 60_000));
+    await wait(1500);
+    gate.seen(A);
+    await answer(usedAt(Date.now() - 61_500));
+    expect([gate.view()?.ok, gate.recent().length]).toEqual([false, 2]);
+  });
+
+  it.each(WAYS)('%s mất phản hồi rồi %s cùng vé: có lời giải thích', async (_a, _b, one, two) => {
+    const { gate, fail, answer } = setup();
+    const at = Date.now();
+    one(gate);
+    await wait(2000);
+    await fail(offline);
+    two(gate);
+    await answer(usedAt(at + 300));
+    expect(gate.view()).toMatchObject({ ok: false, main: 'Vé đã dùng lúc 19:24' });
+    expect(gate.view()!.sub).toContain(NOTE);
+  });
+
+  it('nhập tay vé đã dùng ngoài khoảng camera bị mất phản hồi thì không đổ cho mất mạng', async () => {
+    const { gate, fail, answer } = setup();
+    gate.seen(A);
+    await fail(offline);
+    void gate.submitCode(CODE);
+    await answer(usedAt(Date.now() - 6000));
+    expect(gate.view()).toMatchObject({ ok: false });
+    expect(gate.view()!.sub).not.toContain('mất mạng');
   });
 });
 
