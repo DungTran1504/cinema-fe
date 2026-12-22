@@ -201,7 +201,16 @@
 
 ## Bước 6 — cinema-admin (1440)
 - [ ] Khung chung: thanh bên theo vai trò, thanh trên
-- [ ] Đăng nhập
+- [x] Đăng nhập
+  - Làm sớm ở bước 5 vì Quầy và Soát vé cần tài khoản nhân viên. Đi kèm: phiên tự làm mới token, chặn trang theo vai trò, trang mất mạng / không có quyền, hộp thoại hết phiên.
+  - Khác nguồn `.dc.html`: bỏ `Quên mật khẩu?` (chưa có API, chưa có email); tên màn trong danh sách vai trò là chữ, không phải link; dưới 960px ẩn cột trái. Thêm dải báo lỗi phía trên ô Email (sai mật khẩu, bị khoá, mất mạng) vì nguồn không có.
+  - Chủ rạp và quản lý cụm tạm vào `/quay` tới khi có Tổng quan. Đổi mật khẩu tạm để bước 6.
+  - Kiểm bằng Playwright trên backend thật:
+    - 1440×900 so với `dang-nhap.png`: vị trí tiêu đề, ô, nút, hộp vai trò và hình ghế khớp. 1366×768 không cuộn; 320, 390, 959, 960px không tràn ngang.
+    - Hộp thoại so với `trang-thai.het-phien.png` (chỉ hộp thoại): khớp; Esc và bấm nền không đóng; đăng nhập lại về đúng `/quay?suat=…`.
+    - Hai tab làm mới token cùng lúc 10 lượt: 20 lần gọi, không lần nào bị từ chối. Đăng xuất giữa lúc đang làm mới: không vào lại, token về muộn bị thu hồi.
+    - Tương phản 17 phần tử chữ (thấp nhất 4,52:1), form khi báo lỗi và hộp thoại (4,59:1) đều đạt AA. Tab: Email → Mật khẩu → hiện mật khẩu → ghi nhớ → Đăng nhập, đều có vòng focus.
+  - Còn lại: tải lại trang đúng lúc đang làm mới token (vd. bấm F5 hai lần liền) thì phải đăng nhập lại, vì backend huỷ token cũ ngay khi cấp token mới; đăng nhập xong vẫn về đúng trang. Muốn hết phải cho token cũ thêm vài giây ở `cinema-be`.
 - [ ] Tổng quan
 - [ ] Lịch chiếu (+ tạo suất, trùng giờ, mở bán hàng loạt)
 - [ ] Phim (+ sửa)

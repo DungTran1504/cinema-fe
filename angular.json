@@ -108,6 +108,9 @@
             "styles": [
               "projects/ui/styles/tokens.css",
               "projects/ui/styles/bundle.css",
+              "projects/cinema-admin/src/styles/admin.css",
+              "projects/cinema-admin/src/styles/pos.css",
+              "projects/cinema-admin/src/styles/gate.css",
               "projects/cinema-admin/src/styles.css"
             ]
           },

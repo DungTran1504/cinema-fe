@@ -1,0 +1,303 @@
+import { provideHttpClient } from '@angular/common/http';
+import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
+import { TestBed } from '@angular/core/testing';
+import { ApiError } from '@cinema/api-client';
+import { AUTH, KEY, REFUSED, settle, tokens } from './session.fixture';
+import { SessionStore } from './session.store';
+
+/** Phiên đã đăng nhập: access A1, refresh R1. */
+async function signedIn(remember = true) {
+  const s = setup();
+  const p = s.store.login('a@b.c', 'mat-khau', remember);
+  s.ctrl.expectOne(`${AUTH}/login`).flush(tokens(1));
+  await p;
+  return s;
+}
+
+function setup() {
+  TestBed.configureTestingModule({ providers: [provideHttpClient(), provideHttpClientTesting()] });
+  const ctrl = TestBed.inject(HttpTestingController);
+  return {
+    store: TestBed.inject(SessionStore),
+    ctrl,
+    expectRefresh: (token: string) => {
+      const r = ctrl.expectOne(`${AUTH}/refresh`);
+      expect(r.request.body).toEqual({ refreshToken: token });
+      return r;
+    },
+    expectLogout: (token: string) => {
+      const r = ctrl.expectOne(`${AUTH}/logout`);
+      expect(r.request.body).toEqual({ refreshToken: token });
+      return r;
+    },
+  };
+}
+
+const caught = (p: Promise<unknown>) => p.then(() => undefined, (e: unknown) => e as ApiError);
+
+function fakeLocks(request: (run: () => Promise<unknown>) => Promise<unknown>) {
+  const names: string[] = [];
+  Object.defineProperty(navigator, 'locks', {
+    configurable: true,
+    value: { request: (name: string, _o: object, run: () => Promise<unknown>) => (names.push(name), request(run)) },
+  });
+  return names;
+}
+
+describe('SessionStore', () => {
+  beforeEach(() => {
+    localStorage.clear();
+    sessionStorage.clear();
+  });
+  afterEach(() => {
+    vi.useRealTimers();
+    vi.restoreAllMocks();
+    delete (navigator as { locks?: unknown }).locks;
+  });
+
+  it('đăng nhập nhớ máy', async () => {
+    const { store } = await signedIn(true);
+    expect([localStorage.getItem(KEY), sessionStorage.getItem(KEY)]).toEqual(['R1', null]);
+    expect(store.state()).toBe('in');
+    expect(store.user()!.roles).toEqual(['CASHIER']);
+  });
+
+  it('không nhớ máy thì token chỉ ở sessionStorage, làm mới xong vẫn vậy', async () => {
+    localStorage.setItem(KEY, 'cu');
+    const { store, expectRefresh } = await signedIn(false);
+    expect([localStorage.getItem(KEY), sessionStorage.getItem(KEY)]).toEqual([null, 'R1']);
+    // tab khác đăng nhập có nhớ máy: không đụng token của tab đó
+    localStorage.setItem(KEY, 'tab-khac');
+    const p = store.refresh();
+    expectRefresh('R1').flush(tokens(2));
+    await p;
+    expect([localStorage.getItem(KEY), sessionStorage.getItem(KEY)]).toEqual(['tab-khac', 'R2']);
+  });
+
+  it('access token không nằm trong storage', async () => {
+    const { store } = await signedIn();
+    expect(store.accessToken()).toBe('A1');
+    expect(JSON.stringify({ ...localStorage, ...sessionStorage })).not.toContain('A1');
+  });
+
+  it('access token còn dưới 30 giây thì coi như hết', async () => {
+    vi.useFakeTimers({ toFake: ['Date'] });
+    const { store } = await signedIn();
+    vi.setSystemTime(Date.now() + 869_000);
+    expect(store.accessToken()).toBe('A1');
+    vi.setSystemTime(Date.now() + 2_000);
+    expect(store.accessToken()).toBeNull();
+  });
+
+  it('tải lại thì khôi phục bằng refresh', async () => {
+    localStorage.setItem(KEY, 'R1');
+    const { store, expectRefresh } = setup();
+    const p = store.ensure();
+    expectRefresh('R1').flush(tokens(2));
+    expect(await p).toBe('in');
+    expect(store.user()!.name).toBe('Thu ngân');
+    expect(store.accessToken()).toBe('A2');
+    expect(localStorage.getItem(KEY)).toBe('R2');
+  });
+
+  it('chưa từng đăng nhập thì out, không gọi mạng', async () => {
+    const { store, ctrl } = setup();
+    expect(await store.ensure()).toBe('out');
+    ctrl.verify();
+  });
+
+  it('mở trang với token đã bị thu hồi thì out, vào thẳng Đăng nhập', async () => {
+    localStorage.setItem(KEY, 'R1');
+    const { store, expectRefresh } = setup();
+    const p = store.ensure();
+    expectRefresh('R1').flush(...REFUSED);
+    expect(await p).toBe('out');
+    expect(localStorage.getItem(KEY)).toBeNull();
+  });
+
+  it('mở trang khi mất mạng thì error, còn token; có mạng lại thì vào được', async () => {
+    localStorage.setItem(KEY, 'R1');
+    const { store, expectRefresh } = setup();
+    const p = store.ensure();
+    expectRefresh('R1').error(new ProgressEvent('error'));
+    expect(await p).toBe('error');
+    expect(localStorage.getItem(KEY)).toBe('R1');
+    const again = store.ensure();
+    expectRefresh('R1').flush(tokens(2));
+    expect(await again).toBe('in');
+  });
+
+  it('gọi làm mới đồng thời chỉ một request', async () => {
+    const { store, ctrl, expectRefresh } = await signedIn();
+    const all = Promise.all([store.refresh(), store.refresh(), store.refresh()]);
+    expectRefresh('R1').flush(tokens(2));
+    expect(await all).toEqual(['A2', 'A2', 'A2']);
+    ctrl.verify();
+    const next = store.refresh();
+    expectRefresh('R2').flush(tokens(3));
+    expect(await next).toBe('A3');
+  });
+
+  it('tab khác vừa đổi token', async () => {
+    const { store, expectRefresh } = await signedIn();
+    const p = store.refresh();
+    const r = expectRefresh('R1');
+    localStorage.setItem(KEY, 'R7');
+    r.flush(...REFUSED);
+    await settle();
+    expectRefresh('R7').flush(tokens(8));
+    expect(await p).toBe('A8');
+    expect(store.state()).toBe('in');
+    expect(localStorage.getItem(KEY)).toBe('R8');
+  });
+
+  it('đọc token bên trong khóa', async () => {
+    const { store, ctrl, expectRefresh } = await signedIn();
+    let open!: () => void;
+    const gate = new Promise<void>((r) => (open = r));
+    const names = fakeLocks((run) => gate.then(run));
+    const p = store.refresh();
+    await settle();
+    ctrl.expectNone(`${AUTH}/refresh`);
+    localStorage.setItem(KEY, 'R7'); // tab giữ khóa vừa xoay xong
+    open();
+    await settle();
+    expectRefresh('R7').flush(tokens(8));
+    expect(await p).toBe('A8');
+    expect(names).toEqual([KEY]);
+  });
+
+  it('trình duyệt chặn khóa thì vẫn làm mới', async () => {
+    const { store, expectRefresh } = await signedIn();
+    fakeLocks(() => Promise.reject(new DOMException('x', 'SecurityError')));
+    const p = store.refresh();
+    await settle();
+    expectRefresh('R1').flush(tokens(2));
+    expect(await p).toBe('A2');
+  });
+
+  it('mất mạng khi làm mới không đăng xuất', async () => {
+    const { store, expectRefresh } = await signedIn();
+    const p = caught(store.refresh());
+    expectRefresh('R1').error(new ProgressEvent('error'));
+    expect((await p)!.code).toBe('NETWORK');
+    expect(store.state()).toBe('in');
+    expect(localStorage.getItem(KEY)).toBe('R1');
+    const again = store.refresh();
+    expectRefresh('R1').flush(tokens(2));
+    expect(await again).toBe('A2');
+  });
+
+  it('refresh bị từ chối ⇒ expired', async () => {
+    const { store, ctrl, expectRefresh } = await signedIn();
+    const p = caught(store.refresh());
+    expectRefresh('R1').flush(...REFUSED);
+    expect(await p).toMatchObject({ status: 401, code: 'SESSION_EXPIRED', message: 'Phiên đăng nhập đã hết hạn' });
+    expect(store.state()).toBe('expired');
+    expect(store.accessToken()).toBeNull();
+    expect(localStorage.getItem(KEY)).toBeNull();
+    // token đã xoá: gọi tiếp không ra mạng
+    expect((await caught(store.refresh()))!.code).toBe('SESSION_EXPIRED');
+    ctrl.verify();
+  });
+
+  it('hết phiên ở tab không nhớ máy thì không xoá token của tab khác', async () => {
+    const { store, expectRefresh } = await signedIn(false);
+    localStorage.setItem(KEY, 'tab-khac');
+    const p = caught(store.refresh());
+    expectRefresh('R1').flush(...REFUSED);
+    expect((await p)!.code).toBe('SESSION_EXPIRED');
+    expect([localStorage.getItem(KEY), sessionStorage.getItem(KEY)]).toEqual(['tab-khac', null]);
+  });
+
+  it('đăng xuất: xoá trước, lỗi API thì bỏ qua', async () => {
+    const { store, expectLogout } = await signedIn();
+    const p = store.logout();
+    expect([store.state(), store.user(), store.accessToken(), localStorage.getItem(KEY)]).toEqual(['out', null, null, null]);
+    expectLogout('R1').error(new ProgressEvent('error'));
+    await expect(p).resolves.toBeUndefined();
+  });
+
+  it('đăng xuất trong lúc đang làm mới thì không vào lại', async () => {
+    const { store, expectRefresh, expectLogout } = await signedIn();
+    const p = caught(store.refresh());
+    const r = expectRefresh('R1');
+    void store.logout();
+    expectLogout('R1').flush(null);
+    r.flush(tokens(2));
+    expect((await p)!.code).toBe('SESSION_EXPIRED');
+    expect([store.state(), store.user(), store.accessToken(), localStorage.getItem(KEY)]).toEqual(['out', null, null, null]);
+    expectLogout('R2'); // token về muộn bị thu hồi luôn
+  });
+
+  it('đăng xuất trong lúc chờ khóa: không gọi mạng, không báo hết phiên', async () => {
+    const { store, ctrl, expectLogout } = await signedIn();
+    let open!: () => void;
+    const gate = new Promise<void>((r) => (open = r));
+    fakeLocks((run) => gate.then(run));
+    const p = caught(store.refresh());
+    void store.logout();
+    expectLogout('R1').flush(null);
+    open();
+    expect((await p)!.code).toBe('SESSION_EXPIRED');
+    expect(store.state()).toBe('out');
+    ctrl.verify();
+  });
+
+  it('tab khác đăng xuất trong lúc đang làm mới thì không ghi lại token', async () => {
+    const { store, expectRefresh, expectLogout } = await signedIn();
+    const p = caught(store.refresh());
+    localStorage.removeItem(KEY);
+    expectRefresh('R1').flush(tokens(2));
+    expect((await p)!.code).toBe('SESSION_EXPIRED');
+    expect(localStorage.getItem(KEY)).toBeNull();
+    expect(store.state()).toBe('expired');
+    expectLogout('R2');
+  });
+
+  it('đăng nhập lại trong lúc lần làm mới cũ còn chạy', async () => {
+    const { store, ctrl, expectRefresh, expectLogout } = await signedIn();
+    const old = caught(store.refresh());
+    const r = expectRefresh('R1');
+    void store.logout();
+    expectLogout('R1').flush(null);
+    const p = store.login('b@b.c', 'mat-khau', true);
+    ctrl.expectOne(`${AUTH}/login`).flush(tokens(5, { id: 'u5' }));
+    await p;
+    const fresh = store.refresh(); // không dùng chung với lần cũ
+    expectRefresh('R5').flush(tokens(6, { id: 'u5' }));
+    expect(await fresh).toBe('A6');
+    r.flush(tokens(2));
+    expect((await old)!.code).toBe('SESSION_EXPIRED');
+    expect([store.state(), store.user()!.id, store.accessToken(), localStorage.getItem(KEY)]).toEqual(['in', 'u5', 'A6', 'R6']);
+  });
+
+  it('tài khoản nền tảng bị từ chối', async () => {
+    const { store, ctrl, expectLogout } = setup();
+    const p = caught(store.login('a@b.c', 'mat-khau', true));
+    ctrl.expectOne(`${AUTH}/login`).flush(tokens(1, { tenantId: null, roles: ['PLATFORM_ADMIN'] }));
+    expect(await p).toMatchObject({
+      status: 403,
+      code: 'NOT_STAFF',
+      message: 'Tài khoản này không thuộc rạp nào. Bạn đăng nhập ở trang quản trị nền tảng nhé.',
+    });
+    expectLogout('R1');
+    expect([store.state(), localStorage.getItem(KEY)]).toEqual(['unknown', null]);
+  });
+
+  it('storage bị chặn vẫn đăng nhập được', async () => {
+    for (const m of ['getItem', 'setItem', 'removeItem'] as const)
+      vi.spyOn(Storage.prototype, m).mockImplementation(() => {
+        throw new DOMException('x', 'SecurityError');
+      });
+    const { store, expectRefresh, expectLogout } = await signedIn();
+    expect(store.state()).toBe('in');
+    // vẫn làm mới được tới khi đóng trang
+    const p = store.refresh();
+    expectRefresh('R1').flush(tokens(2));
+    expect(await p).toBe('A2');
+    void store.logout();
+    expectLogout('R2');
+    expect(await store.ensure()).toBe('out');
+  });
+});

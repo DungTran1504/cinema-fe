@@ -1,0 +1,126 @@
+import { provideHttpClient } from '@angular/common/http';
+import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
+import { signal } from '@angular/core';
+import { TestBed } from '@angular/core/testing';
+import { StaffUser } from '@cinema/api-client';
+import { deriveBrand } from '@cinema/ui';
+import { RapStore } from './rap.store';
+import { CINEMAS, CINEMAS_URL, flushRap, staffUser, TENANT, TENANT_URL } from './session.fixture';
+import { SessionStore } from './session.store';
+
+const SAVED = 'cb-admin-cinema';
+
+function setup(first: StaffUser | null = staffUser()) {
+  const user = signal(first);
+  TestBed.configureTestingModule({ providers: [provideHttpClient(), provideHttpClientTesting(), { provide: SessionStore, useValue: { user } }] });
+  return { user, rap: TestBed.inject(RapStore), ctrl: TestBed.inject(HttpTestingController) };
+}
+
+async function loaded() {
+  const s = setup();
+  const p = s.rap.load();
+  await flushRap(s.ctrl);
+  await p;
+  return s;
+}
+
+describe('RapStore', () => {
+  const root = document.documentElement;
+  const brand = () => root.style.getPropertyValue('--brand-ink');
+  beforeEach(() => {
+    localStorage.clear();
+    root.dataset['theme'] = 'light';
+  });
+  afterEach(() => {
+    root.removeAttribute('style');
+    delete root.dataset['theme'];
+  });
+
+  it('tải rạp và cụm, áp màu rạp nền sáng', async () => {
+    const { rap } = await loaded();
+    expect(rap.tenant()!.name).toBe('Rạp Mây Xanh');
+    expect(rap.cinemas().length).toBe(2);
+    expect(rap.cinema()!.id).toBe('c1');
+    expect(brand()).toBe(deriveBrand('#2f80ed', 'light')['brand-ink']);
+  });
+
+  it('chưa đăng nhập thì không gọi API', async () => {
+    const { rap, ctrl } = setup(null);
+    await rap.load();
+    ctrl.verify();
+    expect(rap.cinema()).toBeUndefined();
+  });
+
+  it('cụm đã lưu còn quyền thì giữ', async () => {
+    localStorage.setItem(SAVED, 'c2');
+    const { rap } = await loaded();
+    expect(rap.cinema()!.id).toBe('c2');
+  });
+
+  it('cụm đã lưu không còn quyền thì lấy cụm đầu', async () => {
+    localStorage.setItem(SAVED, 'c9');
+    const { rap } = await loaded();
+    expect(rap.cinema()!.id).toBe('c1');
+  });
+
+  it('đổi cụm thì lưu lại', async () => {
+    const { rap } = await loaded();
+    rap.selectCinema('c2');
+    expect(rap.cinema()!.id).toBe('c2');
+    expect(localStorage.getItem(SAVED)).toBe('c2');
+  });
+
+  it('cùng người thì tải một lần, đổi người thì tải lại', async () => {
+    const { rap, ctrl, user } = await loaded();
+    await rap.load();
+    ctrl.verify();
+    user.set(staffUser({ id: 'u2' }));
+    const p = rap.load();
+    ctrl.expectOne(TENANT_URL).flush({ ...TENANT, name: 'Rạp Hải Đăng', brandColor: null });
+    ctrl.expectOne(CINEMAS_URL).flush([]);
+    await p;
+    expect(rap.tenant()!.name).toBe('Rạp Hải Đăng');
+    expect(rap.cinema()).toBeUndefined();
+    expect(brand()).toBe(''); // rạp không có màu: gỡ màu rạp trước
+  });
+
+  it('đổi người khi lượt tải cũ chưa xong: kết quả cũ về muộn bị bỏ', async () => {
+    const { rap, ctrl, user } = setup();
+    const old = rap.load();
+    const [t1, c1] = [ctrl.expectOne(TENANT_URL), ctrl.expectOne(CINEMAS_URL)];
+    user.set(staffUser({ id: 'u2' }));
+    const p = rap.load();
+    ctrl.expectOne(TENANT_URL).flush({ ...TENANT, name: 'Rạp Hải Đăng' });
+    ctrl.expectOne(CINEMAS_URL).flush([]);
+    await p;
+    t1.flush(TENANT);
+    c1.flush(CINEMAS);
+    await old;
+    expect(rap.tenant()!.name).toBe('Rạp Hải Đăng');
+  });
+
+  it('lỗi thì ném, lần sau tải lại', async () => {
+    const { rap, ctrl } = setup();
+    const p = rap.load();
+    ctrl.expectOne(TENANT_URL).error(new ProgressEvent('error'));
+    await expect(p).rejects.toMatchObject({ code: 'NETWORK' });
+    ctrl.match(CINEMAS_URL);
+    const again = rap.load();
+    await flushRap(ctrl);
+    await again;
+    expect(rap.tenant()!.name).toBe('Rạp Mây Xanh');
+  });
+
+  it('theme tối đổi data-theme và màu rạp', async () => {
+    const { rap } = await loaded();
+    const light = brand();
+    rap.theme('dark');
+    expect(root.dataset['theme']).toBe('dark');
+    expect(root.style.getPropertyValue('--brand')).toBe(deriveBrand('#2f80ed', 'dark').brand);
+    expect(brand()).toBe(deriveBrand('#2f80ed', 'dark')['brand-ink']);
+    expect(brand()).not.toBe(light);
+    // vào trang khác không làm mất theme đang đặt
+    await rap.load();
+    expect(brand()).toBe(deriveBrand('#2f80ed', 'dark')['brand-ink']);
+  });
+});
