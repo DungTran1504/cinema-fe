@@ -209,7 +209,17 @@
   - CSS in chỉ áp khi đang có vé in, Ctrl+P ở trang khác vẫn in như thường.
   - Vận hành: chạy Chrome với `--kiosk-printing` để in không hỏi. `Đã gửi … vé tới máy in` chỉ nghĩa là đã mở lệnh in, trình duyệt không cho biết máy in có in được hay không.
   - Chưa thử hộp thoại in thật và máy in nhiệt thật. Suất mở bán trước cinema-be 4b không có phân loại tuổi và định dạng nên vé in thiếu hai dòng đó.
-- [ ] Soát vé: đang quét, hợp lệ, 4 lý do không hợp lệ, nhập mã tay
+- [x] Soát vé: đang quét, hợp lệ, 4 lý do không hợp lệ, nhập mã tay
+  - Khác nguồn `d3-Gate`: bỏ `Cửa 1` (backend không có khái niệm cửa); người chỉ soát vé có nút Đăng xuất thay link về quầy; thêm ô chọn cụm khi nhân viên có nhiều cụm; lớp kết quả phủ theo khung nhìn (trang dài hơn màn hình); màn rộng thì nội dung giữ bề ngang 480px; đơn từ 7 ghế trở lên và máy thấp dưới 700px thì thu nhỏ chữ, dấu để không đè dòng chân.
+  - Tự đặt: kết quả khác cụm, QR lạ, mất mạng (dải báo, không phủ đỏ), các trạng thái camera, `Vé này vừa quét xong`, `Đang kiểm vé…`, `Chạm để bật âm báo`, `Chưa quét vé nào`, `Hôm nay cụm này không có suất chiếu`, `Đã chuyển sang soát suất …`.
+  - Suất người soát vé đã chọn thì giữ tới khi suất không còn trong danh sách; suất trang tự chọn thì giữ tới khi hết phim. Đổi sang suất khác thì có thông báo. `Tất cả suất hôm nay` cộng số khách của mọi suất trong danh sách.
+  - Kiểm bằng Playwright trên backend thật (Mây Xanh, 390×844), camera giả là canvas vẽ QR của đơn thật, giải mã bằng `jsqr` thật:
+    - Khớp 7 ảnh `soat-ve.*`, chỉ khác dữ liệu và các điểm trên; số khách đã vào cỡ 34px theo `gate.css`, trong ảnh nhỏ hơn.
+    - Giữ QR trong khung 10 giây: một lần gửi, không chuyển đỏ. Hai máy cùng quét một vé: một xanh, một đỏ; máy kia thấy số khách mới sau 14 giây. Vé ngày mai khi chọn tất cả suất: `Sai suất chiếu`, vé vẫn `VALID`.
+    - Từ chối camera: có hướng dẫn, chạm để thử lại, nhập mã tay chạy. Hết phiên khi kết quả hoặc bảng nhập tay đang mở: hộp thoại vẫn bấm được. Rời trang: camera tắt, theme sáng, hết hỏi số khách.
+    - Tương phản thấp nhất: nền xanh 8,23:1, nền đỏ 5,18:1, trang 5,25:1. Ảnh xám: nền hợp lệ sáng 148/255, không hợp lệ 88/255. Không tràn ngang ở 320, 390, 768, 844, 1366px.
+  - Vé hủy chỉ kiểm được bằng cách sửa DB, vì chưa có chức năng hủy vé.
+  - Chưa thử camera và rung trên điện thoại thật. Màn hình có thể tự tắt khi để lâu (chưa dùng Wake Lock).
 
 ## Bước 6 — cinema-admin (1440)
 - [ ] Khung chung: thanh bên theo vai trò, thanh trên
