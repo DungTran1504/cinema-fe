@@ -39,6 +39,15 @@ describe('posShows', () => {
     expect(posShows([show('xa', '20:12')], NOW, '')[0].meta).toBe('Phòng 3 · sau 60 phút');
   });
 
+  it('suất sau 0 giờ ghi rõ ngày mai, qua nửa đêm thì thôi', () => {
+    const start = Date.parse('2026-12-13T00:15:00+07:00');
+    const khuya = show('khuya', '00:15', { startMs: start, closeMs: start + 15 * 60_000 });
+    const meta = (now: number) => posShows([show('toi', '23:50'), khuya], now, '').map((s) => s.meta);
+    expect(meta(vn('22:00'))).toEqual(['Phòng 3 · 2D', 'Phòng 3 · 2D · ngày mai']);
+    expect(meta(vn('23:55'))).toEqual(['Phòng 3 · đã chiếu 5 phút', 'Phòng 3 · sau 20 phút · ngày mai']);
+    expect(meta(Date.parse('2026-12-13T00:00:00+07:00'))).toEqual(['Phòng 3 · đã chiếu 10 phút', 'Phòng 3 · sau 15 phút']);
+  });
+
   it('suất đã đóng bán không còn', () => {
     expect(ids('', vn('19:21'))).toContain('chieu');
     expect(ids('', vn('19:22'))).toEqual(['sap', 'ke', 'toi']);

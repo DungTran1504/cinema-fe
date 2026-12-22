@@ -112,11 +112,13 @@ async function setup({ user = {}, cinemas = CINEMAS.slice(0, 1), real = false }:
     await harness.navigateByUrl('/soat-ve');
     await settle();
   };
-  const flushDay = async (shows = SHOWS) => {
+  /** `tomorrow`: từ 20:00 trang tải thêm ngày mai. */
+  const flushDay = async (shows = SHOWS, tomorrow?: ShowtimeView[]) => {
     ctrl.match((r) => r.url === `${ADMIN}/movies`).forEach((r) => r.flush(MOVIES));
     const calls = dayCalls();
-    expect(calls).toHaveLength(1);
+    expect(calls).toHaveLength(tomorrow ? 2 : 1);
     calls[0].flush(shows);
+    calls[1]?.flush(tomorrow!);
     await settle();
     return calls[0].request.params;
   };
@@ -382,12 +384,12 @@ describe('GatePage: danh sách suất', () => {
     vi.setSystemTime(new Date(vn('20:50')));
     vi.advanceTimersByTime(5 * MINUTE);
     await settle();
-    await flushDay();
+    await flushDay(SHOWS, []);
     expect([chosen(), messages()]).toEqual([S1, []]);
     vi.setSystemTime(new Date(vn('21:39')));
     vi.advanceTimersByTime(5 * MINUTE);
     await settle();
-    await flushDay();
+    await flushDay(SHOWS, []);
     expect([chosen(), messages()]).toEqual([S3, ['Đã chuyển sang soát suất 21:45']]);
   });
 
@@ -403,12 +405,28 @@ describe('GatePage: danh sách suất', () => {
     expect([chosen(), messages()]).toEqual([S1, ['Đã chuyển sang soát suất 19:30']]);
   });
 
+  it('khuya: suất sau 0 giờ có sẵn từ tối, ghi rõ ngày mai, tính trong Tất cả suất hôm nay', async () => {
+    vi.setSystemTime(new Date(vn('23:45')));
+    const { ctrl, options, chosen, pick, goto, flushDay, flushStats, scanned } = await setup();
+    await goto();
+    const khuya = show('khuya', '00:15', 'Phòng 5', 'm1', { startsAt: vn('00:15', 13), endsAt: vn('02:38', 13), salesCloseAt: vn('00:30', 13) });
+    await flushDay([show('toi', '22:30', 'Phòng 3')], [khuya, show('mai', '09:00', 'Phòng 3', 'm1', { startsAt: vn('09:00', 13), endsAt: vn('11:23', 13) })]);
+    expect(options()).toEqual(['22:30 · Hành Tinh Cuối Cùng · Phòng 3', '00:15 · Hành Tinh Cuối Cùng · Phòng 5 · ngày mai', ALL]);
+    // cửa đang mở cho suất sắp chiếu
+    expect(chosen()).toBe('00:15 · Hành Tinh Cuối Cùng · Phòng 5 · ngày mai');
+    expect(await flushStats()).toBe('khuya');
+    await pick(ALL);
+    expect(await flushStats()).toBe('toi,khuya');
+    expect(await scanned(result({ startsAt: vn('00:15', 13) }))).toEqual({ qr: 'T.1', showtimeIds: ['toi', 'khuya'] });
+    ctrl.match(() => true);
+  });
+
   it('sang ngày mới thì tải lại danh sách; suất tối qua ghi rõ hôm qua', async () => {
     fakeIntervals();
     vi.setSystemTime(new Date(vn('23:50')));
     const { ctrl, dayCalls, settle, goto, flushDay, flushStats, options, chosen } = await setup();
     await goto();
-    await flushDay([show('khuya', '22:30', 'Phòng 3')]);
+    await flushDay([show('khuya', '22:30', 'Phòng 3')], []);
     await flushStats();
     vi.advanceTimersByTime(4 * MINUTE);
     expect(dayCalls()).toHaveLength(0);

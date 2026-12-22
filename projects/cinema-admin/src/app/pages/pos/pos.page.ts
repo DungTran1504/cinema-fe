@@ -45,7 +45,7 @@ import { DayShow, DayShowsLoader } from '../../shared/day-shows';
 import { pollWhileVisible } from '../../shared/poll';
 import { CounterCart } from './counter-cart';
 import { DONE_GUARD_MS, enterAction, enterTarget } from './pos-keys';
-import { changeOf, COUNTER_MAX_SEATS, parseMoney, PosShow, posShows, printTickets, QUICK, UNSURE_TEXT } from './pos.model';
+import { changeOf, COUNTER_MAX_SEATS, parseMoney, PosShow, posShows, printTickets, QUICK, UNSURE_TEXT, withNote } from './pos.model';
 import { PrintService } from './print.service';
 
 const MINUTE = 60_000;
@@ -169,7 +169,12 @@ export class PosPage {
     const list = this.list();
     return list && posShows(list, this.now(), '');
   });
+  /** Đang tìm lại khách dở từ lần mở trang trước: chưa mở suất nào. */
+  private readonly recovering = signal(true);
+  /** Suất của lượt giữ vừa tìm lại được. */
+  private reopen?: string;
   protected readonly listState = computed(() => {
+    if (this.recovering()) return { kind: 'loading' as const };
     if (this.list()) return { kind: 'ready' as const };
     const s = this.dayL.state();
     return s.status === 'error' ? { kind: 'error' as const, offline: s.error.code === 'NETWORK' } : { kind: 'loading' as const };
@@ -180,7 +185,7 @@ export class PosPage {
   private readonly showId = computed(() => this.show()?.id);
   private readonly paid = signal<Paid | null>(null);
   /** Còn việc dở ở suất đang mở: không tự chuyển suất dù suất đã đóng bán. */
-  private readonly keep = computed(() => this.cart.mine().size > 0 || this.cart.locked() || !!this.paid());
+  private readonly keep = computed(() => this.cart.mine().size > 0 || this.cart.locked() || this.cart.pending() || !!this.cart.recovered() || !!this.paid());
 
   protected readonly query = signal('');
   private readonly shows = computed(() => {
@@ -242,7 +247,7 @@ export class PosPage {
   });
   protected readonly showMeta = computed(() => {
     const s = this.show();
-    return s ? `${s.room} · ${s.time} – ${s.endTime} · ${formatLabel(s.format, s.language, ' ')}` : '';
+    return s ? withNote(`${s.room} · ${s.time} – ${s.endTime} · ${formatLabel(s.format, s.language, ' ')}`, s, this.now()) : '';
   });
 
   // Giỏ
@@ -322,7 +327,16 @@ export class PosPage {
     effect(() => {
       const open = this.onSale();
       const keep = this.keep();
-      if (open) untracked(() => this.follow(open, keep));
+      if (open && !this.recovering()) untracked(() => this.follow(open, keep));
+    });
+    // Không chờ mở được suất: hết suất bán vẫn phải thấy đơn đã thu. Mất mạng thì mỗi phút hỏi lại.
+    effect(() => {
+      this.now();
+      untracked(() => {
+        const show = this.show();
+        if (!show) void this.recover();
+        else if (this.cart.pending() && !this.cart.busy()) this.openCart(show);
+      });
     });
     const ids = computed(() => this.onSale()?.map((s) => s.id).join() ?? '');
     effect(() => {
@@ -367,7 +381,7 @@ export class PosPage {
   }
 
   protected pickShow(s: PosShow): void {
-    if (s.id !== this.showId() && !this.blocked()) this.open(s);
+    if (s.id !== this.showId() && !this.recovering() && !this.blocked()) this.switchTo(s);
   }
 
   protected pickCinema(sel: HTMLSelectElement): void {
@@ -377,7 +391,7 @@ export class PosPage {
       sel.value = cur;
       return;
     }
-    this.open(undefined);
+    this.switchTo(undefined);
     this.rap.selectCinema(sel.value);
   }
 
@@ -551,20 +565,39 @@ export class PosPage {
     return true;
   }
 
-  /** Mở một suất với giỏ mới; undefined: không còn suất nào hoặc đang đổi cụm. */
+  private async recover(): Promise<void> {
+    const r = await this.cart.recover();
+    if (this.gone) return;
+    if (r.order) this.finish(r.order, null);
+    this.reopen = r.showtimeId;
+    this.recovering.set(false);
+  }
+
+  /** Thu ngân đổi suất hoặc đổi cụm: sang khách khác. */
+  private switchTo(show: DayShow | undefined): void {
+    this.paid.set(null);
+    this.cart.dismiss();
+    this.open(show);
+  }
+
+  /** Mở một suất với giỏ mới, đơn đang hiện vẫn để nguyên; undefined: không còn suất nào hoặc đang đổi cụm. */
   private open(show: DayShow | undefined): void {
     this.cart.leave();
     this.closeFeed();
-    this.paid.set(null);
+    this.reopen = undefined;
     this.resetPay();
     this.show.set(show);
     if (!show) return;
     const feed = this.socket.watch(show.id);
     this.feed.set(feed);
     this.graceTimer = setTimeout(() => this.graceOver.set(true), GRACE_MS);
-    void this.cart.init(show.id, () => feed.resync()).then((order) => order && this.finish(order, null));
+    this.openCart(show);
     this.loadSeats();
     void this.writeAddress();
+  }
+
+  private openCart(show: DayShow): void {
+    void this.cart.init(show.id, () => this.feed()?.resync()).then((order) => order && this.finish(order, null));
   }
 
   private closeFeed(): void {
@@ -582,8 +615,10 @@ export class PosPage {
     if (fresh) this.show.set(fresh);
     if (cur && (keep || open.some((s) => s.id === cur.id))) return;
     if (cur) this.toast.show({ tone: 'info', message: `Suất ${cur.time} đã ngừng bán` });
+    // Còn giữ ghế thì mở lại đúng suất đó dù vừa đóng bán: server vẫn cho thu.
+    const held = cur ? undefined : this.list()?.find((s) => s.id === this.reopen);
     const asked = cur ? undefined : open.find((s) => s.id === this.suat());
-    const next = asked ?? open.find((s) => s.soon) ?? open.at(0);
+    const next = held ?? asked ?? open.find((s) => s.soon) ?? open.at(0);
     if (cur || next) this.open(next);
   }
 
@@ -591,7 +626,7 @@ export class PosPage {
   private onAddress(id: string | undefined): void {
     if (!this.show() || id === this.showId()) return;
     const asked = this.onSale()?.find((s) => s.id === id);
-    if (asked && !this.blocked()) this.open(asked);
+    if (asked && !this.blocked()) this.switchTo(asked);
     else void this.writeAddress();
   }
 

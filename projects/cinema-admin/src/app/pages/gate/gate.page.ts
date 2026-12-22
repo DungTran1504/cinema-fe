@@ -20,7 +20,7 @@ import { firstValueFrom } from 'rxjs';
 import { RapStore } from '../../core/rap.store';
 import { SessionStore } from '../../core/session.store';
 import { SELLERS } from '../../core/staff.guard';
-import { DayShow, DayShowsLoader } from '../../shared/day-shows';
+import { DayShow, dayNote, DayShowsLoader } from '../../shared/day-shows';
 import { pollWhileVisible } from '../../shared/poll';
 import { feedbackText, GateFeedback } from './feedback';
 import { GateSession } from './gate-session';
@@ -138,8 +138,8 @@ export class GatePage {
   });
   protected readonly chosen = computed(() => this.choice()?.id);
   protected readonly options = computed(() => {
-    const today = startOfVnDay(this.serverNow()).getTime();
-    const shows = (this.list() ?? []).map((s) => ({ id: s.id, label: `${s.time} · ${s.title} · ${s.room}${s.startMs < today ? ' · hôm qua' : ''}` }));
+    const now = this.serverNow();
+    const shows = (this.list() ?? []).map((s) => ({ id: s.id, label: [s.time, s.title, s.room, dayNote(s.startMs, now)].filter(Boolean).join(' · ') }));
     return [...shows, { id: ALL, label: 'Tất cả suất hôm nay' }];
   });
   private readonly showtimeIds = computed(() => {

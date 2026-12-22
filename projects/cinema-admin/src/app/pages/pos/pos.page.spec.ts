@@ -158,11 +158,13 @@ async function setup(user: Partial<StaffUser> = {}, cinemas = CINEMAS.slice(0, 1
   const seatsUrl = (id: string) => `${B}/showtimes/${id}/seats`;
   const dayCalls = () => ctrl.match((r) => r.url === `${ADMIN}/showtimes`);
   const availCalls = () => ctrl.match((r) => r.url === `${B}/showtimes/availability`);
-  const flushDay = async (shows = SHOWS) => {
+  /** `tomorrow`: từ 20:00 trang tải thêm ngày mai. */
+  const flushDay = async (shows = SHOWS, tomorrow?: ShowtimeView[]) => {
     ctrl.match((r) => r.url === `${ADMIN}/movies`).forEach((r) => r.flush(MOVIES));
     const calls = dayCalls();
-    expect(calls).toHaveLength(1);
+    expect(calls).toHaveLength(tomorrow ? 2 : 1);
     calls[0].flush(shows);
+    calls[1]?.flush(tomorrow!);
     await settle();
     return calls[0].request.params;
   };
@@ -253,15 +255,45 @@ async function setup(user: Partial<StaffUser> = {}, cinemas = CINEMAS.slice(0, 1
     seatEl('g10').focus();
     await pick('g10', ['g9', 'g10']);
   };
+  /** Thu xong đơn G9, G10 (khách đưa 200.000), đã gửi lệnh in. */
+  const sellTwo = async () => {
+    await pickTwo();
+    await give('200000');
+    await key('Enter');
+    const printed = print.mock.calls.length;
+    ctrl.expectOne(SELL).flush(ORDER);
+    await vi.waitFor(() => expect(print).toHaveBeenCalledTimes(printed + 1));
+    await settle();
+  };
+  /** Server trả lời bản lưu h1: đã thành đơn. */
+  const flushSold = async (order = ORDER) => {
+    ctrl.expectOne(`${HOLDS}/h1`).flush(hold([], { status: 'CONVERTED', orderId: 'o1' }));
+    await settle();
+    ctrl.expectOne(`${B}/admin/orders/o1`).flush({ order });
+    await settle();
+  };
   const change = () => text($('.pos-change'));
   const sell = () => button('Xác nhận')!;
   const messages = () => TestBed.inject(ToastService).toasts().map((t) => t.message);
   const released = () => ctrl.match((r) => r.method === 'DELETE').map((r) => (r.flush(null), r.request.url));
   return {
     harness, ctrl, router, location, session, rap, root, $, $$, settle, seatsUrl, dayCalls, availCalls, flushDay, flushAvail, flushSeats, goto, boot, goLive,
-    seatEl, pick, pickTwo, mouse, key, money, give, change, sell, loseReply, cart, map, buttons, times, pressed, chooseShow, button, search, messages, released,
+    seatEl, pick, pickTwo, sellTwo, flushSold, mouse, key, money, give, change, sell, loseReply, cart, map, buttons, times, pressed, chooseShow, button, search, messages, released,
   };
 }
+
+type Page = Awaited<ReturnType<typeof setup>>;
+
+/** F5: trang cũ mất ngay, không kịp dọn gì; bản lưu của tab còn nguyên. */
+async function reload(...args: Parameters<typeof setup>): Promise<Page> {
+  const kept = sessionStorage.getItem(SAVED);
+  TestBed.resetTestingModule();
+  if (kept) sessionStorage.setItem(SAVED, kept);
+  else sessionStorage.removeItem(SAVED);
+  FakeSocket.all = [];
+  return setup(...args);
+}
+const saved = () => JSON.parse(sessionStorage.getItem(SAVED) ?? 'null') as { showtimeId: string; holdId: string } | null;
 
 /** Giả cả nhịp hỏi. Angular và settle() vẫn dùng setTimeout thật. */
 function fakeIntervals() {
@@ -526,7 +558,7 @@ describe('PosPage: giờ server', () => {
     vi.setSystemTime(new Date('2026-12-12T16:58:00Z')); // 23:58
     const { ctrl, dayCalls, $, settle, goto, flushDay } = await setup();
     await goto();
-    await flushDay([]);
+    await flushDay([], []);
     expect(text($('.pos-top .ad-num'))).toBe('23:58 · T7 · 12/12');
     vi.advanceTimersByTime(5 * MINUTE);
     await settle();
@@ -1318,6 +1350,26 @@ describe('PosPage: thu tiền', () => {
     expect(text($('.pos-done__change'))).toBe('10.000\u00a0₫');
   });
 
+  it('hộp thoại in mở lâu rồi mới đóng: Enter ngay sau đó chưa mở đơn mới', async () => {
+    let close!: () => void;
+    vi.spyOn(PrintService.prototype, 'print').mockImplementation(() => new Promise<void>((done) => (close = done)));
+    const { ctrl, $, settle, boot, pickTwo, give, key } = await setup();
+    await boot();
+    await pickTwo();
+    await give('200000');
+    await key('Enter');
+    ctrl.expectOne(SELL).flush(ORDER);
+    await vi.waitFor(() => expect(close).toBeDefined());
+    vi.setSystemTime(new Date(Date.parse(NOW) + 5000));
+    close();
+    await settle();
+    await key('Enter');
+    expect(text($('.pos-done__change'))).toBe('10.000\u00a0₫');
+    vi.setSystemTime(new Date(Date.parse(NOW) + 5600));
+    await key('Enter');
+    expect($('.pos-done')).toBeNull();
+  });
+
   it('chọn ghế mới ngay trên màn đã thanh toán: đơn mới, không còn tiền của khách trước', async () => {
     const { ctrl, $, boot, pick, pickTwo, give, key, money, sell } = await setup();
     await boot();
@@ -1495,7 +1547,7 @@ describe('PosPage: phím tắt', () => {
   });
 
   it('rời trang ngay sau khi thu hoặc lúc đang in: không in nữa, gỡ vé in và khổ giấy', async () => {
-    const { ctrl, router, button, settle, boot, goto, pickTwo, give, key, flushDay, flushSeats } = await setup();
+    const { ctrl, router, button, settle, boot, goto, pickTwo, give, key, flushDay, flushSeats, flushSold } = await setup();
     await boot();
     await pickTwo();
     await give('200000');
@@ -1511,6 +1563,7 @@ describe('PosPage: phím tắt', () => {
     ctrl.match(() => true);
     await goto('/quay?suat=s1');
     await flushDay();
+    await flushSold();
     ctrl.match((r) => r.url === `${B}/showtimes/availability`);
     await flushSeats();
     await pickTwo();
@@ -1589,5 +1642,340 @@ describe('PosPage: tải lại trang, hết phiên', () => {
     await settle();
     ctrl.expectNone((r) => r.method === 'DELETE');
     expect(JSON.parse(sessionStorage.getItem(SAVED)!)).toEqual({ showtimeId: 's1', holdId: 'h1' });
+  });
+});
+
+describe('PosPage: đơn vừa thu còn tới khi sang khách khác', () => {
+  it.each([
+    ['in được', () => undefined],
+    ['lệnh in lỗi', () => print.mockImplementationOnce(() => { throw new Error('bị chặn'); })],
+  ])('tải lại trang ở màn đã thanh toán (%s): còn đơn, không tự in, In lại in đúng vé', async (_name, arrange) => {
+    arrange();
+    const old = await setup();
+    await old.boot();
+    await old.sellTwo();
+    print.mockClear();
+    const { ctrl, $, button, goto, flushDay, flushSeats, flushSold } = await reload();
+    await goto('/quay?suat=s1');
+    await flushDay();
+    await flushSold();
+    await flushSeats();
+    expect(text($('.pos-carthead'))).toBe('Đơn 9PUUA8UAĐã thanh toán · Tiền mặt');
+    expect(text($('.pos-cartbody .ad-banner'))).toBe('Vé của đơn này chưa in lại. Bấm In lại nếu khách chưa có vé.');
+    await new Promise((r) => setTimeout(r, 50));
+    expect(print).not.toHaveBeenCalled();
+    button('In lại')!.click();
+    await vi.waitFor(() => expect(print).toHaveBeenCalledTimes(1));
+    expect([...document.querySelectorAll('body > .print-area .cb-ticket__code')].map(text)).toEqual(['9PUUA8UA-1', '9PUUA8UA-2']);
+    ctrl.expectNone(SELL);
+  });
+
+  it('sang Soát vé rồi quay lại: còn đơn', async () => {
+    const { ctrl, $, router, settle, boot, sellTwo, goto, flushDay, flushSold } = await setup({ roles: ['CINEMA_MANAGER'] });
+    await boot();
+    await sellTwo();
+    await router.navigateByUrl('/soat-ve');
+    await settle();
+    ctrl.match(() => true);
+    await goto('/quay?suat=s1');
+    await flushDay();
+    await flushSold();
+    expect(text($('.pos-carthead'))).toBe('Đơn 9PUUA8UAĐã thanh toán · Tiền mặt');
+    ctrl.expectNone((r) => r.method === 'DELETE');
+  });
+
+  it('hết phiên ở màn đã thanh toán, đăng nhập lại: còn đơn', async () => {
+    const { ctrl, $, router, session, settle, boot, sellTwo, goto, flushDay, flushSold } = await setup();
+    await boot();
+    await sellTwo();
+    const refresh = session.refresh().catch(() => undefined);
+    await settle();
+    ctrl.expectOne(`${AUTH}/refresh`).flush(...REFUSED);
+    await refresh;
+    await router.navigateByUrl('/dang-nhap');
+    const login = session.login('a@b.c', 'mat-khau', true);
+    ctrl.expectOne(`${AUTH}/login`).flush(tokens(3));
+    await login;
+    ctrl.match(() => true);
+    await goto('/quay?suat=s1');
+    await flushDay();
+    await flushSold();
+    expect($('.pos-done')).not.toBeNull();
+  });
+
+  const pickCinema = async (t: Page, id: string) => {
+    const sel = t.$<HTMLSelectElement>('select[aria-label="Cụm rạp"]')!;
+    sel.value = id;
+    sel.dispatchEvent(new Event('change'));
+    await t.settle();
+  };
+  const leaveBy: [string, (t: Page) => Promise<unknown>][] = [
+    ['Đơn mới', async (t) => {
+      vi.setSystemTime(new Date(later(NOW, 1)));
+      await t.key('Enter');
+    }],
+    // ghế mới chưa giữ được: đơn cũ cũng không quay lại
+    ['chọn ghế mới', async (t) => {
+      t.seatEl('g8').click();
+      await t.settle();
+      t.ctrl.expectOne(HOLDS).flush({ code: 'SEAT_UNAVAILABLE', message: 'x', details: { seatIds: ['g8'] } }, { status: 409, statusText: 'x' });
+    }],
+    ['đổi suất', (t) => t.chooseShow('19:45')],
+    ['Quay lại của trình duyệt', (t) => t.router.navigateByUrl('/quay?suat=s2')],
+    ['đổi cụm', (t) => pickCinema(t, 'c2')],
+    ['đăng xuất', async (t) => t.button('Đăng xuất')!.click()],
+    ['khách sau hết giờ giữ ghế', async (t) => {
+      t.seatEl('g8').click();
+      await t.settle();
+      t.ctrl.expectOne(HOLDS).flush(hold(['g8'], { holdId: 'h2' }));
+      await t.settle();
+      expect(saved()).toEqual({ showtimeId: 's1', holdId: 'h2' });
+      t.cart().expire();
+      await t.settle();
+      t.button('Chọn lại')!.click();
+    }],
+  ];
+  it.each(leaveBy)('%s: tải lại không còn thấy đơn của khách trước', async (_name, exit) => {
+    const old = await setup({}, CINEMAS);
+    await old.boot();
+    await old.sellTwo();
+    expect(saved()).toEqual({ showtimeId: 's1', holdId: 'h1' });
+    await exit(old);
+    await old.settle();
+    expect(old.$('.pos-done')).toBeNull();
+    expect(saved()).toBeNull();
+    const { ctrl, $, goto, flushDay } = await reload({}, CINEMAS);
+    await goto('/quay?suat=s1');
+    await flushDay();
+    ctrl.expectNone((r) => r.url.startsWith(HOLDS));
+    expect($('.pos-done')).toBeNull();
+  });
+
+  it('đơn tìm lại được cũng chỉ hiện tới khi sang khách khác', async () => {
+    sessionStorage.setItem(SAVED, JSON.stringify({ showtimeId: 's1', holdId: 'h1' }));
+    const { ctrl, $, pressed, goto, flushDay, flushSold, chooseShow } = await setup();
+    await goto('/quay?suat=s1');
+    await flushDay();
+    await flushSold();
+    expect(saved()).not.toBeNull();
+    await chooseShow('19:45');
+    expect([pressed(), $('.pos-done'), saved()]).toEqual([['19:45'], null, null]);
+    ctrl.expectNone((r) => r.url.startsWith(HOLDS));
+  });
+
+  it('người khác đăng nhập trên tab này: đơn của người trước bị 403 thì bỏ qua, bán bình thường', async () => {
+    sessionStorage.setItem(SAVED, JSON.stringify({ showtimeId: 's3', holdId: 'h1' }));
+    const { ctrl, $, pressed, messages, settle, goto, flushDay, flushSeats, pick } = await setup({ id: 'u2', name: 'Người khác' });
+    await goto();
+    await flushDay();
+    ctrl.expectOne(`${HOLDS}/h1`).flush({ code: 'HOLD_FORBIDDEN', message: 'Lượt giữ ghế không thuộc về bạn', details: {} }, { status: 403, statusText: 'x' });
+    await settle();
+    expect([pressed(), messages(), saved()]).toEqual([['19:30'], [], null]);
+    await flushSeats();
+    await pick('g9');
+    expect([text($('.pos-line__seat')), $('.pos-done')]).toEqual(['G9', null]);
+  });
+
+  it('đơn của cụm khác cụm đang chọn: vé in đúng cụm, đúng địa chỉ', async () => {
+    sessionStorage.setItem(SAVED, JSON.stringify({ showtimeId: 'x9', holdId: 'h1' }));
+    const cinemas = CINEMAS.map((c) => ({ ...c, address: `Địa chỉ ${c.id}` })) as unknown as typeof CINEMAS;
+    const { $, rap, button, pressed, goto, flushDay, flushSold } = await setup({}, cinemas);
+    await goto();
+    await flushDay();
+    await flushSold({ ...ORDER, cinemaId: 'c2', showtime: { ...ORDER.showtime, id: 'x9', cinemaName: 'Mây Xanh Thủ Đức', startsAt: '2026-12-12T17:15:00Z' } });
+    expect([rap.cinema()?.id, pressed()]).toEqual(['c1', ['19:30']]);
+    expect($('.pos-done')).not.toBeNull();
+    const printed = vi.spyOn(PrintService.prototype, 'print').mockResolvedValue();
+    button('In lại')!.click();
+    expect(printed.mock.calls[0][0][0]).toMatchObject({ cluster: 'Mây Xanh Thủ Đức', address: 'Địa chỉ c2', date: 'CN · 13/12/2026', time: '00:15' });
+  });
+});
+
+describe('PosPage: tìm lại khách đang dở không phụ thuộc suất đang mở', () => {
+  const late = (hm: string) => vi.setSystemTime(new Date(vn(hm)));
+  beforeEach(() => sessionStorage.setItem(SAVED, JSON.stringify({ showtimeId: 's1', holdId: 'h1' })));
+
+  it('không còn suất bán: vẫn hiện đơn đã thu, in được; Đơn mới thì hết', async () => {
+    late('23:30');
+    const { ctrl, $, button, settle, goto, flushDay, flushSold } = await setup();
+    await goto('/quay?suat=s1');
+    await flushDay(SHOWS, []);
+    await flushSold();
+    expect(text($('.pos-left'))).toContain('Hôm nay không còn suất đang bán');
+    expect(text($('.pos-carthead'))).toBe('Đơn 9PUUA8UAĐã thanh toán · Tiền mặt');
+    button('In lại')!.click();
+    await vi.waitFor(() => expect(print).toHaveBeenCalledTimes(1));
+    vi.setSystemTime(new Date(later(vn('23:30'), 1)));
+    button('Đơn mới')!.click();
+    await settle();
+    expect([$('.pos-done'), saved()]).toEqual([null, null]);
+    ctrl.expectNone((r) => r.url.startsWith(HOLDS));
+  });
+
+  it('không tải được danh sách suất: vẫn hiện đơn đã thu', async () => {
+    const { ctrl, $, settle, goto, flushSold } = await setup();
+    await goto('/quay?suat=s1');
+    offline(ctrl.expectOne(`${ADMIN}/movies`));
+    await settle();
+    await flushSold();
+    expect(text($('.pos-carthead'))).toContain('Đơn 9PUUA8UAĐã thanh toán');
+    expect(text($('.pos-left [role="alert"]'))).toContain('Mất kết nối mạng');
+  });
+
+  it('không còn suất nào mà hỏi đơn bị mất mạng: mỗi phút hỏi lại tới khi ra đơn', async () => {
+    fakeIntervals();
+    const { ctrl, $, settle, goto, flushDay, flushSold, messages } = await setup();
+    await goto('/quay?suat=s1');
+    offline(ctrl.expectOne(`${HOLDS}/h1`));
+    await flushDay([]);
+    expect(messages()[0]).toContain('Mất kết nối mạng');
+    ctrl.expectNone(`${HOLDS}/h1`);
+    vi.advanceTimersByTime(MINUTE);
+    await settle();
+    await flushSold();
+    expect($('.pos-done')).not.toBeNull();
+    vi.advanceTimersByTime(MINUTE);
+    await settle();
+    ctrl.expectNone((r) => r.url.startsWith(HOLDS));
+    expect($('.pos-done')).not.toBeNull();
+  });
+
+  it('suất đã đóng bán mà hỏi bản lưu bị mất mạng: ở nguyên suất đó, mỗi phút hỏi lại, không nhả ghế', async () => {
+    fakeIntervals();
+    late('19:46');
+    const { ctrl, $, pressed, messages, settle, released, goto, flushDay, flushSeats } = await setup();
+    const ask = () => ctrl.expectOne(`${HOLDS}/h1`);
+    await goto('/quay?suat=s1');
+    offline(ask());
+    await flushDay();
+    offline(ask());
+    await flushSeats();
+    vi.advanceTimersByTime(MINUTE);
+    await settle();
+    expect(pressed()).toEqual(['19:30']);
+    ask().flush(hold(['g9'], { expiresAt: vn('19:52') }));
+    await settle();
+    expect([pressed(), released(), text($('.pos-line__seat'))]).toEqual([['19:30'], [], 'G9']);
+    expect(messages().join()).not.toContain('đã ngừng bán');
+    vi.advanceTimersByTime(MINUTE);
+    await settle();
+    ctrl.expectNone(`${HOLDS}/h1`);
+  });
+
+  it('tải lại sau giờ đóng bán khi đang giữ ghế: mở lại đúng suất, ghế còn, thu được', async () => {
+    late('19:46');
+    const { ctrl, $, pressed, location, settle, released, goto, flushDay, flushSeats, give, key } = await setup();
+    await goto('/quay?suat=s1');
+    await flushDay();
+    ctrl.expectOne(`${HOLDS}/h1`).flush(hold(['g9', 'g10'], { expiresAt: vn('19:52') }));
+    await settle();
+    expect(released()).toEqual([]);
+    expect([pressed(), location.path()]).toEqual([['19:30'], '/quay?suat=s1']);
+    await flushSeats();
+    expect(text($('.pos-carthead h2'))).toBe('2 ghế đã chọn');
+    await give('200000');
+    await key('Enter');
+    ctrl.expectOne(SELL).flush(ORDER);
+    await settle();
+    expect(text($('.pos-carthead'))).toContain('Đơn 9PUUA8UAĐã thanh toán');
+  });
+
+  it('địa chỉ trỏ suất khác suất đang giữ ghế: mở suất đang giữ', async () => {
+    const { ctrl, $, pressed, location, settle, released, goto, flushDay, flushSeats } = await setup();
+    await goto('/quay?suat=s3');
+    await flushDay();
+    ctrl.expectOne(`${HOLDS}/h1`).flush(hold(['g9']));
+    await settle();
+    expect([pressed(), location.path(), released()]).toEqual([['19:30'], '/quay?suat=s1', []]);
+    await flushSeats();
+    expect(text($('.pos-line__seat'))).toBe('G9');
+  });
+
+  it('đơn tìm thấy lúc bấm ghế ở suất đã đóng bán: hiện đơn, không nhảy sang suất khác', async () => {
+    late('19:46');
+    const { ctrl, $, seatEl, pressed, settle, goto, flushDay, flushSeats, flushSold } = await setup();
+    const ask = () => ctrl.expectOne(`${HOLDS}/h1`);
+    await goto('/quay?suat=s1');
+    offline(ask());
+    await flushDay();
+    offline(ask());
+    await flushSeats();
+    seatEl('g8').click();
+    await settle();
+    await flushSold();
+    expect([pressed(), text($('.pos-carthead .ad-micro'))]).toEqual([['19:30'], 'Đơn 9PUUA8UA']);
+    ctrl.expectNone(HOLDS);
+  });
+
+  it('đang chờ hỏi bản lưu lúc bấm ghế: sang phút mới không mở lại giỏ, ghế vừa bấm còn nguyên', async () => {
+    fakeIntervals();
+    const { ctrl, $, seatEl, settle, goto, flushDay, flushSeats } = await setup();
+    const ask = () => ctrl.expectOne(`${HOLDS}/h1`);
+    await goto('/quay?suat=s1');
+    offline(ask());
+    await flushDay();
+    offline(ask());
+    await flushSeats();
+    // chờ quá 15 giây là lời gọi tự hết hạn nên bấm ngay trước lúc sang phút
+    vi.advanceTimersByTime(MINUTE - 5000);
+    seatEl('g8').click();
+    await settle();
+    const slow = ask();
+    vi.advanceTimersByTime(5000);
+    await settle();
+    ctrl.expectNone(`${HOLDS}/h1`);
+    slow.flush({ code: 'HOLD_NOT_FOUND' }, { status: 404, statusText: 'Not Found' });
+    await settle();
+    ctrl.expectOne(HOLDS).flush(hold(['g8']), { status: 201, statusText: 'Created' });
+    await settle();
+    expect(text($('.pos-line__seat'))).toBe('G8');
+  });
+
+  it('suất đang giữ ghế không có trong danh sách của cụm: nhả ghế, mở suất mặc định', async () => {
+    const { ctrl, pressed, settle, released, goto, flushDay } = await setup();
+    await goto('/quay?suat=s1');
+    await flushDay(SHOWS.filter((s) => s.id !== 's1'));
+    ctrl.expectOne(`${HOLDS}/h1`).flush(hold(['g9']));
+    await settle();
+    expect([released(), pressed(), saved()]).toEqual([[`${HOLDS}/h1`], ['19:45'], null]);
+  });
+
+  it('chưa hỏi xong bản lưu thì chưa mở suất nào', async () => {
+    const { ctrl, $, pressed, key, search, settle, goto, flushDay } = await setup();
+    await goto();
+    await flushDay();
+    expect($('.pos-left .cb-skel')).not.toBeNull();
+    await search('mua he');
+    $<HTMLInputElement>('input[aria-label="Tìm suất chiếu"]')!.focus();
+    await key('Enter');
+    expect(FakeSocket.all).toHaveLength(0);
+    ctrl.expectOne(`${HOLDS}/h1`).flush(hold([], { status: 'EXPIRED' }));
+    await search('');
+    await settle();
+    expect(pressed()).toEqual(['19:30']);
+  });
+});
+
+describe('PosPage: suất sau 0 giờ', () => {
+  const khuya = show('khuya', '00:15', 'm1', 'Phòng 5', { startsAt: '2026-12-12T17:15:00Z', endsAt: '2026-12-12T19:38:00Z', salesCloseAt: '2026-12-12T17:30:00Z' });
+
+  it('bán được từ tối hôm trước, ghi rõ ngày mai; qua nửa đêm thì thôi ghi', async () => {
+    fakeIntervals();
+    vi.setSystemTime(new Date(vn('23:45')));
+    const { ctrl, $, buttons, pressed, settle, goto, flushDay, flushSeats, pick } = await setup();
+    await goto();
+    await flushDay(SHOWS, [khuya]);
+    expect(buttons().map((b) => text(b.querySelector('.pos-show__meta')))).toEqual(['T13 Phòng 5 · sau 30 phút · ngày mai']);
+    expect(pressed()).toEqual(['00:15']);
+    expect(text($('.pos-showhead__meta'))).toBe('Phòng 5 · 00:15 – 02:23 · 2D Phụ đề · ngày mai');
+    await flushSeats('khuya');
+    await pick('g9');
+    vi.setSystemTime(new Date('2026-12-12T17:00:00Z'));
+    vi.advanceTimersByTime(1000);
+    await settle();
+    expect(text(buttons()[0])).toContain('Phòng 5 · sau 15 phút');
+    expect(text($('.pos-left')) + text($('.pos-showhead'))).not.toContain('ngày mai');
+    expect(text($('.pos-line__seat'))).toBe('G9');
+    ctrl.match(() => true);
   });
 });

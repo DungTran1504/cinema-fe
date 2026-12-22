@@ -1,6 +1,6 @@
 import { OrderView } from '@cinema/api-client';
 import { formatLabel, formatTime, PrintTicket, ticketDate, toRating } from '@cinema/ui';
-import { DayShow } from '../../shared/day-shows';
+import { DayShow, dayNote } from '../../shared/day-shows';
 
 const MINUTE = 60_000;
 const SOON_MINUTES = 60;
@@ -30,7 +30,12 @@ export function posShows(shows: DayShow[], nowMs: number, query: string): PosSho
 function metaOf(s: DayShow, nowMs: number, soon: boolean): string {
   if (s.startMs <= nowMs) return `đã chiếu ${Math.floor((nowMs - s.startMs) / MINUTE)} phút`;
   const left = Math.ceil((s.startMs - nowMs) / MINUTE);
-  return soon && left <= SOON_MINUTES ? `sau ${left} phút` : s.format;
+  return withNote(soon && left <= SOON_MINUTES ? `sau ${left} phút` : s.format, s, nowMs);
+}
+
+/** Thêm `· ngày mai` cho suất sau 0 giờ. */
+export function withNote(text: string, s: DayShow, nowMs: number): string {
+  return [text, dayNote(s.startMs, nowMs)].filter(Boolean).join(' · ');
 }
 
 const plain = (s: string) =>

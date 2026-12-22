@@ -63,6 +63,7 @@ export class CounterCart {
   private readonly shakeSig = signal<{ id: string; key: number } | undefined>(undefined);
   private readonly salesClosedSig = signal(false);
   private readonly recoveredSig = signal<OrderView | null>(null);
+  private readonly pendingSig = signal(false);
 
   readonly mine = computed(() => this.session().mine());
   /** Ghế vừa bị 409 mà realtime chưa kịp báo. */
@@ -80,6 +81,13 @@ export class CounterCart {
   /** Đơn đã thu tìm thấy muộn: lúc `init` bị mất mạng, chọn ghế tiếp mới kiểm tra được. */
   readonly recovered = this.recoveredSig.asReadonly();
 
+  /** Mất mạng nên chưa biết khách trong bản lưu đã trả tiền hay còn giữ ghế. */
+  readonly pending = this.pendingSig.asReadonly();
+
+  /** Lượt giữ của đơn đang hiện ở màn đã thanh toán. Bản lưu còn tới khi sang khách khác, để tải lại trang vẫn thấy đơn. */
+  private sold?: string;
+  /** Lượt giữ còn hạn mà `recover` tìm thấy, chờ mở đúng suất. */
+  private found?: HoldResult;
   private queue: Promise<unknown> = Promise.resolve();
   private shakes = 0;
   private gone = false;
@@ -105,12 +113,29 @@ export class CounterCart {
     });
   }
 
+  /** Tìm lại khách đang dở khi chưa mở suất nào: đơn đã thu, hoặc suất phải mở lại vì ghế còn giữ hay chưa hỏi được server. */
+  async recover(): Promise<{ order?: OrderView; showtimeId?: string }> {
+    this.found = undefined;
+    const order = await this.init('', () => undefined);
+    if (order) return { order };
+    const saved = this.unsettled();
+    return saved ? { showtimeId: saved.showtimeId } : {};
+  }
+
+  /** Sang khách khác: thôi nhớ đơn vừa thu. Bản lưu chưa hỏi được server thì vẫn giữ. */
+  dismiss(): void {
+    store.forget(this.sold);
+    this.sold = undefined;
+    this.recoveredSig.set(null);
+  }
+
   /** Bấm một ghế hoặc kéo một vùng: một lời gọi cho cả vùng. */
   select(seats: CartSeat[]): Promise<void> {
     const s = this.session();
     const mine = s.mine();
     const fresh = seats.filter((x) => !mine.has(x.id));
     if (!s.showtimeId || this.locked() || !fresh.length) return Promise.resolve();
+    this.dismiss();
     return this.run(s, true, fresh.map((x) => x.id), (op) => this.take(s, op, fresh));
   }
 
@@ -120,16 +145,17 @@ export class CounterCart {
     return this.run(s, false, [id], () => this.giveBack(s, id));
   }
 
-  /** Bỏ hết ghế và nhả lượt giữ. */
+  /** Bỏ hết ghế, nhả lượt giữ, thôi nhớ đơn vừa thu. */
   clear(): Promise<void> {
     const s = this.session();
     if (this.locked()) return Promise.resolve();
+    this.dismiss();
     if (s.holdId || s.ops().length) return this.drop(s);
     s.expired.set(false);
     return Promise.resolve();
   }
 
-  /** Đổi suất hoặc rời trang: như `clear`, không chờ. */
+  /** Đổi suất hoặc rời trang: nhả ghế, không chờ. Đơn vừa thu vẫn nhớ, đổi suất thì gọi thêm `dismiss`. */
   leave(): void {
     const s = this.session();
     if (s.showtimeId && !this.locked()) void this.drop(s);
@@ -137,7 +163,6 @@ export class CounterCart {
 
   /** Đơn mới. */
   restart(): void {
-    this.recoveredSig.set(null);
     void this.clear();
   }
 
@@ -202,8 +227,10 @@ export class CounterCart {
 
   private async take(s: Session, op: Op, seats: CartSeat[]): Promise<void> {
     if (!s.holdId) {
-      const sold = await this.restore(s);
-      if (sold) return this.recoveredSig.set(sold);
+      const order = await this.restore(s);
+      if (order) this.recoveredSig.set(order);
+      // Vừa tìm lại được đơn sau lúc bấm ghế: màn hình đang hiện đơn đó, không giữ ghế ngầm phía sau.
+      if (this.sold) return;
     }
     await this.refresh(s);
     // Ghế vừa mất thì gửi lại phần còn lại đúng một lần.
@@ -264,7 +291,7 @@ export class CounterCart {
       const order = await firstValueFrom(this.api.confirm(s.holdId, method));
       // Trang đã đóng thì giữ bản lưu để lần sau vào còn thấy đơn.
       if (this.current(s)) {
-        store.forget(s.holdId);
+        this.sold = s.holdId;
         this.open(s.showtimeId, s.resync);
       }
       return order;
@@ -282,12 +309,30 @@ export class CounterCart {
     if (known && e.code === 'SEAT_UNAVAILABLE' && this.current(s)) void this.drop(s);
   }
 
+  /** Bản lưu, trừ khi là đơn đang hiện. */
+  private unsettled(): Saved | null {
+    const saved = store.read();
+    return saved?.holdId === this.sold ? null : saved;
+  }
+
   /** Lượt giữ đã lưu: còn hạn thì nhận lại, đã thu tiền thì trả đơn. Lỗi mạng thì ném ra và giữ bản lưu. */
   private async restore(s: Session): Promise<OrderView | null> {
-    const saved = store.read();
-    if (!saved || !this.current(s)) return null;
+    if (!this.current(s)) return null;
+    const saved = this.unsettled();
     try {
-      const r = await firstValueFrom(this.api.getHold(saved.holdId));
+      const order = saved && (await this.ask(s, saved));
+      if (this.current(s)) this.pendingSig.set(false);
+      return order;
+    } catch (e) {
+      if (this.current(s)) this.pendingSig.set(true);
+      throw e;
+    }
+  }
+
+  private async ask(s: Session, saved: Saved): Promise<OrderView | null> {
+    try {
+      const r = this.found?.holdId === saved.holdId ? this.found : await firstValueFrom(this.api.getHold(saved.holdId));
+      this.found = undefined;
       if (r.status === 'ACTIVE' && saved.showtimeId === s.showtimeId) {
         this.adopt(s, r);
         return null;
@@ -295,9 +340,17 @@ export class CounterCart {
       const order = r.status === 'CONVERTED' && r.orderId ? await firstValueFrom(this.api.order(r.orderId)) : null;
       // Đã đổi suất trong lúc chờ: để giỏ sau tự đọc lại bản lưu.
       if (!this.current(s)) return null;
+      if (order) {
+        this.sold = saved.holdId;
+        return order;
+      }
+      if (r.status === 'ACTIVE' && !s.showtimeId) {
+        this.found = r;
+        return null;
+      }
       store.forget(saved.holdId);
       if (r.status === 'ACTIVE') await this.release(saved.holdId);
-      return order;
+      return null;
     } catch (e) {
       const err = toApiError(e);
       if (err.status !== 403 && err.status !== 404) throw err;
