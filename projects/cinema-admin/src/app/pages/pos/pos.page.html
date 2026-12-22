@@ -130,51 +130,137 @@
       </div>
     </main>
     <aside class="pos-cart" aria-label="Giỏ">
-      <div class="pos-carthead">
-        <div class="pos-carthead__text">
-          <span class="ad-micro">Đơn mới</span>
-          <h2>{{ countText() }}</h2>
-        </div>
-        @if (lines().length && cart.expiresAt(); as at) {
-          <cb-hold-timer [expiresAt]="at" (expire)="cart.expire()" />
-        }
-      </div>
-      <div class="pos-cartbody">
-        @if (paid(); as o) {
-          <div class="ad-banner ad-banner--success" role="status">
-            <svg cbIcon name="circle-check" [size]="20"></svg>
-            <span><b>Đơn {{ o.code }} đã thanh toán</b> · ghế {{ paidSeats(o) }}. Không cần thu tiền lại.</span>
+      @if (done(); as d) {
+        <div class="pos-carthead">
+          <div class="pos-carthead__text">
+            <span class="ad-micro">Đơn {{ d.order.code }}</span>
+            <h2>{{ d.title }}</h2>
           </div>
-        }
-        @if (lines().length) {
-          <ul class="pos-lines">
-            @for (l of lines(); track l.id) {
-              <li class="pos-line">
-                <span class="pos-line__seat">{{ l.label }}</span>
-                <span class="pos-line__type">{{ l.type }}</span>
-                <span class="pos-line__price">{{ l.price | vnd }}</span>
-                <button type="button" class="pos-x" [attr.aria-label]="'Bỏ ghế ' + l.label" [disabled]="cart.locked()" (click)="cart.unselect(l.id)">
-                  <svg cbIcon name="x" [size]="18"></svg>
-                </button>
-              </li>
+        </div>
+        <div class="pos-cartbody">
+          <div class="pos-done" role="status">
+            <span class="pos-done__icon"><svg cbIcon name="circle-check" [size]="28"></svg></span>
+            <span class="pos-done__label">{{ d.label }}</span>
+            <span class="pos-done__change">{{ d.amount | vnd }}</span>
+            <span class="ad-cap">{{ d.sub }}</span>
+          </div>
+          @switch (printed()) {
+            @case ('sent') {
+              <div class="ad-row pos-printed"><svg cbIcon name="printer" [size]="18"></svg><span>Đã gửi {{ d.order.tickets.length }} vé tới máy in</span></div>
             }
-          </ul>
-          <div class="pos-total"><span>Tổng tiền</span><b>{{ total() | vnd }}</b></div>
-        } @else if (listState().kind === 'loading') {
-          <cb-skeleton shape="rect" width="100%" height="44px" radius="var(--radius-sm)" />
-          <cb-skeleton shape="rect" width="100%" height="44px" radius="var(--radius-sm)" />
-        } @else {
-          <cb-empty-state
-            icon="armchair"
-            title="Chưa chọn ghế"
-            description="Bấm ghế trên sơ đồ, hoặc kéo chuột để chọn nhiều ghế liền nhau."
-            [compact]="true"
-          />
-        }
-      </div>
-      <div class="pos-foot">
-        <button cbButton variant="ghost" [block]="true" shortcut="Esc" [disabled]="!lines().length || cart.locked()" (click)="cart.clear()">Bỏ chọn tất cả</button>
-      </div>
+            @case ('failed') {
+              <div class="ad-banner ad-banner--danger" role="alert"><svg cbIcon name="triangle-alert" [size]="20"></svg><span>Chưa in được vé. Bạn bấm In lại nhé.</span></div>
+            }
+            @default {
+              <div class="ad-banner"><svg cbIcon name="printer" [size]="20"></svg><span>Vé của đơn này chưa in lại. Bấm In lại nếu khách chưa có vé.</span></div>
+            }
+          }
+          <div class="pos-paper" role="group" aria-label="Xem trước vé in">
+            @for (t of d.preview; track t.code) {
+              <div class="pos-paper__item"><cb-ticket-print [ticket]="t" /></div>
+            }
+          </div>
+        </div>
+        <div class="pos-foot">
+          <button cbButton variant="primary" size="xl" [block]="true" icon="plus" shortcut="Enter" (click)="newOrder()">Đơn mới</button>
+          <!-- detail 2: cú thứ hai của bấm đúp, để không in trùng vé -->
+          <button cbButton variant="secondary" [block]="true" icon="printer" (click)="$event.detail < 2 && print(d.order)">In lại</button>
+        </div>
+      } @else {
+        <div class="pos-carthead">
+          <div class="pos-carthead__text">
+            <span class="ad-micro">Đơn mới</span>
+            <h2>{{ countText() }}</h2>
+          </div>
+          @if (lines().length && cart.expiresAt(); as at) {
+            <cb-hold-timer [expiresAt]="at" (expire)="cart.expire()" />
+          }
+        </div>
+        <div class="pos-cartbody">
+          @if (cart.unsure()) {
+            <div class="ad-banner ad-banner--danger" role="alert"><svg cbIcon name="triangle-alert" [size]="20"></svg><span>{{ unsureText }}</span></div>
+          }
+          @if (lines().length) {
+            <ul class="pos-lines">
+              @for (l of lines(); track l.id) {
+                <li class="pos-line">
+                  <span class="pos-line__seat">{{ l.label }}</span>
+                  <span class="pos-line__type">{{ l.type }}</span>
+                  <span class="pos-line__price">{{ l.price | vnd }}</span>
+                  <button type="button" class="pos-x" [attr.aria-label]="'Bỏ ghế ' + l.label" [disabled]="cart.locked()" (click)="cart.unselect(l.id)">
+                    <svg cbIcon name="x" [size]="18"></svg>
+                  </button>
+                </li>
+              }
+            </ul>
+            <div class="pos-total"><span>Tổng tiền</span><b>{{ total() | vnd }}</b></div>
+            <div class="ad-seg pos-pay" role="group" aria-label="Hình thức thanh toán">
+              <button type="button" [attr.aria-pressed]="method() === 'CASH'" [disabled]="cart.locked()" (click)="method.set('CASH')">
+                <svg cbIcon name="banknote" [size]="18"></svg>Tiền mặt
+              </button>
+              <button type="button" [attr.aria-pressed]="method() === 'CARD'" [disabled]="cart.locked()" (click)="method.set('CARD')">
+                <svg cbIcon name="credit-card" [size]="18"></svg>Thẻ tại quầy
+              </button>
+            </div>
+            @if (method() === 'CASH') {
+              <cb-text-field label="Khách đưa" size="lg">
+                <input
+                  #money
+                  cbInput
+                  [mono]="true"
+                  type="text"
+                  inputmode="numeric"
+                  autocomplete="off"
+                  [readOnly]="cart.locked()"
+                  [value]="givenText()"
+                  (input)="typeGiven(money)"
+                />
+                <span cbSuffix>₫</span>
+              </cb-text-field>
+              <div class="pos-quick" role="group" aria-label="Chọn nhanh số tiền khách đưa">
+                @for (m of quick; track m.value) {
+                  <button type="button" [attr.aria-pressed]="given() === m.value" [disabled]="cart.locked()" (click)="given.set(m.value)">{{ m.label }}</button>
+                }
+                <button type="button" [attr.aria-pressed]="given() === total()" [disabled]="cart.locked()" (click)="given.set(total())">Đủ tiền</button>
+              </div>
+              <div class="pos-change" [class.pos-change--short]="!change().ok" role="status">
+                <span>{{ change().label }}</span><b>{{ change().amount | vnd }}</b>
+              </div>
+            } @else {
+              <div class="ad-banner ad-banner--info">
+                <svg cbIcon name="credit-card" [size]="20"></svg>
+                <span>Khách quẹt hoặc chạm thẻ trên máy POS. Khi máy báo <b>thành công</b>, bấm Xác nhận để in vé.</span>
+              </div>
+            }
+          } @else if (listState().kind === 'loading') {
+            <cb-skeleton shape="rect" width="100%" height="44px" radius="var(--radius-sm)" />
+            <cb-skeleton shape="rect" width="100%" height="44px" radius="var(--radius-sm)" />
+          } @else {
+            <cb-empty-state
+              icon="armchair"
+              title="Chưa chọn ghế"
+              description="Bấm ghế trên sơ đồ, hoặc kéo chuột để chọn nhiều ghế liền nhau."
+              [compact]="true"
+            />
+          }
+        </div>
+        <div class="pos-foot">
+          <button
+            cbButton
+            variant="primary"
+            size="xl"
+            [block]="true"
+            icon="printer"
+            shortcut="Enter"
+            [loading]="cart.confirming()"
+            [disabled]="!payable()"
+            (click)="confirm()"
+          >
+            Xác nhận &amp; In vé
+          </button>
+          <button cbButton variant="ghost" [block]="true" shortcut="Esc" [disabled]="!lines().length || cart.locked()" (click)="clearCart()">Bỏ chọn tất cả</button>
+        </div>
+      }
     </aside>
   </div>
 </div>
@@ -186,5 +272,5 @@
   title="Hết thời gian giữ ghế"
   description="Ghế bạn chọn đã được nhả. Bạn chọn lại ghế nhé."
 >
-  <button cbButton cbActions variant="primary" (click)="cart.clear()">Chọn lại</button>
+  <button cbButton cbActions variant="primary" (click)="clearCart()">Chọn lại</button>
 </cb-dialog>

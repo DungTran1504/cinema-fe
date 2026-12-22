@@ -16,6 +16,7 @@ import { SessionStore } from '../../core/session.store';
 import { FakeResizeObserver } from '../../shared/resize-observer.fixture';
 import { CounterCart } from './counter-cart';
 import { PosPage } from './pos.page';
+import { PrintService } from './print.service';
 
 const ADMIN = '/api/v1/core/admin';
 const B = '/api/v1/booking';
@@ -71,7 +72,12 @@ const AVAIL: Availability[] = [
 const hold = (seatIds: string[], p: Partial<HoldResult> = {}): HoldResult => ({
   holdId: 'h1', holdToken: null, expiresAt: later(NOW, 10), seatIds, status: 'ACTIVE', orderId: null, ...p,
 });
-const ORDER = { id: 'o1', code: '9PUUA8UA', status: 'PAID', amount: 190000, seats: [{ label: 'G9' }, { label: 'G10' }] } as OrderView;
+const ORDER = {
+  id: 'o1', code: '9PUUA8UA', status: 'PAID', cinemaId: 'c1', amount: 190000, paymentMethod: 'CASH',
+  showtime: { id: 's1', movieTitle: 'Hành Tinh Cuối Cùng', cinemaName: 'Mây Xanh Quận 1', roomName: 'Phòng 3', startsAt: vn('19:30'), format: '2D', language: 'SUB', ageRating: 'T13', posterUrl: null },
+  seats: [{ seatId: 'g9', label: 'G9', price: 95000, type: 'VIP' }, { seatId: 'g10', label: 'G10', price: 95000, type: 'VIP' }],
+  tickets: [{ id: 't1', seatLabel: 'G9', status: 'VALID', qr: 'T.1', code: '9PUUA8UA-1' }, { id: 't2', seatLabel: 'G10', status: 'VALID', qr: 'T.2', code: '9PUUA8UA-2' }],
+} as OrderView;
 
 class FakeSocket {
   static all: FakeSocket[] = [];
@@ -221,11 +227,39 @@ async function setup(user: Partial<StaffUser> = {}, cinemas = CINEMAS.slice(0, 1
     box.dispatchEvent(new Event('input'));
     await settle();
   };
+  /** Như chuột thật: nhấn, focus, rồi click. */
+  const mouse = async (el: HTMLElement) => {
+    if (el.dispatchEvent(new PointerEvent('pointerdown', { bubbles: true, cancelable: true }))) el.focus();
+    el.click();
+    await settle();
+  };
+  /** Gõ phím ở chỗ đang focus. Trả về true nếu trang chặn hành động gốc của phím. */
+  const key = async (k: string, init: KeyboardEventInit = {}) => {
+    const e = new KeyboardEvent('keydown', { key: k, bubbles: true, cancelable: true, ...init });
+    (document.activeElement ?? document.body).dispatchEvent(e);
+    await settle();
+    return e.defaultPrevented;
+  };
+  const money = () => $<HTMLInputElement>('.pos-cartbody input')!;
+  const give = async (value: string) => {
+    money().value = value;
+    money().dispatchEvent(new Event('input'));
+    await settle();
+  };
+  /** Chọn G9, G10 (190.000) bằng chuột. */
+  const pickTwo = async () => {
+    await pick('g9');
+    seatEl('g10').dispatchEvent(new PointerEvent('pointerdown', { bubbles: true }));
+    seatEl('g10').focus();
+    await pick('g10', ['g9', 'g10']);
+  };
+  const change = () => text($('.pos-change'));
+  const sell = () => button('Xác nhận')!;
   const messages = () => TestBed.inject(ToastService).toasts().map((t) => t.message);
   const released = () => ctrl.match((r) => r.method === 'DELETE').map((r) => (r.flush(null), r.request.url));
   return {
     harness, ctrl, router, location, session, rap, root, $, $$, settle, seatsUrl, dayCalls, availCalls, flushDay, flushAvail, flushSeats, goto, boot, goLive,
-    seatEl, pick, loseReply, cart, map, buttons, times, pressed, chooseShow, button, search, messages, released,
+    seatEl, pick, pickTwo, mouse, key, money, give, change, sell, loseReply, cart, map, buttons, times, pressed, chooseShow, button, search, messages, released,
   };
 }
 
@@ -234,6 +268,11 @@ function fakeIntervals() {
   vi.useFakeTimers({ toFake: ['Date', 'setInterval', 'clearInterval'] });
   vi.setSystemTime(new Date(NOW));
 }
+
+/** Bản giả của window.print(). */
+let print: ReturnType<typeof vi.fn>;
+/** Còn gì của lần in trên trang. */
+const leftovers = () => document.querySelectorAll('.print-area').length + [...document.querySelectorAll('style')].filter((s) => s.textContent?.includes('@page')).length;
 
 let visibility: DocumentVisibilityState = 'visible';
 const setVisibility = (v: DocumentVisibilityState) => {
@@ -247,6 +286,8 @@ beforeEach(() => {
   FakeSocket.all = [];
   FakeResizeObserver.install();
   visibility = 'visible';
+  print = vi.fn();
+  vi.stubGlobal('print', print);
   slow = new Promise((r) => (leave = () => r(true)));
   Object.defineProperty(document, 'visibilityState', { configurable: true, get: () => visibility });
   vi.useFakeTimers({ toFake: ['Date'] });
@@ -255,6 +296,8 @@ beforeEach(() => {
 afterEach(() => {
   TestBed.resetTestingModule();
   vi.useRealTimers();
+  vi.unstubAllGlobals();
+  vi.restoreAllMocks();
   Reflect.deleteProperty(document, 'visibilityState');
   document.documentElement.removeAttribute('style');
 });
@@ -984,10 +1027,510 @@ describe('PosPage: đổi suất', () => {
   });
 });
 
+describe('PosPage: thu tiền', () => {
+  it('tiền mặt đủ', async () => {
+    const { $, $$, button, boot, pickTwo, mouse, money, change, sell } = await setup();
+    await boot();
+    expect(sell().disabled).toBe(true);
+    expect($('.pos-pay')).toBeNull();
+    await pickTwo();
+    expect($$('.pos-pay button').map((b) => [text(b), b.getAttribute('aria-pressed')])).toEqual([['Tiền mặt', 'true'], ['Thẻ tại quầy', 'false']]);
+    // không điền sẵn tiền khách đưa
+    expect(money().value).toBe('');
+    expect(money().inputMode).toBe('numeric');
+    expect(text($('.pos-cartbody label'))).toBe('Khách đưa');
+    expect($$('.pos-quick button').map((b) => text(b))).toEqual(['100.000', '200.000', '500.000', 'Đủ tiền']);
+    expect(change()).toBe('Còn thiếu190.000\u00a0₫');
+    expect(sell().disabled).toBe(true);
+    await mouse(button('200.000')!);
+    expect(money().value).toBe('200.000');
+    expect(change()).toBe('Tiền thối10.000\u00a0₫');
+    expect(sell().disabled).toBe(false);
+    await mouse(button('100.000')!);
+    expect(change()).toBe('Còn thiếu90.000\u00a0₫');
+    expect($('.pos-change')!.classList).toContain('pos-change--short');
+    expect(sell().disabled).toBe(true);
+    expect(button('100.000')!.getAttribute('aria-pressed')).toBe('true');
+    await mouse(button('Đủ tiền')!);
+    expect([money().value, change()]).toEqual(['190.000', 'Tiền thối0\u00a0₫']);
+    expect($$('.pos-quick [aria-pressed="true"]').map((b) => text(b))).toEqual(['Đủ tiền']);
+  });
+
+  it('gõ tiền khách đưa: thêm dấu chấm, bỏ chữ lạ, giữ chỗ con trỏ', async () => {
+    const { boot, pickTwo, money, give, change } = await setup();
+    await boot();
+    await pickTwo();
+    await give('200000');
+    expect([money().value, change()]).toEqual(['200.000', 'Tiền thối10.000\u00a0₫']);
+    // gõ thêm chữ: số không đổi, chữ vẫn phải mất
+    await give('200.000a');
+    expect(money().value).toBe('200.000');
+    const type = async (value: string, caret: number) => {
+      money().value = value;
+      money().setSelectionRange(caret, caret);
+      money().dispatchEvent(new Event('input'));
+      return [money().value, money().selectionStart];
+    };
+    // chèn 5 sau số 2: 2|00.000 → 25|00.000
+    expect(await type('2500.000', 2)).toEqual(['2.500.000', 3]);
+    // xoá dấu chấm: con trỏ nhảy qua dấu, lần xoá sau mới mất số
+    expect(await type('2500.000', 1)).toEqual(['2.500.000', 1]);
+    await give('');
+    expect([money().value, change()]).toEqual(['', 'Còn thiếu190.000\u00a0₫']);
+  });
+
+  it('đổi ghế sau khi đã gõ tiền: tính lại tiền thối và nút xác nhận', async () => {
+    const { ctrl, button, settle, boot, pick, pickTwo, give, change, sell } = await setup();
+    await boot();
+    await pickTwo();
+    await give('200000');
+    expect(sell().disabled).toBe(false);
+    await pick('f7', ['g9', 'g10', 'f7']);
+    expect(change()).toBe('Còn thiếu65.000\u00a0₫');
+    expect(sell().disabled).toBe(true);
+    button('Bỏ ghế G9')!.click();
+    await settle();
+    // chưa cần server trả lời
+    expect(change()).toBe('Tiền thối30.000\u00a0₫');
+    expect(sell().disabled).toBe(false);
+    ctrl.expectOne(`${HOLDS}/h1/seats/g9`).flush(hold(['g10', 'f7']));
+  });
+
+  it('Enter xác nhận', async () => {
+    const printed = vi.spyOn(PrintService.prototype, 'print').mockResolvedValue();
+    const { ctrl, $, button, settle, boot, pickTwo, mouse, key } = await setup();
+    await boot();
+    await pickTwo();
+    await mouse(button('200.000')!);
+    expect(await key('Enter')).toBe(true);
+    const req = ctrl.expectOne(SELL);
+    expect(req.request.body).toEqual({ holdId: 'h1', paymentMethod: 'CASH' });
+    expect(printed).not.toHaveBeenCalled();
+    req.flush(ORDER);
+    await settle();
+    expect(text($('.pos-carthead'))).toBe('Đơn 9PUUA8UAĐã thanh toán · Tiền mặt');
+    expect(text($('.pos-done'))).toBe('Tiền thối cho khách10.000\u00a0₫Khách đưa 200.000\u00a0₫ · Tổng 190.000\u00a0₫');
+    expect(text($('.pos-cartbody'))).toContain('Đã gửi 2 vé tới máy in');
+    expect($('.pos-lines')).toBeNull();
+    await vi.waitFor(() => expect(printed).toHaveBeenCalledTimes(1));
+    expect(printed.mock.calls[0][0]).toEqual([
+      {
+        cinema: 'Rạp Mây Xanh', cluster: 'Mây Xanh Quận 1', address: null, movie: 'Hành Tinh Cuối Cùng', rating: 'T13', format: '2D · Phụ đề', room: 'Phòng 3',
+        seats: ['G9'], date: 'T7 · 12/12/2026', time: '19:30', total: 95000, code: '9PUUA8UA-1', qrValue: 'T.1', printedAt: '19:12',
+      },
+      expect.objectContaining({ seats: ['G10'], code: '9PUUA8UA-2', qrValue: 'T.2' }),
+    ]);
+  });
+
+  it('màn đã thanh toán lên hình trước rồi mới in; xem trước hai vé đầu', async () => {
+    const { ctrl, $, $$, settle, boot, pickTwo, give, sell } = await setup();
+    await boot();
+    await pickTwo();
+    await give('200000');
+    sell().click();
+    await settle();
+    const frames: FrameRequestCallback[] = [];
+    vi.spyOn(window, 'requestAnimationFrame').mockImplementation((fn) => frames.push(fn));
+    const third = { id: 't3', seatLabel: 'G8', status: 'VALID', qr: 'T.3', code: '9PUUA8UA-3' };
+    ctrl.expectOne(SELL).flush({ ...ORDER, tickets: [...ORDER.tickets, third] });
+    await settle();
+    expect(text($('.pos-done__change'))).toBe('10.000\u00a0₫');
+    // trình duyệt chưa vẽ khung hình nào
+    expect(print).not.toHaveBeenCalled();
+    frames.forEach((fn) => fn(0));
+    await vi.waitFor(() => expect(print).toHaveBeenCalledTimes(1));
+    expect(document.querySelectorAll('body > .print-area cb-ticket-print')).toHaveLength(3);
+    expect($$('.pos-paper .cb-ticket__code').map(text)).toEqual(['9PUUA8UA-1', '9PUUA8UA-2']);
+    expect($('.pos-paper')!.getAttribute('aria-label')).toBe('Xem trước vé in');
+    window.dispatchEvent(new Event('afterprint'));
+    expect(leftovers()).toBe(0);
+  });
+
+  it('thẻ', async () => {
+    const { ctrl, $, button, settle, boot, pickTwo, mouse, key, sell } = await setup();
+    await boot();
+    await pickTwo();
+    await mouse(button('Thẻ tại quầy')!);
+    expect($('.pos-cartbody input')).toBeNull();
+    expect($('.pos-quick')).toBeNull();
+    expect(text($('.pos-cartbody .ad-banner--info'))).toBe('Khách quẹt hoặc chạm thẻ trên máy POS. Khi máy báo thành công, bấm Xác nhận để in vé.');
+    expect(sell().disabled).toBe(false);
+    await key('Enter');
+    const req = ctrl.expectOne(SELL);
+    expect(req.request.body).toEqual({ holdId: 'h1', paymentMethod: 'CARD' });
+    req.flush({ ...ORDER, paymentMethod: 'CARD' });
+    await settle();
+    expect(text($('.pos-carthead h2'))).toBe('Đã thanh toán · Thẻ tại quầy');
+    expect(text($('.pos-done'))).toBe('Đã thu bằng thẻ190.000\u00a0₫2 ghế · G9, G10');
+  });
+
+  it('đơn mới', async () => {
+    const { ctrl, $, $$, button, location, pressed, settle, boot, pick, pickTwo, mouse, give, key, money } = await setup();
+    await boot();
+    await pickTwo();
+    await give('200000');
+    await mouse(button('Thẻ tại quầy')!);
+    await key('Enter');
+    ctrl.expectOne(SELL).flush({ ...ORDER, paymentMethod: 'CARD' });
+    await vi.waitFor(() => expect(print).toHaveBeenCalled());
+    // Enter hoặc bấm đúp ngay lúc màn vừa đổi: chưa mở đơn mới
+    await key('Enter');
+    button('Đơn mới')!.click();
+    await settle();
+    expect($('.pos-done')).not.toBeNull();
+    vi.setSystemTime(new Date(Date.parse(NOW) + 700));
+    // giữ phím
+    expect(await key('Enter', { repeat: true })).toBe(true);
+    expect($('.pos-done')).not.toBeNull();
+    await key('Enter');
+    expect($('.pos-done')).toBeNull();
+    expect(text($('.pos-carthead h2'))).toBe('Chưa có ghế');
+    expect([pressed(), location.path()]).toEqual([['19:30'], '/quay?suat=s1']);
+    await pick('g8');
+    expect($$('.pos-pay [aria-pressed="true"]').map((b) => text(b))).toEqual(['Tiền mặt']);
+    expect(money().value).toBe('');
+    ctrl.expectNone(SELL);
+    expect(print).toHaveBeenCalledTimes(1);
+  });
+
+  it('Enter hai lần, bấm nút cùng lúc với Enter: thu một lần', async () => {
+    const { ctrl, $, settle, boot, pickTwo, give, sell } = await setup();
+    await boot();
+    await pickTwo();
+    await give('200000');
+    const enter = () => document.body.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', bubbles: true, cancelable: true }));
+    const nut = sell();
+    enter();
+    enter();
+    nut.click();
+    await settle();
+    enter();
+    nut.click();
+    await settle();
+    ctrl.expectOne(SELL).flush(ORDER);
+    await vi.waitFor(() => expect(print).toHaveBeenCalled());
+    enter();
+    await settle();
+    ctrl.expectNone(SELL);
+    expect($('.pos-done')).not.toBeNull();
+    expect(print).toHaveBeenCalledTimes(1);
+  });
+
+  it('Enter lúc bộ gõ đang soạn chữ thì không thu tiền', async () => {
+    const { ctrl, boot, pickTwo, give, money, key } = await setup();
+    await boot();
+    await pickTwo();
+    await give('200000');
+    money().focus();
+    expect(await key('Enter', { isComposing: true })).toBe(false);
+    // Safari: Enter chốt chữ không có isComposing mà mang mã 229
+    expect(await key('Enter', { keyCode: 229 })).toBe(false);
+    ctrl.expectNone(SELL);
+    await key('Enter');
+    ctrl.expectOne(SELL);
+  });
+
+  it('đi bằng mũi tên rồi Enter thì để ghế nhận phím; bấm chuột lại thì Enter là xác nhận', async () => {
+    const { ctrl, button, boot, pickTwo, mouse, key } = await setup();
+    await boot();
+    await pickTwo();
+    await mouse(button('200.000')!);
+    // trang không được chặn pointerdown, nếu chặn thì bấm chuột hết focus được
+    expect(document.activeElement).toBe(button('200.000'));
+    await key('Tab');
+    expect(await key('Enter')).toBe(false);
+    ctrl.expectNone(SELL);
+    await mouse(button('200.000')!);
+    expect(await key('Enter')).toBe(true);
+    ctrl.expectOne(SELL);
+  });
+
+  it('ghế vừa mất lúc thu: không báo đã thanh toán, không in, giữ tiền khách đưa', async () => {
+    const { ctrl, $, settle, boot, pick, pickTwo, give, key, money, messages, released } = await setup();
+    await boot();
+    await pickTwo();
+    await give('200000');
+    await key('Enter');
+    ctrl.expectOne(SELL).flush({ code: 'SEAT_UNAVAILABLE', message: 'Ghế không còn giữ được', details: {} }, { status: 409, statusText: 'x' });
+    await settle();
+    released();
+    await settle();
+    expect(messages()).toEqual(['Ghế không còn giữ được']);
+    expect($('.pos-done')).toBeNull();
+    await new Promise((r) => setTimeout(r, 50));
+    expect(print).not.toHaveBeenCalled();
+    await pick('g8');
+    expect(money().value).toBe('200.000');
+  });
+
+  it('mất phản hồi', async () => {
+    const { ctrl, $, $$, button, settle, boot, pickTwo, give, key, money, sell } = await setup();
+    await boot();
+    await pickTwo();
+    await give('200000');
+    await key('Enter');
+    // đang thu: khoá cách trả và tiền khách đưa
+    const locked = () => [money().readOnly, ...$$<HTMLButtonElement>('.pos-pay button, .pos-quick button, .pos-x').map((b) => b.disabled)];
+    expect(new Set(locked())).toEqual(new Set([true]));
+    await key('Escape');
+    expect(money().value).toBe('200.000');
+    offline(ctrl.expectOne(SELL));
+    await settle();
+    expect(text($('.pos-cartbody .ad-banner--danger[role="alert"]'))).toBe(LOST);
+    expect(new Set(locked())).toEqual(new Set([true]));
+    expect(button('Bỏ chọn tất cả')!.disabled).toBe(true);
+    expect(sell().disabled).toBe(false);
+    await key('Escape');
+    ctrl.expectNone(() => true);
+    expect(money().value).toBe('200.000');
+    await key('Enter');
+    const again = ctrl.expectOne(SELL);
+    expect(again.request.body).toEqual({ holdId: 'h1', paymentMethod: 'CASH' });
+    again.flush(ORDER);
+    await settle();
+    expect($('.pos-cartbody [role="alert"]')).toBeNull();
+    expect(text($('.pos-done__change'))).toBe('10.000\u00a0₫');
+    await vi.waitFor(() => expect(print).toHaveBeenCalledTimes(1));
+  });
+
+  it('in lỗi: vẫn ở màn đã thanh toán, In lại in được; bấm đúp chỉ in một lần', async () => {
+    print.mockImplementationOnce(() => {
+      throw new Error('bị chặn');
+    });
+    const { ctrl, $, button, settle, boot, pickTwo, give, key } = await setup();
+    await boot();
+    await pickTwo();
+    await give('200000');
+    await key('Enter');
+    ctrl.expectOne(SELL).flush(ORDER);
+    await vi.waitFor(() => expect(text($('.pos-cartbody [role="alert"]'))).toBe('Chưa in được vé. Bạn bấm In lại nhé.'));
+    expect(text($('.pos-done__change'))).toBe('10.000\u00a0₫');
+    expect(text($('.pos-cartbody'))).not.toContain('Đã gửi');
+    const again = button('In lại')!;
+    again.dispatchEvent(new MouseEvent('click', { bubbles: true, detail: 1 }));
+    await settle();
+    again.dispatchEvent(new MouseEvent('click', { bubbles: true, detail: 2 }));
+    await settle();
+    expect(print).toHaveBeenCalledTimes(2);
+    expect(document.querySelectorAll('body > .print-area cb-ticket-print')).toHaveLength(2);
+    expect($('.pos-cartbody [role="alert"]')).toBeNull();
+    expect(text($('.pos-cartbody'))).toContain('Đã gửi 2 vé tới máy in');
+    expect(text($('.pos-done__change'))).toBe('10.000\u00a0₫');
+  });
+
+  it('chọn ghế mới ngay trên màn đã thanh toán: đơn mới, không còn tiền của khách trước', async () => {
+    const { ctrl, $, boot, pick, pickTwo, give, key, money, sell } = await setup();
+    await boot();
+    await pickTwo();
+    await give('200000');
+    await key('Enter');
+    ctrl.expectOne(SELL).flush(ORDER);
+    await vi.waitFor(() => expect(print).toHaveBeenCalled());
+    await pick('g8');
+    expect($('.pos-done')).toBeNull();
+    expect(money().value).toBe('');
+    expect(sell().disabled).toBe(true);
+  });
+
+  it('bỏ chọn tất cả, đổi suất: không còn tiền của khách trước', async () => {
+    const { ctrl, settle, boot, pick, pickTwo, give, key, money, released, chooseShow, flushSeats } = await setup();
+    await boot();
+    await pickTwo();
+    await give('200000');
+    await key('Escape');
+    released();
+    await settle();
+    await pick('g8');
+    expect(money().value).toBe('');
+    await give('500000');
+    await chooseShow('19:45');
+    released();
+    await flushSeats('s2');
+    await pick('g8');
+    expect(money().value).toBe('');
+    ctrl.match(() => true);
+  });
+});
+
+describe('PosPage: phím tắt', () => {
+  const box = ($: (s: string) => HTMLElement | null) => $('input[aria-label="Tìm suất chiếu"]') as HTMLInputElement;
+
+  it('F2 focus ô tìm', async () => {
+    const { $, search, boot, key } = await setup();
+    await boot();
+    await search('hanh');
+    expect(await key('F2')).toBe(true);
+    expect(document.activeElement).toBe(box($));
+    expect([box($).selectionStart, box($).selectionEnd]).toEqual([0, 4]);
+  });
+
+  it('Enter trong ô tìm chọn suất đầu', async () => {
+    const { ctrl, pressed, search, boot, key } = await setup();
+    await boot();
+    await key('F2');
+    await search('19:4');
+    expect(await key('Enter')).toBe(true);
+    await search('');
+    expect(pressed()).toEqual(['19:45']);
+    // không có suất nào khớp
+    await search('khong co');
+    await key('Enter');
+    await search('');
+    expect(pressed()).toEqual(['19:45']);
+    ctrl.match(() => true);
+  });
+
+  it('Esc xoá chữ tìm trước, rồi mới bỏ ghế', async () => {
+    const { ctrl, $, search, settle, boot, pick, key, released } = await setup();
+    await boot();
+    await pick('g9');
+    await key('F2');
+    await search('mua');
+    await key('Escape');
+    expect(box($).value).toBe('');
+    // giữ phím không bỏ ghế
+    await key('Escape', { repeat: true });
+    ctrl.expectNone((r) => r.method === 'DELETE');
+    await key('Escape');
+    expect(released()).toEqual([`${HOLDS}/h1`]);
+    await settle();
+    expect(text($('.pos-carthead h2'))).toBe('Chưa có ghế');
+  });
+
+  it('Esc đóng chú giải tuổi, không bỏ ghế', async () => {
+    const { ctrl, $, boot, pick, mouse, key, released } = await setup();
+    await boot();
+    await pick('g9');
+    await mouse($('.pos-showhead .cb-rating')!);
+    expect($('.pos-showhead .cb-rating')!.hasAttribute('data-open')).toBe(true);
+    await key('Escape');
+    expect($('.pos-showhead .cb-rating')!.hasAttribute('data-open')).toBe(false);
+    ctrl.expectNone((r) => r.method === 'DELETE');
+    await key('Escape');
+    expect(released()).toHaveLength(1);
+  });
+
+  it('Esc ở màn đã thanh toán không làm gì', async () => {
+    const { ctrl, $, search, boot, pickTwo, give, key } = await setup();
+    await boot();
+    await pickTwo();
+    await give('200000');
+    await key('Enter');
+    ctrl.expectOne(SELL).flush(ORDER);
+    await vi.waitFor(() => expect($('.pos-done')).not.toBeNull());
+    await search('mua');
+    await key('Escape');
+    expect($('.pos-done')).not.toBeNull();
+    expect(box($).value).toBe('mua');
+  });
+
+  it('hộp thoại đang mở thì phím để hộp thoại nhận', async () => {
+    const { ctrl, $, button, cart, settle, boot, pickTwo, give, key } = await setup();
+    await boot();
+    await pickTwo();
+    await give('200000');
+    cart().expire();
+    await settle();
+    expect(document.activeElement).toBe(button('Chọn lại'));
+    expect(await key('F2')).toBe(false);
+    await key('Escape');
+    expect(await key('Enter')).toBe(false);
+    expect(document.activeElement).toBe(button('Chọn lại'));
+    expect($('.cb-dialog')).not.toBeNull();
+    ctrl.expectNone(() => true);
+  });
+
+  it('phiên hết hạn đang chờ đăng nhập lại thì không thu tiền', async () => {
+    const { ctrl, session, settle, boot, pickTwo, give, key } = await setup();
+    await boot();
+    await pickTwo();
+    await give('200000');
+    const refresh = session.refresh().catch(() => undefined);
+    await settle();
+    ctrl.expectOne(`${AUTH}/refresh`).flush(...REFUSED);
+    await refresh;
+    expect(await key('Enter')).toBe(false);
+    ctrl.expectNone(SELL);
+  });
+
+  it('phím kèm Ctrl, Alt, Cmd là của trình duyệt', async () => {
+    const { ctrl, boot, pickTwo, give, key } = await setup();
+    await boot();
+    await pickTwo();
+    await give('200000');
+    for (const mod of ['ctrlKey', 'altKey', 'metaKey']) expect(await key('Enter', { [mod]: true })).toBe(false);
+    ctrl.expectNone(SELL);
+    await key('Enter');
+    ctrl.expectOne(SELL);
+  });
+
+  it('rời trang thì phím tắt không còn tác dụng', async () => {
+    const { ctrl, router, settle, boot, pickTwo, give, key } = await setup();
+    await boot();
+    await pickTwo();
+    await give('200000');
+    await router.navigateByUrl('/soat-ve');
+    await settle();
+    ctrl.match(() => true);
+    expect(await key('F2')).toBe(false);
+    expect(await key('Enter')).toBe(false);
+    await key('Escape');
+    ctrl.expectNone(() => true);
+  });
+
+  it('rời trang lúc đang chờ thu: đơn về sau thì không in, bản lưu còn để lần sau thấy đơn', async () => {
+    const { ctrl, router, settle, boot, pickTwo, give, key } = await setup();
+    await boot();
+    await pickTwo();
+    await give('200000');
+    await key('Enter');
+    const req = ctrl.expectOne(SELL);
+    await router.navigateByUrl('/soat-ve');
+    await settle();
+    req.flush(ORDER);
+    await new Promise((r) => setTimeout(r, 80));
+    expect(print).not.toHaveBeenCalled();
+    expect(leftovers()).toBe(0);
+    expect(JSON.parse(sessionStorage.getItem(SAVED)!)).toEqual({ showtimeId: 's1', holdId: 'h1' });
+  });
+
+  it('rời trang ngay sau khi thu hoặc lúc đang in: không in nữa, gỡ vé in và khổ giấy', async () => {
+    const { ctrl, router, button, settle, boot, goto, pickTwo, give, key, flushDay, flushSeats } = await setup();
+    await boot();
+    await pickTwo();
+    await give('200000');
+    await key('Enter');
+    const req = ctrl.expectOne(SELL);
+    req.flush(ORDER);
+    await vi.waitFor(() => expect(print).toHaveBeenCalledTimes(1));
+    expect(leftovers()).toBe(2);
+    await router.navigateByUrl('/soat-ve');
+    await settle();
+    expect(leftovers()).toBe(0);
+    // lần này rời trước khi kịp in
+    ctrl.match(() => true);
+    await goto('/quay?suat=s1');
+    await flushDay();
+    ctrl.match((r) => r.url === `${B}/showtimes/availability`);
+    await flushSeats();
+    await pickTwo();
+    await give('200000');
+    vi.spyOn(window, 'requestAnimationFrame').mockImplementation((fn) => setTimeout(() => fn(0), 60) as unknown as number);
+    await key('Enter');
+    ctrl.expectOne(SELL).flush(ORDER);
+    await settle();
+    expect(button('In lại')).toBeDefined();
+    await router.navigateByUrl('/soat-ve');
+    await new Promise((r) => setTimeout(r, 120));
+    expect(print).toHaveBeenCalledTimes(1);
+    expect(leftovers()).toBe(0);
+  });
+});
+
 describe('PosPage: tải lại trang, hết phiên', () => {
-  it('đơn đã thu tiền tìm thấy khi mở lại thì báo ở giỏ', async () => {
+  it('đơn đã thu tiền tìm thấy khi mở lại: hiện màn đã thanh toán, không tự in', async () => {
     sessionStorage.setItem(SAVED, JSON.stringify({ showtimeId: 's1', holdId: 'h1' }));
-    const { ctrl, $, settle, goto, flushDay, flushSeats, pick } = await setup();
+    const { ctrl, $, button, settle, goto, flushDay, flushSeats, pick } = await setup();
     await goto('/quay?suat=s1');
     await flushDay();
     ctrl.expectOne(`${HOLDS}/h1`).flush(hold([], { status: 'CONVERTED', orderId: 'o1' }));
@@ -995,11 +1538,21 @@ describe('PosPage: tải lại trang, hết phiên', () => {
     ctrl.expectOne(`${B}/admin/orders/o1`).flush({ order: ORDER });
     await settle();
     await flushSeats();
-    const note = () => text($('.pos-cartbody [role="status"]'));
-    expect(note()).toContain('Đơn 9PUUA8UA đã thanh toán');
-    expect(note()).toContain('G9, G10');
+    expect(text($('.pos-carthead'))).toBe('Đơn 9PUUA8UAĐã thanh toán · Tiền mặt');
+    // không biết khách đã đưa bao nhiêu
+    expect(text($('.pos-done'))).toBe('Đã thanh toán190.000\u00a0₫2 ghế · G9, G10');
+    expect(text($('.pos-cartbody'))).not.toContain('Đã gửi');
+    expect(text($('.pos-cartbody .ad-banner'))).toBe('Vé của đơn này chưa in lại. Bấm In lại nếu khách chưa có vé.');
+    await new Promise((r) => setTimeout(r, 50));
+    expect(print).not.toHaveBeenCalled();
+    button('In lại')!.click();
+    await vi.waitFor(() => expect(print).toHaveBeenCalledTimes(1));
+    await settle();
+    expect(document.querySelectorAll('body > .print-area cb-ticket-print')).toHaveLength(2);
+    expect(text($('.pos-cartbody'))).toContain('Đã gửi 2 vé tới máy in');
     await pick('g8');
-    expect(note()).toBe('');
+    expect($('.pos-done')).toBeNull();
+    expect(text($('.pos-carthead h2'))).toBe('1 ghế đã chọn');
   });
 
   it('đơn đã thu tìm thấy muộn, lúc chọn ghế tiếp', async () => {
@@ -1010,15 +1563,17 @@ describe('PosPage: tải lại trang, hết phiên', () => {
     offline(ctrl.expectOne(`${HOLDS}/h1`));
     await settle();
     await flushSeats();
-    expect($('.pos-cartbody [role="status"]')).toBeNull();
+    expect($('.pos-done')).toBeNull();
     seatEl('g8').click();
     await settle();
     ctrl.expectOne(`${HOLDS}/h1`).flush(hold([], { status: 'CONVERTED', orderId: 'o1' }));
     await settle();
     ctrl.expectOne(`${B}/admin/orders/o1`).flush({ order: ORDER });
     await settle();
-    expect(text($('.pos-cartbody [role="status"]'))).toContain('Đơn 9PUUA8UA đã thanh toán');
+    expect(text($('.pos-carthead'))).toContain('Đơn 9PUUA8UAĐã thanh toán');
     ctrl.expectNone(HOLDS);
+    await new Promise((r) => setTimeout(r, 50));
+    expect(print).not.toHaveBeenCalled();
   });
 
   it('hết phiên rồi sang Đăng nhập: giữ bản lưu lượt giữ', async () => {

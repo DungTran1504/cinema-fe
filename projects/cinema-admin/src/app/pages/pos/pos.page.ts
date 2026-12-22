@@ -1,6 +1,6 @@
-import { ChangeDetectionStrategy, Component, computed, DestroyRef, effect, ElementRef, inject, input, linkedSignal, signal, untracked, viewChild } from '@angular/core';
+import { afterNextRender, ChangeDetectionStrategy, Component, computed, DestroyRef, effect, ElementRef, inject, Injector, input, linkedSignal, signal, untracked, viewChild } from '@angular/core';
 import { ActivatedRoute, Router, RouterLink } from '@angular/router';
-import { Availability, BookingApi, createLoader, LoadState, OrderView, SeatMapSnapshot, ServerClock, StaffRole } from '@cinema/api-client';
+import { Availability, BookingApi, CounterMethod, createLoader, LoadState, OrderView, SeatMapSnapshot, ServerClock, StaffRole } from '@cinema/api-client';
 import { SeatFeed, SeatsLive, SeatSocket } from '@cinema/realtime';
 import {
   HoldTimerComponent,
@@ -28,10 +28,12 @@ import {
   formatDayLabel,
   formatLabel,
   formatTime,
+  formatVND,
   IconDirective,
   initials,
   OccupancyBarComponent,
   SkeletonComponent,
+  TicketPrintComponent,
   ToastService,
   VndPipe,
 } from '@cinema/ui';
@@ -42,7 +44,9 @@ import { CHECKERS } from '../../core/staff.guard';
 import { DayShow, DayShowsLoader } from '../../shared/day-shows';
 import { pollWhileVisible } from '../../shared/poll';
 import { CounterCart } from './counter-cart';
-import { COUNTER_MAX_SEATS, PosShow, posShows, UNSURE_TEXT } from './pos.model';
+import { DONE_GUARD_MS, enterAction, enterTarget } from './pos-keys';
+import { changeOf, COUNTER_MAX_SEATS, parseMoney, PosShow, posShows, printTickets, QUICK, UNSURE_TEXT } from './pos.model';
+import { PrintService } from './print.service';
 
 const MINUTE = 60_000;
 const OCCUPANCY_MS = 15_000;
@@ -52,6 +56,10 @@ const GRACE_MS = 5000;
 /** Phần khung .pos-map chừa quanh sơ đồ, và chiều cao tối thiểu của sơ đồ. */
 const MAP_GAP = 28;
 const MAP_MIN = 320;
+
+const NAV_KEYS = ['Tab', 'ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight', 'Home', 'End'];
+/** Bản xem trước chỉ đủ chỗ cho hai vé. */
+const PREVIEW = 2;
 
 const ROLE_NAMES: [StaffRole, string][] = [
   ['TENANT_OWNER', 'Chủ rạp'],
@@ -70,11 +78,19 @@ interface Day {
   list: DayShow[];
 }
 
+/** Đơn đã thu tiền. `given` null: quẹt thẻ, hoặc đơn tìm lại sau khi tải trang. */
+interface Paid {
+  order: OrderView;
+  method: CounterMethod;
+  given: number | null;
+}
+
 /** Bán tại quầy: suất hôm nay · sơ đồ ghế trực tiếp · giỏ. */
 @Component({
   selector: 'app-pos-page',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  providers: [CounterCart],
+  providers: [CounterCart, PrintService],
+  host: { '(document:keydown)': 'onKey($event)', '(document:pointerdown)': 'onPointer()' },
   imports: [
     RouterLink,
     ActionsSlotDirective,
@@ -93,6 +109,7 @@ interface Day {
     SeatLegendComponent,
     SeatMapComponent,
     SkeletonComponent,
+    TicketPrintComponent,
     VndPipe,
   ],
   templateUrl: './pos.page.html',
@@ -104,6 +121,8 @@ export class PosPage {
 
   private readonly booking = inject(BookingApi);
   private readonly clock = inject(ServerClock);
+  private readonly injector = inject(Injector);
+  private readonly printer = inject(PrintService);
   private readonly days = inject(DayShowsLoader);
   private readonly rap = inject(RapStore);
   private readonly route = inject(ActivatedRoute);
@@ -159,8 +178,7 @@ export class PosPage {
   /** Suất đang mở. */
   protected readonly show = signal<DayShow | undefined>(undefined);
   private readonly showId = computed(() => this.show()?.id);
-  /** Đơn đã thu tiền, tìm thấy khi mở lại trang. */
-  protected readonly paid = signal<OrderView | null>(null);
+  private readonly paid = signal<Paid | null>(null);
   /** Còn việc dở ở suất đang mở: không tự chuyển suất dù suất đã đóng bán. */
   private readonly keep = computed(() => this.cart.mine().size > 0 || this.cart.locked() || !!this.paid());
 
@@ -238,6 +256,49 @@ export class PosPage {
   protected readonly total = computed(() => this.lines().reduce((n, l) => n + l.price, 0));
   protected readonly countText = computed(() => (this.lines().length ? `${this.lines().length} ghế đã chọn` : 'Chưa có ghế'));
 
+  // Trả tiền
+  protected readonly quick = QUICK.map((value) => ({ value, label: formatVND(value, { unit: false }) }));
+  protected readonly unsureText = UNSURE_TEXT;
+  protected readonly method = signal<CounterMethod>('CASH');
+  protected readonly given = signal<number | null>(null);
+  protected readonly givenText = computed(() => {
+    const given = this.given();
+    return given === null ? '' : formatVND(given, { unit: false });
+  });
+  protected readonly change = computed(() => changeOf(this.given(), this.total()));
+  protected readonly payable = computed(
+    () => !!this.lines().length && !this.cart.confirming() && (this.method() === 'CARD' || this.cart.unsure() || this.change().ok),
+  );
+
+  // Đã thanh toán
+  /** Lần in của đơn đang hiện. */
+  protected readonly printed = signal<'sent' | 'failed' | 'none'>('none');
+  protected readonly done = computed(() => {
+    const p = this.paid();
+    if (!p) return undefined;
+    const { order, method, given } = p;
+    const card = method === 'CARD';
+    return {
+      order,
+      title: `Đã thanh toán · ${card ? 'Thẻ tại quầy' : 'Tiền mặt'}`,
+      label: given !== null ? 'Tiền thối cho khách' : card ? 'Đã thu bằng thẻ' : 'Đã thanh toán',
+      amount: given !== null ? changeOf(given, order.amount).amount : order.amount,
+      sub:
+        given !== null
+          ? `Khách đưa ${formatVND(given)} · Tổng ${formatVND(order.amount)}`
+          : `${order.seats.length} ghế · ${order.seats.map((s) => s.label).join(', ')}`,
+      preview: this.ticketsOf(order).slice(0, PREVIEW),
+    };
+  });
+  private doneAt = 0;
+  private gone = false;
+
+  // Phím tắt
+  private readonly searchBox = viewChild.required<ElementRef<HTMLInputElement>>('q');
+  private readonly moneyBox = viewChild<ElementRef<HTMLInputElement>>('money');
+  private byKeyboard = false;
+  private readonly dialog = computed(() => this.cart.expired() || this.session.state() === 'expired');
+
   /** Số lần tự ghi địa chỉ chưa xong. */
   private writing = 0;
   private asked = 0;
@@ -247,6 +308,7 @@ export class PosPage {
     const stops = [pollWhileVisible(() => void this.loadOccupancy(), OCCUPANCY_MS), pollWhileVisible(() => this.loadDay(), DAY_MS)];
     const tick = setInterval(() => this.now.set(this.minute()), 1000);
     inject(DestroyRef).onDestroy(() => {
+      this.gone = true;
       stops.forEach((stop) => stop());
       clearInterval(tick);
       this.closeFeed();
@@ -277,7 +339,7 @@ export class PosPage {
     });
     effect(() => {
       const order = this.cart.recovered();
-      if (order) untracked(() => this.paid.set(order));
+      if (order) untracked(() => this.finish(order, null));
     });
     // Ghế 409: realtime đã báo không còn trống thì thôi giữ trong taken, lần về AVAILABLE sau hiện đúng.
     effect(() => {
@@ -338,6 +400,13 @@ export class PosPage {
     void this.cart.select(seats.map((s) => ({ id: s.id, label: s.label })));
   }
 
+  /** Bỏ hết ghế: khách khác tới lượt nên bỏ luôn số tiền đã gõ. */
+  protected clearCart(): void {
+    if (this.cart.locked()) return;
+    this.resetPay();
+    void this.cart.clear();
+  }
+
   protected onLimit(): void {
     this.toast.show({ tone: 'warning', message: `Bạn chỉ chọn được tối đa ${COUNTER_MAX_SEATS} ghế mỗi lượt` });
   }
@@ -352,8 +421,119 @@ export class PosPage {
     if (id) void this.seatsL.run(() => firstValueFrom(this.booking.seats(id)));
   }
 
-  protected paidSeats(o: OrderView): string {
-    return o.seats.map((s) => s.label).join(', ');
+  /** Viết lại số có dấu chấm mà giữ con trỏ đứng trước đúng các chữ số cũ. */
+  protected typeGiven(el: HTMLInputElement): void {
+    let after = el.value.slice(el.selectionEnd ?? el.value.length).replace(/\D/g, '').length;
+    this.given.set(parseMoney(el.value));
+    const text = this.givenText();
+    let at = text.length;
+    while (at > 0 && (after > 0 || text[at - 1] === '.')) if (text[--at] !== '.') after--;
+    el.value = text;
+    el.setSelectionRange(at, at);
+  }
+
+  protected async confirm(): Promise<void> {
+    if (!this.payable()) return;
+    const given = this.given();
+    const order = await this.cart.confirm(this.method());
+    // Rời trang rồi thì thôi: bản lưu còn đó, lần sau vào vẫn thấy đơn.
+    if (!order || this.gone) return;
+    this.finish(order, given);
+    this.printed.set('sent');
+    await this.painted();
+    if (!this.gone) await this.print(order);
+  }
+
+  protected newOrder(): void {
+    if (this.sinceDone() < DONE_GUARD_MS) return;
+    this.paid.set(null);
+    this.cart.restart();
+  }
+
+  protected async print(order: OrderView): Promise<void> {
+    this.printed.set('sent');
+    try {
+      await this.printer.print(this.ticketsOf(order));
+    } catch {
+      this.printed.set('failed');
+    }
+    // Hộp thoại in vừa đóng: cú Enter thừa cũng không được mở đơn mới.
+    this.doneAt = Date.now();
+  }
+
+  /** Không viết thẳng `byKeyboard = false` ở host: biểu thức trả false thì Angular chặn luôn pointerdown, bấm chuột hết focus. */
+  protected onPointer(): void {
+    this.byKeyboard = false;
+  }
+
+  protected onKey(e: KeyboardEvent): void {
+    // Bộ gõ đang soạn chữ; Safari báo Enter chốt chữ bằng mã 229.
+    if (e.isComposing || e.keyCode === 229 || e.ctrlKey || e.altKey || e.metaKey) return;
+    if (NAV_KEYS.includes(e.key)) this.byKeyboard = true;
+    else if (e.key === 'Enter') this.onEnter(e);
+    else if (this.dialog() || e.repeat) return;
+    else if (e.key === 'F2') this.onF2(e);
+    else if (e.key === 'Escape') this.onEscape(e);
+  }
+
+  private onEnter(e: KeyboardEvent): void {
+    const action = enterAction({
+      repeat: e.repeat,
+      dialog: this.dialog(),
+      view: this.paid() ? 'done' : 'selling',
+      sinceDoneMs: this.sinceDone(),
+      target: enterTarget(e.target, this.moneyBox()?.nativeElement, this.searchBox().nativeElement),
+      byKeyboard: this.byKeyboard,
+      hasQuery: !!this.query().trim(),
+      payable: this.payable(),
+    });
+    if (action !== 'native') e.preventDefault();
+    const first = this.rows().at(0);
+    if (action === 'confirm') void this.confirm();
+    else if (action === 'newOrder') this.newOrder();
+    else if (action === 'pickFirst' && first) this.pickShow(first);
+  }
+
+  private onF2(e: KeyboardEvent): void {
+    e.preventDefault();
+    const box = this.searchBox().nativeElement;
+    box.focus();
+    box.select();
+  }
+
+  private onEscape(e: KeyboardEvent): void {
+    if (this.paid() || this.cart.unsure()) return;
+    // Esc này chỉ để đóng chú giải phân loại tuổi.
+    if (e.target instanceof Element && e.target.closest('[data-open]')) return;
+    if (this.query()) this.query.set('');
+    else this.clearCart();
+  }
+
+  private sinceDone(): number {
+    return Date.now() - this.doneAt;
+  }
+
+  private finish(order: OrderView, given: number | null): void {
+    const method = order.paymentMethod === 'CARD' ? 'CARD' : 'CASH';
+    this.paid.set({ order, method, given: method === 'CASH' ? given : null });
+    this.printed.set('none');
+    this.doneAt = Date.now();
+    this.resetPay();
+  }
+
+  private resetPay(): void {
+    this.method.set('CASH');
+    this.given.set(null);
+  }
+
+  private ticketsOf(o: OrderView) {
+    const address = this.cinemas().find((c) => c.id === o.cinemaId)?.address ?? null;
+    return printTickets(o, { tenant: this.tenant()?.name ?? '', address, printedAt: new Date(this.serverNow()) });
+  }
+
+  /** Hộp thoại in chặn luồng chính mà afterNextRender chạy trước lúc trình duyệt vẽ: chờ qua một khung hình. */
+  private painted(): Promise<void> {
+    return new Promise((done) => afterNextRender(() => requestAnimationFrame(() => setTimeout(done)), { injector: this.injector }));
   }
 
   private serverNow(): number {
@@ -376,12 +556,13 @@ export class PosPage {
     this.cart.leave();
     this.closeFeed();
     this.paid.set(null);
+    this.resetPay();
     this.show.set(show);
     if (!show) return;
     const feed = this.socket.watch(show.id);
     this.feed.set(feed);
     this.graceTimer = setTimeout(() => this.graceOver.set(true), GRACE_MS);
-    void this.cart.init(show.id, () => feed.resync()).then((order) => order && this.paid.set(order));
+    void this.cart.init(show.id, () => feed.resync()).then((order) => order && this.finish(order, null));
     this.loadSeats();
     void this.writeAddress();
   }

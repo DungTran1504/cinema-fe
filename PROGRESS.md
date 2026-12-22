@@ -195,8 +195,20 @@
   - Minor để sau: 2 lượt giữ/đơn chờ trả thử nghiệm (LTEBMUCC) tự hết hạn.
 
 ## Bước 5 — Quầy và cửa phòng chiếu
-- [ ] Bán tại quầy 1366×768 và 1920×1080 (tiền mặt, thẻ, đã thanh toán)
-- [ ] Vé in 80 mm
+- [x] Bán tại quầy 1366×768 và 1920×1080 (tiền mặt, thẻ, đã thanh toán)
+  - Khác nguồn `d3-Pos`: bỏ `Quầy 2` (backend không có khái niệm quầy); không điền sẵn `Khách đưa`; sơ đồ cao theo khung thay vì 512/790px cố định; nút Đăng xuất (và Soát vé cho quản lý) thay `Về trang quản trị`; thêm ô chọn cụm khi nhân viên có nhiều cụm; nhiều ghế thì danh sách ghế cuộn riêng để tổng tiền và tiền thối luôn thấy.
+  - Tự đặt: `Vé của đơn này chưa in lại. Bấm In lại nếu khách chưa có vé.` (đơn tìm lại sau khi tải trang: không tự in, vì in trùng vé là rủi ro ở quầy) và `Chưa in được vé. Bạn bấm In lại nhé.` (lệnh in lỗi).
+  - `Bỏ chọn tất cả`, `Chọn lại`, đổi suất, đơn mới đều xoá số tiền khách đưa; ghế vừa mất lúc thu thì giữ số đó.
+  - Enter hoặc bấm chuột trong 600 ms sau khi màn đã thanh toán hiện (hoặc sau khi hộp thoại in đóng) không mở đơn mới; bấm đúp `In lại` chỉ in một lần.
+  - Kiểm bằng Playwright trên backend thật (Mây Xanh, `window.print` giả):
+    - So với `ban-tai-quay.1366`, `.da-thanh-toan.1366`, `.the.1920`: khớp, chỉ khác dữ liệu và các điểm trên. Sau khi chọn ghế còn 2 thao tác (bấm `200.000`, Enter).
+    - `POST /counter/orders` 201; giữ Enter 2 giây, Enter thừa, bấm đúp Xác nhận đều chỉ thu một lần. Mất phản hồi rồi bấm lại ra cùng mã đơn; tải lại trang thì lượt giữ `CONVERTED` kèm `orderId`, hiện đúng đơn.
+    - Bán một đơn chỉ bằng bàn phím được (F2 → tìm → Enter → Tab, mũi tên, Enter → `Đủ tiền` → Xác nhận). Tương phản chữ trong giỏ thấp nhất 4,59:1.
+- [x] Vé in 80 mm
+  - `@page { size: 80mm <cao>mm }` với chiều cao đo từ vé cao nhất, không dùng `80mm auto` như SCREENS.md (cú pháp không hợp lệ, trình duyệt bỏ cả dòng và in khổ A4). PDF của 3 vé: 3 trang, mỗi trang 227×408 pt (80×144 mm), không trang trắng.
+  - CSS in chỉ áp khi đang có vé in, Ctrl+P ở trang khác vẫn in như thường.
+  - Vận hành: chạy Chrome với `--kiosk-printing` để in không hỏi. `Đã gửi … vé tới máy in` chỉ nghĩa là đã mở lệnh in, trình duyệt không cho biết máy in có in được hay không.
+  - Chưa thử hộp thoại in thật và máy in nhiệt thật. Suất mở bán trước cinema-be 4b không có phân loại tuổi và định dạng nên vé in thiếu hai dòng đó.
 - [ ] Soát vé: đang quét, hợp lệ, 4 lý do không hợp lệ, nhập mã tay
 
 ## Bước 6 — cinema-admin (1440)

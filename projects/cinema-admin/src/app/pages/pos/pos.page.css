@@ -10,7 +10,10 @@
 .pos-hint .ad-row { gap: 6px; }
 .pos-free { font-weight: 700; color: var(--ink); }
 .pos-carthead__text { display: flex; flex-direction: column; flex: 1; min-width: 0; }
-.pos-total span { font-weight: 600; }
+.pos-total span, .pos-change span, .pos-done__label, .pos-printed { font-weight: 600; }
+.pos-printed { gap: 8px; }
+/* Nhiều ghế thì danh sách tự cuộn, tổng tiền và tiền thối luôn thấy. */
+.pos-lines { min-height: 44px; overflow-y: auto; }
 /* Khung xương nằm thẳng trên nền cột giữa, trùng màu nền thì không thấy. */
 .pos-center > cb-skeleton { --surface-sunken: var(--surface-raised); }
 /* Màn quá thấp thì sơ đồ giữ 320px và cuộn trong khung. */
