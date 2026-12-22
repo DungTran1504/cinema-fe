@@ -1,5 +1,5 @@
 import { Signal, signal } from '@angular/core';
-import { ApiError, toApiError } from '@cinema/api-client';
+import { ApiError, toApiError } from './errors';
 
 export type LoadState<T> = { status: 'loading' } | { status: 'ready'; value: T } | { status: 'error'; error: ApiError };
 

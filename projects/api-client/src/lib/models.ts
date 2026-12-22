@@ -97,6 +97,8 @@ export interface Availability {
   showtimeId: string;
   available: number;
   total: number;
+  sold?: number;
+  held?: number;
 }
 
 export interface HoldResult {
@@ -136,6 +138,8 @@ export interface OrderTicket {
   seatLabel: string;
   status: string;
   qr: string | null;
+  /** Mã in trên vé: <mã đơn>-<thứ tự>. */
+  code?: string;
 }
 
 export interface OrderView {
@@ -168,4 +172,53 @@ export interface CreateOrderRequest {
   phone: string;
   email: string | null;
   returnUrl: string;
+}
+
+export type StaffRole = 'PLATFORM_ADMIN' | 'TENANT_OWNER' | 'CINEMA_MANAGER' | 'CASHIER' | 'TICKET_CHECKER';
+
+export interface StaffUser {
+  id: string;
+  email: string;
+  name: string;
+  roles: StaffRole[];
+  tenantId: string | null;
+  cinemaIds: string[];
+}
+
+export interface TokenResponse {
+  accessToken: string;
+  refreshToken: string;
+  /** Số giây access token còn hạn. */
+  expiresIn: number;
+  user: StaffUser;
+}
+
+export type CounterMethod = 'CASH' | 'CARD';
+
+export interface CheckinRequest {
+  qr?: string;
+  code?: string;
+  showtimeIds: string[];
+}
+
+export interface CheckinResult {
+  result: 'VALID' | 'ALREADY_USED' | 'WRONG_SHOWTIME' | 'WRONG_TENANT' | 'VOID' | 'INVALID';
+  seatLabels: string[];
+  roomName: string | null;
+  startsAt: string | null;
+  usedAt: string | null;
+  cinemaId: string | null;
+  cinemaName: string | null;
+  movieTitle: string | null;
+  orderCode: string | null;
+  /** Số khách của seatLabels (ghế đôi tính 2). */
+  guests: number;
+}
+
+/** checkedIn/sold đếm vé; guestsIn/guests đếm khách. */
+export interface CheckinStats {
+  checkedIn: number;
+  sold: number;
+  guestsIn: number;
+  guests: number;
 }

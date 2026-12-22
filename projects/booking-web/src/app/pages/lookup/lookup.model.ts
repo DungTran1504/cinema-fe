@@ -1,9 +1,7 @@
 import { OrderView } from '@cinema/api-client';
 import { SEAT_TYPES, toSeatType } from '@cinema/seat-map';
-import { formatTime, formatVND } from '@cinema/ui';
-import { formatLabel } from '../../shared/showtimes';
+import { formatLabel, formatTime, formatVND, ticketDate } from '@cinema/ui';
 import { normalizePhone } from '../checkout/checkout.model';
-import { ticketDate } from '../ticket/ticket.model';
 
 export interface LookupForm {
   code: string;

@@ -9,3 +9,4 @@ export * from './lib/summary-bar';
 export * from './lib/seat-map';
 export * from './lib/viewport';
 export * from './lib/band';
+export * from './lib/seat-state';

@@ -1,5 +1,5 @@
 import { ShowtimeView } from '@cinema/api-client';
-import { availabilityMap, formatLabel, groupShowtimes } from './showtimes';
+import { availabilityMap, groupShowtimes } from './showtimes';
 
 const st = (id: string, startsAt: string, format = '2D', language = 'SUB', salesCloseAt: string | null = null): ShowtimeView => ({
   id,
@@ -18,13 +18,6 @@ const st = (id: string, startsAt: string, format = '2D', language = 'SUB', sales
 });
 
 const NOW = Date.parse('2026-12-12T10:00:00Z');
-
-describe('formatLabel', () => {
-  it('phụ đề, lồng tiếng', () => {
-    expect(formatLabel('2D', 'SUB')).toBe('2D · Phụ đề');
-    expect(formatLabel('3D', 'DUB', ' ')).toBe('3D Lồng tiếng');
-  });
-});
 
 describe('groupShowtimes', () => {
   it('chip giờ VN, link chọn ghế, ghế còn từ availability', () => {

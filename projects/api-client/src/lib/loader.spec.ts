@@ -1,4 +1,4 @@
-import { ApiError } from '@cinema/api-client';
+import { ApiError } from './errors';
 import { createLoader } from './loader';
 
 describe('createLoader', () => {

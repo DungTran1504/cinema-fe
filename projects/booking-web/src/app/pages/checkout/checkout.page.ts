@@ -1,6 +1,6 @@
 import { ChangeDetectionStrategy, Component, computed, effect, ElementRef, HostListener, inject, input, signal, untracked } from '@angular/core';
 import { Router, RouterLink } from '@angular/router';
-import { ApiError, BookingApi, CatalogApi, SeatMapSnapshot, ServerClock, ShowtimeDetail, toApiError } from '@cinema/api-client';
+import { ApiError, BookingApi, CatalogApi, createLoader, LoadState, SeatMapSnapshot, ServerClock, ShowtimeDetail, toApiError } from '@cinema/api-client';
 import { HoldTimerComponent, SummaryBarComponent } from '@cinema/seat-map';
 import {
   ActionsSlotDirective,
@@ -13,6 +13,7 @@ import {
   FieldComponent,
   FieldInputDirective,
   formatDayLabel,
+  formatLabel,
   formatTime,
   formatVND,
   IconDirective,
@@ -26,12 +27,10 @@ import {
 } from '@cinema/ui';
 import { firstValueFrom } from 'rxjs';
 import { TenantStore } from '../../core/tenant.store';
-import { createLoader, LoadState } from '../../shared/loader';
 import { OfflineStateComponent } from '../../shared/offline-state';
 import { orderLink, orderStep } from '../../shared/order-step';
 import { latestOrderId, purgeStaleOrders, saveOrder } from '../../shared/order.store';
 import { REDIRECT } from '../../shared/redirect';
-import { formatLabel } from '../../shared/showtimes';
 import { clearHold, loadHold, StoredHold } from '../seats/hold.store';
 import { CustomerErrors, CustomerForm, fieldErrors, isHttpUrl, returnUrlFor, seatLines, validateCustomer } from './checkout.model';
 

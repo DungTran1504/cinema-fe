@@ -1,6 +1,6 @@
 import { ChangeDetectionStrategy, Component, computed, effect, inject, input, linkedSignal, signal, untracked } from '@angular/core';
 import { Router, RouterLink } from '@angular/router';
-import { Availability, BookingApi, CatalogApi, CinemaView, MovieView, ShowtimeView } from '@cinema/api-client';
+import { Availability, BookingApi, CatalogApi, CinemaView, createLoader, LoadState, MovieView, ShowtimeView } from '@cinema/api-client';
 import {
   ActionsSlotDirective,
   ButtonComponent,
@@ -24,7 +24,6 @@ import {
 } from '@cinema/ui';
 import { firstValueFrom } from 'rxjs';
 import { TenantStore } from '../../core/tenant.store';
-import { createLoader, LoadState } from '../../shared/loader';
 import { availabilityMap } from '../../shared/showtimes';
 import { buildHome } from './home.model';
 

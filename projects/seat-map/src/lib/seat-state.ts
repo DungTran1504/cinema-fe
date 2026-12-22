@@ -1,14 +1,17 @@
-import { Connection, Prices, SeatStateMap, toHeldBy, toSeatStatus } from '@cinema/seat-map';
-import { SeatsLive } from '@cinema/realtime';
+import { Connection, Prices, SeatStateMap } from './model';
+import { toHeldBy, toSeatStatus } from './room';
 
-export function liveFromSnapshot(s: { seats: { seatId: string; status: string; heldBy: string | null }[] }): SeatsLive {
-  const out: SeatsLive = {};
+/** Cùng cấu trúc với SeatsLive của realtime; khai riêng để lib không phụ thuộc chéo. */
+type LiveSeats = Record<string, { status: string; heldBy: string | null }>;
+
+export function liveFromSnapshot(s: { seats: { seatId: string; status: string; heldBy: string | null }[] }): LiveSeats {
+  const out: LiveSeats = {};
   for (const x of s.seats) out[x.seatId] = { status: x.status, heldBy: x.heldBy };
   return out;
 }
 
 /** Gộp trạng thái sống với ghế của tôi (ưu tiên nhất) và ghế vừa 409 (khi realtime chưa kịp báo). */
-export function seatState(base: SeatsLive, mine: ReadonlySet<string>, taken: ReadonlySet<string>): SeatStateMap {
+export function seatState(base: LiveSeats, mine: ReadonlySet<string>, taken: ReadonlySet<string>): SeatStateMap {
   const out: SeatStateMap = {};
   for (const [id, s] of Object.entries(base)) {
     const status = toSeatStatus(s.status);
