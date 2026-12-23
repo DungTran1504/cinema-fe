@@ -42,8 +42,9 @@ describe('homeOf', () => {
     expect(homeOf(['TICKET_CHECKER', 'CASHIER'])).toBe('/quay');
     expect(homeOf(['TICKET_CHECKER'])).toBe('/soat-ve');
     expect(homeOf(['CASHIER'])).toBe('/quay');
-    expect(homeOf(['TENANT_OWNER'])).toBe('/quay');
-    expect(homeOf(['CINEMA_MANAGER'])).toBe('/quay');
+    expect(homeOf(['TENANT_OWNER'])).toBe('/tong-quan');
+    expect(homeOf(['CINEMA_MANAGER'])).toBe('/tong-quan');
+    expect(homeOf(['CINEMA_MANAGER', 'CASHIER'])).toBe('/tong-quan');
   });
 });
 
@@ -110,6 +111,35 @@ describe('staffGuard', () => {
     expect(text()).toContain('Về Bán tại quầy');
   });
 
+  it('trang quản trị cần đăng nhập: nhớ đủ địa chỉ, kể cả ngày đang xem', async () => {
+    const { harness, ctrl, router } = await setup();
+    await harness.navigateByUrl('/lich-chieu?ngay=2026-12-25');
+    expect(router.url).toBe('/dang-nhap?tiep=%2Flich-chieu%3Fngay%3D2026-12-25');
+    ctrl.verify();
+  });
+
+  it('thu ngân, soát vé vào trang quản trị', async () => {
+    for (const [roles, label, path] of [[['CASHIER'], 'Về Bán tại quầy', '/quay'], [['TICKET_CHECKER'], 'Về Soát vé', '/soat-ve']] as [StaffRole[], string, string][])
+      for (const url of ['/tong-quan', '/lich-chieu']) {
+        const { harness, text } = await open(url, roles, false);
+        harness.detectChanges();
+        expect(text(), url).toContain('Bạn không có quyền xem trang này');
+        const home = harness.fixture.nativeElement.querySelector('.cb-state__actions a') as HTMLAnchorElement;
+        expect([home.textContent!.trim(), home.getAttribute('href')]).toEqual([label, path]);
+        expect(harness.fixture.nativeElement.querySelector('app-admin-shell')).toBeNull();
+        TestBed.resetTestingModule();
+      }
+  });
+
+  it('quản lý gặp trang không có quyền thì về Tổng quan', async () => {
+    const { harness, router } = await open('/tong-quan', ['CINEMA_MANAGER']);
+    expect(router.url).toBe('/tong-quan');
+    await harness.navigateByUrl('/khong-co-quyen');
+    harness.detectChanges();
+    const home = harness.fixture.nativeElement.querySelector('.cb-state__actions a') as HTMLAnchorElement;
+    expect([home.textContent!.trim(), home.getAttribute('href')]).toEqual(['Về Tổng quan', '/tong-quan']);
+  });
+
   it('mất mạng: báo lỗi, Thử lại vào đúng trang', async () => {
     localStorage.setItem(KEY, 'R1');
     const { harness, ctrl, router, text } = await setup();
@@ -146,5 +176,10 @@ describe('staffGuard', () => {
     TestBed.resetTestingModule();
     const b = await open('/khong/co', ['CASHIER']);
     expect(b.router.url).toBe('/quay');
+    for (const url of ['/', '/khong/co']) {
+      TestBed.resetTestingModule();
+      const c = await open(url, ['TENANT_OWNER']);
+      expect(c.router.url).toBe('/tong-quan');
+    }
   });
 });

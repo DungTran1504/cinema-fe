@@ -1,0 +1,23 @@
+/* Phần viết thẳng trong d4-Nav, d4-Top và chỗ khác bản tĩnh; bố cục chung ở styles/admin.css. */
+/* clip thay hidden: hidden làm thanh bên hết dính. */
+.ad { --ad-h: 100dvh; overflow: clip; }
+/* Trang dài thì menu vẫn trong tầm mắt. */
+.ad-side { position: sticky; top: 0; height: 100dvh; overflow-y: auto; }
+.ad-sidefoot b { color: var(--ink); }
+.ad-cluster { width: 220px; }
+.ad-today { font-weight: 600; white-space: nowrap; }
+
+.ad-skip { position: absolute; z-index: var(--z-sticky); top: -60px; left: var(--space-3); padding: 10px var(--space-4); border-radius: var(--radius-md); background: var(--surface-raised); box-shadow: var(--shadow-md); color: var(--brand-ink); font-weight: 600; text-decoration: none; }
+.ad-skip:focus { top: var(--space-3); outline: none; box-shadow: var(--focus-ring); }
+.ad-page:focus { outline: none; }
+/* Là phần tử rỗng trong cột flex, để nguyên thì thừa một khoảng gap. */
+.ad-page > router-outlet { display: none; }
+
+.ad-account { position: relative; margin-right: calc(-1 * var(--space-2)); }
+.ad-account__btn { display: flex; align-items: center; gap: 10px; padding: var(--space-1) var(--space-2); border: 0; border-radius: var(--radius-md); background: transparent; color: inherit; font: inherit; text-align: left; cursor: pointer; }
+.ad-account__btn:hover { background: var(--surface-sunken); }
+.ad-account__btn:focus-visible { outline: none; box-shadow: var(--focus-ring); }
+.ad-account__name { display: flex; flex-direction: column; max-width: 200px; line-height: 18px; }
+.ad-account__name > * { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.ad-account__menu { position: absolute; z-index: var(--z-sticky); top: calc(100% + 6px); right: 0; min-width: 200px; padding: 6px; border: 1px solid var(--line); border-radius: var(--radius-md); background: var(--surface-raised); box-shadow: var(--shadow-md); }
+.ad-account__out { width: 100%; justify-content: flex-start; }

@@ -258,11 +258,24 @@
   - Cần đổi `cinema-be` mới hết: mất phản hồi khi làm mới token (vd. F5 hai lần liền) thì phải đăng nhập lại; mất phản hồi khi vừa tạo lượt giữ ở quầy thì ghế bị giữ tới hết hạn 10 phút.
 
 ## Bước 6 — cinema-admin (1440)
-- [ ] Khung chung: thanh bên theo vai trò, thanh trên
+- [x] Khung chung: thanh bên theo vai trò, thanh trên
+  - `/tong-quan`, `/lich-chieu` nằm trong khung (chủ rạp, quản lý cụm); `/quay`, `/soat-ve` vẫn toàn màn và có nút `Về trang quản trị`. Hai trang trong khung còn trống tới khi làm xong từng màn.
+  - Khác nguồn `d4-Nav`, `d4-Top`:
+    - Menu chỉ có 4 mục đã có màn: Tổng quan, Lịch chiếu, Bán tại quầy, Soát vé. 6 mục còn lại và số đếm ở Đơn hàng thêm khi có màn (6b, 6c).
+    - Bỏ ô tìm nhanh, chuông thông báo, `Tất cả cụm rạp`; ô chọn cụm chỉ hiện khi có từ 2 cụm.
+    - Thêm link `Bỏ qua menu` (chỉ thấy khi Tab tới) và menu tài khoản có `Đăng xuất` (nguồn chỉ vẽ mũi tên). Thanh bên đứng yên khi cuộn trang dài.
+  - Dùng chung cho các trang trong khung: `LiveData` (tự hỏi lại theo nhịp, giữ số cũ khi lỗi, 3 lần lỗi liền hoặc máy báo rớt mạng thì coi là mất mạng, server treo quá 15 giây tính là lỗi) và dải `Mất kết nối mạng.`.
+  - Kiểm bằng `playwright-core` trên backend thật:
+    - 1440×900 so với `tong-quan.png`: vị trí logo, menu, chân thanh bên, ô cụm, ngày, tài khoản khớp. 1024, 1366, 1440 không tràn ngang.
+    - Mây Xanh `--brand` `#2073df`, Hải Đăng `#d93b0c`; mục đang mở 4,73:1 ở cả hai, thấp nhất cả khung 4,58:1 (chữ trong ô logo).
+    - Tab: Bỏ qua menu → 4 mục → cụm → tài khoản, đều có vòng focus. Menu tài khoản: Esc và bấm chỗ trống đóng rồi trả focus; sang ô khác hoặc Quay lại thì đóng.
+    - Quản lý đang giữ ghế ở quầy bấm về trang quản trị ⇒ lượt giữ được nhả. Thu ngân, soát vé mở `/lich-chieu` ⇒ trang không có quyền, nút về đúng màn của mình.
+    - `LiveData` và dải mất mạng thử qua một trang tạm đọc báo cáo thật (đã gỡ): rớt mạng, server trả 503, đổi cụm khi mạng chậm, hết phiên rồi đăng nhập lại; dải khớp `trang-thai.mat-mang.png`.
+  - Chưa kiểm Safari, Firefox, trình đọc màn hình.
 - [x] Đăng nhập
   - Làm sớm ở bước 5 vì Quầy và Soát vé cần tài khoản nhân viên. Đi kèm: phiên tự làm mới token, chặn trang theo vai trò, trang mất mạng / không có quyền, hộp thoại hết phiên.
   - Khác nguồn `.dc.html`: bỏ `Quên mật khẩu?` (chưa có API, chưa có email); tên màn trong danh sách vai trò là chữ, không phải link; dưới 960px ẩn cột trái. Thêm dải báo lỗi phía trên ô Email (sai mật khẩu, bị khoá, mất mạng) vì nguồn không có.
-  - Chủ rạp và quản lý cụm tạm vào `/quay` tới khi có Tổng quan. Đổi mật khẩu tạm để bước 6.
+  - Chủ rạp và quản lý cụm vào `/tong-quan` (từ bước 6a). Đổi mật khẩu tạm để bước 6c.
   - Kiểm bằng Playwright trên backend thật:
     - 1440×900 so với `dang-nhap.png`: vị trí tiêu đề, ô, nút, hộp vai trò và hình ghế khớp. 1366×768 không cuộn; 320, 390, 959, 960px không tràn ngang.
     - Hộp thoại so với `trang-thai.het-phien.png` (chỉ hộp thoại): khớp; Esc và bấm nền không đóng; đăng nhập lại về đúng `/quay?suat=…`.

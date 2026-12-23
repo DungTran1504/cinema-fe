@@ -576,6 +576,7 @@ describe('PosPage: đầu trang', () => {
     expect(text($('.pos-top .ad-avatar'))).toBe('NA');
     expect(text($('.pos-top .pos-user__name'))).toBe('Ngọc AnhThu ngân');
     expect($('.pos-top a[aria-label="Soát vé"]')).toBeNull();
+    expect($('.pos-top a[aria-label="Về trang quản trị"]')).toBeNull();
     expect(button('Đăng xuất')).toBeDefined();
     // data-theme khai lại --brand, che màu rạp đặt ở <html>
     expect($('[data-theme]')).toBeNull();
@@ -591,6 +592,24 @@ describe('PosPage: đầu trang', () => {
     await owner.goto();
     expect(owner.$('.pos-top a[aria-label="Soát vé"]')).not.toBeNull();
     expect(text(owner.$('.pos-user__name'))).toContain('Chủ rạp');
+  });
+
+  it('chủ rạp, quản lý có link về trang quản trị; còn ghế trong giỏ thì nhả như khi rời trang', async () => {
+    for (const roles of [['TENANT_OWNER'], ['CINEMA_MANAGER', 'CASHIER']] as StaffUser['roles'][]) {
+      const { ctrl, $, button, router, boot, pick, settle, released } = await setup({ roles });
+      await boot();
+      await pick('g9');
+      const link = $<HTMLAnchorElement>('.pos-top a.ad-iconbtn[aria-label="Về trang quản trị"]')!;
+      expect(link.getAttribute('href')).toBe('/tong-quan');
+      expect(button('Đăng xuất')).toBeDefined();
+      link.click();
+      await settle();
+      expect(router.url).toBe('/tong-quan');
+      expect(released()).toEqual([`${HOLDS}/h1`]);
+      expect(sessionStorage.getItem(SAVED)).toBeNull();
+      ctrl.match(() => true);
+      TestBed.resetTestingModule();
+    }
   });
 
   it('một cụm không có ô chọn cụm', async () => {

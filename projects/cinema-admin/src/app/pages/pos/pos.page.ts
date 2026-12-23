@@ -1,6 +1,6 @@
 import { afterNextRender, ChangeDetectionStrategy, Component, computed, DestroyRef, effect, ElementRef, inject, Injector, input, linkedSignal, signal, untracked, viewChild } from '@angular/core';
 import { ActivatedRoute, Router, RouterLink } from '@angular/router';
-import { Availability, BookingApi, CounterMethod, createLoader, LoadState, OrderView, SeatMapSnapshot, ServerClock, StaffRole } from '@cinema/api-client';
+import { Availability, BookingApi, CounterMethod, createLoader, LoadState, OrderView, SeatMapSnapshot, ServerClock } from '@cinema/api-client';
 import { SeatFeed, SeatsLive, SeatSocket } from '@cinema/realtime';
 import {
   HoldTimerComponent,
@@ -40,7 +40,7 @@ import {
 import { firstValueFrom } from 'rxjs';
 import { RapStore } from '../../core/rap.store';
 import { SessionStore } from '../../core/session.store';
-import { CHECKERS } from '../../core/staff.guard';
+import { CHECKERS, hasRole, MANAGERS, roleName } from '../../core/staff.guard';
 import { DayShow, DayShowsLoader } from '../../shared/day-shows';
 import { pollWhileVisible } from '../../shared/poll';
 import { CounterCart } from './counter-cart';
@@ -60,12 +60,6 @@ const MAP_MIN = 320;
 const NAV_KEYS = ['Tab', 'ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight', 'Home', 'End'];
 /** Bản xem trước chỉ đủ chỗ cho hai vé. */
 const PREVIEW = 2;
-
-const ROLE_NAMES: [StaffRole, string][] = [
-  ['TENANT_OWNER', 'Chủ rạp'],
-  ['CINEMA_MANAGER', 'Quản lý cụm'],
-  ['CASHIER', 'Thu ngân'],
-];
 
 interface Occupancy {
   sold: number;
@@ -141,8 +135,9 @@ export class PosPage {
   private readonly user = this.session.user;
   protected readonly userName = computed(() => this.user()?.name ?? '');
   protected readonly avatar = computed(() => initials(this.userName()));
-  protected readonly roleName = computed(() => ROLE_NAMES.find(([r]) => this.user()?.roles.includes(r))?.[1] ?? '');
-  protected readonly canCheck = computed(() => !!this.user()?.roles.some((r) => CHECKERS.includes(r)));
+  protected readonly roleName = computed(() => roleName(this.user()?.roles ?? []));
+  protected readonly canManage = computed(() => hasRole(this.user()?.roles, MANAGERS));
+  protected readonly canCheck = computed(() => hasRole(this.user()?.roles, CHECKERS));
   protected readonly loggingOut = signal(false);
 
   /** Giờ server, chẵn phút. */

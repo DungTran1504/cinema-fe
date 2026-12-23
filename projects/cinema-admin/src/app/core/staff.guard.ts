@@ -4,12 +4,29 @@ import { StaffRole } from '@cinema/api-client';
 import { RapStore } from './rap.store';
 import { SessionStore } from './session.store';
 
+export const MANAGERS: StaffRole[] = ['TENANT_OWNER', 'CINEMA_MANAGER'];
 export const SELLERS: StaffRole[] = ['CASHIER', 'CINEMA_MANAGER', 'TENANT_OWNER'];
 export const CHECKERS: StaffRole[] = ['TICKET_CHECKER', 'CINEMA_MANAGER', 'TENANT_OWNER'];
 
-/** Chủ rạp, quản lý cụm tạm về quầy tới khi có Tổng quan. */
+const ROLE_NAMES: [StaffRole, string][] = [
+  ['TENANT_OWNER', 'Chủ rạp'],
+  ['CINEMA_MANAGER', 'Quản lý cụm'],
+  ['CASHIER', 'Thu ngân'],
+];
+
+/** Tên vai trò cao nhất. */
+export function roleName(roles: StaffRole[]): string {
+  return ROLE_NAMES.find(([r]) => roles.includes(r))?.[1] ?? '';
+}
+
+export function hasRole(roles: StaffRole[] | undefined, allowed: StaffRole[]): boolean {
+  return !!roles?.some((r) => allowed.includes(r));
+}
+
+/** Màn đầu tiên theo vai trò. */
 export function homeOf(roles: StaffRole[]): string {
-  return !roles.some((r) => SELLERS.includes(r)) && roles.includes('TICKET_CHECKER') ? '/soat-ve' : '/quay';
+  if (hasRole(roles, MANAGERS)) return '/tong-quan';
+  return roles.includes('CASHIER') ? '/quay' : '/soat-ve';
 }
 
 /** `tiep` lấy từ địa chỉ: chỉ nhận đường dẫn trong trang (trình duyệt coi "\" là "/" và bỏ qua ký tự điều khiển). */
@@ -30,7 +47,7 @@ export const staffGuard: CanActivateFn = async (route, state) => {
   const user = session.user();
   if (st !== 'in' || !user) return router.createUrlTree(['/dang-nhap'], { queryParams });
   if (!roles) return router.parseUrl(homeOf(user.roles));
-  if (!user.roles.some((r) => roles.includes(r))) return blocked('/khong-co-quyen');
+  if (!hasRole(user.roles, roles)) return blocked('/khong-co-quyen');
   try {
     await rap.load();
   } catch {

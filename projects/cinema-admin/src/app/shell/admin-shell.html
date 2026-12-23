@@ -1,0 +1,56 @@
+<!-- Không đặt data-theme trên .ad: đặt lại sẽ ghi đè màu rạp của applyBrand. -->
+<div class="ad">
+  <a class="ad-skip" href="#noi-dung" (click)="skip($event)">Bỏ qua menu</a>
+  <aside class="ad-side">
+    <div class="ad-logo">
+      @if (tenant(); as t) {
+        <cb-cinema-logo [name]="t.name" [src]="t.logoUrl" sub="Quản trị rạp" size="sm" />
+      }
+    </div>
+    <nav aria-label="Quản trị rạp">
+      @for (g of groups(); track g.label) {
+        @if (g.label) {
+          <div class="ad-navlabel">{{ g.label }}</div>
+        }
+        <ul class="ad-nav">
+          @for (it of g.items; track it.path) {
+            <li>
+              <a [routerLink]="it.path" routerLinkActive ariaCurrentWhenActive="page"><svg cbIcon [name]="it.icon" [size]="20"></svg>{{ it.label }}</a>
+            </li>
+          }
+        </ul>
+      }
+    </nav>
+    <div class="ad-sidefoot">
+      <span class="ad-cap">Bạn đang dùng vai trò <b>{{ role() }}</b>. Thu ngân và soát vé chỉ thấy phần của mình.</span>
+    </div>
+  </aside>
+  <div class="ad-main">
+    <header class="ad-top">
+      @if (cinemas().length > 1) {
+        <cb-select class="ad-cluster" size="sm">
+          <select #sel cbInput aria-label="Cụm rạp" (change)="rap.selectCinema(sel.value)">
+            @for (c of cinemas(); track c.id) {
+              <option [value]="c.id" [selected]="c.id === rap.cinema()?.id">{{ c.name }}</option>
+            }
+          </select>
+        </cb-select>
+      }
+      <span class="ad-spacer"></span>
+      <span class="ad-cap ad-num ad-today">{{ today() }}</span>
+      <div #account class="ad-account" (focusout)="onFocusOut($event)">
+        <button #trigger type="button" class="ad-account__btn" aria-controls="tai-khoan" [attr.aria-expanded]="menu()" (click)="menu.set(!menu())">
+          <span class="ad-avatar" aria-hidden="true">{{ avatar() }}</span>
+          <span class="ad-account__name"><b>{{ userName() }}</b><span class="ad-cap">{{ role() }}</span></span>
+          <svg cbIcon name="chevron-down" [size]="16"></svg>
+        </button>
+        @if (menu()) {
+          <div class="ad-account__menu" id="tai-khoan">
+            <button cbButton class="ad-account__out" variant="ghost" icon="log-out" [disabled]="loggingOut()" (click)="logout()">Đăng xuất</button>
+          </div>
+        }
+      </div>
+    </header>
+    <main #page class="ad-page" id="noi-dung" (blur)="page.removeAttribute('tabindex')"><router-outlet /></main>
+  </div>
+</div>
