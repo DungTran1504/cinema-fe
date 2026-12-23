@@ -1,0 +1,31 @@
+/* Phần viết thẳng trong d4-Overview, d5-State; bố cục chung ở styles/admin.css. */
+:host { display: contents; }
+.tq-title { gap: 2px; }
+.tq-body { display: flex; flex-direction: column; gap: 20px; }
+.tq-body.is-old { opacity: 0.6; }
+/* min-content: doanh thu 9 chữ số không bị cắt, cột còn lại chia đều. */
+.ad-grid4 { grid-template-columns: repeat(4, minmax(min-content, 1fr)); }
+.tq-split { display: grid; grid-template-columns: minmax(0, 2fr) minmax(0, 1fr); gap: var(--space-4); }
+.tq-state { padding: 40px var(--space-6); }
+.tq-shows { overflow: hidden; }
+.tq-wait { display: flex; flex-direction: column; gap: var(--space-1); padding: var(--space-5); border-radius: var(--radius-md); }
+
+.tq-issues { padding: var(--space-1) var(--space-5); }
+.tq-issues > li { align-items: flex-start; }
+.tq-issue__icon { margin-top: 2px; color: var(--ink-muted); }
+.tq-issue__icon.is-danger { color: var(--danger); }
+.tq-issue__icon.is-warning { color: var(--warning); }
+.tq-issue__text { flex: 1; gap: 2px; }
+.tq-none { padding: var(--space-4) var(--space-5); }
+.tq-movie { gap: var(--space-2); font-weight: 600; }
+.tq-movie__title { min-width: 76px; }
+.tq-nowrap { white-space: nowrap; }
+
+@media (max-width: 1365px) {
+  /* Lề ngang của ô trong cb-data-table lấy từ --space-4. */
+  .tq-shows cb-data-table { --space-4: var(--space-2); }
+}
+@media (max-width: 1199px) {
+  .ad-grid4 { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .tq-split { grid-template-columns: minmax(0, 1fr); }
+}

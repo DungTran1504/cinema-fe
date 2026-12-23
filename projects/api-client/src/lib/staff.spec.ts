@@ -5,6 +5,7 @@ import { AuthApi } from './auth.api';
 import { CheckinApi } from './checkin.api';
 import { CounterApi } from './counter.api';
 import { ApiError, mapApiError, networkError } from './errors';
+import { ReportApi } from './report.api';
 import { StaffApi } from './staff.api';
 import { AUTH_SESSION, staffAuthInterceptor } from './staff-auth';
 
@@ -25,6 +26,7 @@ function setup(token: string | null = 't1') {
     staff: TestBed.inject(StaffApi),
     counter: TestBed.inject(CounterApi),
     checkin: TestBed.inject(CheckinApi),
+    report: TestBed.inject(ReportApi),
   };
 }
 
@@ -149,6 +151,23 @@ describe('API cho nhân viên', () => {
     staff.showtimes({ cinemaId: 'c1', date: '2026-12-22' }).subscribe();
     const s = ctrl.expectOne((r) => r.url === '/api/v1/core/admin/showtimes');
     expect(s.request.urlWithParams).toContain('cinemaId=c1&date=2026-12-22');
+    staff.rooms('c/1').subscribe();
+    ctrl.expectOne('/api/v1/core/admin/cinemas/c%2F1/rooms');
+  });
+
+  it('báo cáo ngày và doanh thu 7 ngày; lỗi thành ApiError', () => {
+    const { report, ctrl } = setup();
+    let err: unknown;
+    report.summary('c1', '2026-12-22').subscribe({ error: (e) => (err = e) });
+    const s = ctrl.expectOne((r) => r.url === '/api/v1/booking/admin/reports/summary');
+    expect([s.request.method, s.request.params.get('cinemaId'), s.request.params.get('date')]).toEqual(['GET', 'c1', '2026-12-22']);
+    s.flush({ code: 'FORBIDDEN', message: 'Không có quyền ở cụm rạp này', details: {} }, { status: 403, statusText: 'Forbidden' });
+    expect(err).toBeInstanceOf(ApiError);
+    report.revenue7d('c1').subscribe({ error: (e) => (err = e) });
+    const w = ctrl.expectOne((r) => r.url === '/api/v1/booking/admin/reports/revenue-7d');
+    expect(w.request.urlWithParams).toBe('/api/v1/booking/admin/reports/revenue-7d?cinemaId=c1');
+    w.error(new ProgressEvent('error'));
+    expect((err as ApiError).code).toBe('NETWORK');
   });
 
   it('giữ ghế quầy không có X-Hold-Token', () => {

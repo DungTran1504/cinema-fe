@@ -20,7 +20,7 @@ export const routes: Routes = [
     path: '',
     loadComponent: () => import('./shell/admin-shell').then((m) => m.AdminShell),
     children: [
-      { path: 'tong-quan', component: EmptyPage, canActivate: [staffGuard], data: { roles: MANAGERS } },
+      { path: 'tong-quan', loadComponent: () => import('./pages/overview/overview.page').then((m) => m.OverviewPage), canActivate: [staffGuard], data: { roles: MANAGERS } },
       { path: 'lich-chieu', component: EmptyPage, canActivate: [staffGuard], data: { roles: MANAGERS } },
     ],
   },

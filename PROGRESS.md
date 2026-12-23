@@ -259,7 +259,7 @@
 
 ## Bước 6 — cinema-admin (1440)
 - [x] Khung chung: thanh bên theo vai trò, thanh trên
-  - `/tong-quan`, `/lich-chieu` nằm trong khung (chủ rạp, quản lý cụm); `/quay`, `/soat-ve` vẫn toàn màn và có nút `Về trang quản trị`. Hai trang trong khung còn trống tới khi làm xong từng màn.
+  - `/tong-quan`, `/lich-chieu` nằm trong khung (chủ rạp, quản lý cụm); `/quay`, `/soat-ve` vẫn toàn màn và có nút `Về trang quản trị`. Lịch chiếu còn trống tới khi làm xong.
   - Khác nguồn `d4-Nav`, `d4-Top`:
     - Menu chỉ có 4 mục đã có màn: Tổng quan, Lịch chiếu, Bán tại quầy, Soát vé. 6 mục còn lại và số đếm ở Đơn hàng thêm khi có màn (6b, 6c).
     - Bỏ ô tìm nhanh, chuông thông báo, `Tất cả cụm rạp`; ô chọn cụm chỉ hiện khi có từ 2 cụm.
@@ -282,7 +282,22 @@
     - Hai tab làm mới token cùng lúc 10 lượt: 20 lần gọi, không lần nào bị từ chối. Đăng xuất giữa lúc đang làm mới: không vào lại, token về muộn bị thu hồi.
     - Tương phản 17 phần tử chữ (thấp nhất 4,52:1), form khi báo lỗi và hộp thoại (4,59:1) đều đạt AA. Tab: Email → Mật khẩu → hiện mật khẩu → ghi nhớ → Đăng nhập, đều có vòng focus.
   - Còn lại: tải lại trang đúng lúc đang làm mới token (vd. bấm F5 hai lần liền) thì phải đăng nhập lại, vì backend huỷ token cũ ngay khi cấp token mới; đăng nhập xong vẫn về đúng trang. Muốn hết phải cho token cũ thêm vài giây ở `cinema-be`.
-- [ ] Tổng quan
+- [x] Tổng quan
+  - Tự hỏi lại mỗi 15 giây (`summary` + `revenue-7d`); suất ngày mai và phòng chỉ hỏi khi mở trang, đổi cụm, sang ngày, hoặc hiện lại tab. Qua 0 giờ tự sang ngày mới.
+  - Cách tính: doanh thu và vé theo ngày trả tiền; lấp đầy = ghế đã bán / ghế bán được của các suất trong ngày; so với cùng thứ tuần trước tới cùng giờ. Cột Doanh thu trong bảng là của cả suất nên cộng lại không bằng thẻ Doanh thu.
+  - Khác nguồn `d4-Overview`, `d5-State`:
+    - Chưa có link `Xem` (đơn không giữ được ghế) và `Sửa` (ghế hỏng), chờ màn Đơn hàng (6c) và Trình vẽ (6b).
+    - `Xuất báo cáo` tải CSV của số đang hiện, tạo ngay trên trình duyệt.
+    - Phân loại tuổi trong bảng không có chú giải khi rê chuột: khung cuộn của bảng cắt mất ở dòng đầu, và mỗi dòng thêm một lần Tab.
+    - Khi đang kết nối lại vẫn giữ giờ cập nhật và nút `Xuất báo cáo` ở đầu trang.
+    - Chữ tự đặt: `Tuần trước chưa có doanh thu`, `ngang T7 tuần trước` (chênh dưới 0,5%), `Đang hoàn … cho khách`, `… và 2 đơn khác`, `Không có việc nào cần xử lý`, `Chưa kiểm được suất ngày mai và ghế hỏng, đang thử lại`, `Hôm nay chưa có suất nào mở bán`, `Đang tải số liệu hôm nay…`.
+    - Dưới 1200px thẻ số xếp 2 cột, biểu đồ và Cần chú ý xếp dọc; dưới 1366px ô bảng hẹp lề hơn.
+  - Suất mở bán trước cinema-be 4b không có định dạng, phân loại tuổi: hiện `—`, không có nhãn tuổi.
+  - Kiểm bằng `playwright-core`:
+    - Backend thật: bốn thẻ và cột hôm nay khớp API ở cả hai cụm; bán một vé quầy qua API thì sau 13,7 giây doanh thu, vé, thanh lấp đầy, cột hôm nay cùng đổi, bảng không nháy; rớt mạng, có mạng lại, đổi cụm, quản lý cụm, Hải Đăng; CSV có BOM, đúng dấu tiếng Việt.
+    - Số liệu của bản mẫu (giả bằng route) ở 1440×1240: vị trí, khoảng cách, chữ khớp `tong-quan.png`. 503 một lần, 503 lúc mở trang, tải chậm cũng giả bằng route, khớp `trang-thai.*`.
+    - 1024, 1200, 1280, 1366, 1440 không tràn ngang, doanh thu 9 chữ số không bị cắt. Chữ thấp nhất 5,4:1. Tab: … → Xuất báo cáo → 7 cột biểu đồ → Mở bán → Mở lịch chiếu.
+  - Chưa kiểm Safari, Firefox, trình đọc màn hình; chưa mở CSV bằng Excel.
 - [ ] Lịch chiếu (+ tạo suất, trùng giờ, mở bán hàng loạt)
 - [ ] Phim (+ sửa)
 - [ ] Cụm rạp & Phòng chiếu

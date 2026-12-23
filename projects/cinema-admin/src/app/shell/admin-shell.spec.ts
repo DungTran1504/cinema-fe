@@ -1,5 +1,6 @@
 import { provideHttpClient, withInterceptors } from '@angular/common/http';
 import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
+import { Component } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 import { provideRouter, Router, Routes, withComponentInputBinding } from '@angular/router';
 import { RouterTestingHarness } from '@angular/router/testing';
@@ -13,6 +14,12 @@ import { NAV, navFor } from './nav';
 const text = (e: Element | null | undefined) => (e?.textContent ?? '').replace(/\s+/g, ' ').trim();
 const paths = (list: Routes): string[] => list.flatMap((r) => [...(r.path ? [`/${r.path}`] : []), ...paths(r.children ?? [])]);
 
+@Component({ template: '' })
+class Blank {}
+
+/** Route thật, riêng trang trong khung để trống: mỗi trang có spec riêng. */
+const shellOnly = routes.map((r) => ({ ...r, children: r.children?.map((c) => ({ ...c, loadComponent: undefined, component: Blank })) }));
+
 interface Options {
   user?: Partial<StaffUser>;
   cinemas?: typeof CINEMAS;
@@ -24,7 +31,7 @@ interface Options {
 async function setup({ user = {}, cinemas = CINEMAS, url = '/tong-quan', date }: Options = {}) {
   TestBed.configureTestingModule({
     providers: [
-      provideRouter(routes, withComponentInputBinding()),
+      provideRouter(shellOnly, withComponentInputBinding()),
       provideHttpClient(withInterceptors([staffAuthInterceptor])),
       provideHttpClientTesting(),
       { provide: AUTH_SESSION, useExisting: SessionStore },

@@ -222,3 +222,78 @@ export interface CheckinStats {
   guestsIn: number;
   guests: number;
 }
+
+export type PriceType = 'NORMAL' | 'VIP' | 'COUPLE';
+
+export interface RoomSeat {
+  row: number;
+  col: number;
+  span: number;
+  type: PriceType;
+  label: string;
+  /** Ghế hỏng: vẫn nằm trong sơ đồ và seatCounts, không bán. */
+  broken: boolean;
+}
+
+export interface RoomView {
+  id: string;
+  cinemaId: string;
+  name: string;
+  layout: { rows: number; cols: number; rowLabels: string[]; seats: RoomSeat[] };
+  seatCounts: Record<PriceType, number>;
+}
+
+/** Một suất trong báo cáo ngày, không có suất đã hủy; total không tính ghế hỏng. */
+export interface ReportShowtime {
+  showtimeId: string;
+  movieTitle: string;
+  roomName: string;
+  startsAt: string;
+  sold: number;
+  held: number;
+  available: number;
+  total: number;
+  salesStatus: 'ON_SALE' | 'CLOSED';
+  /** Ba trường này null ở suất mở bán trước cinema-be 4b. */
+  format: string | null;
+  language: string | null;
+  ageRating: string | null;
+  /** Của cả suất, mọi ngày trả tiền. */
+  revenue: number;
+}
+
+/** Cùng thứ tuần trước, tính tới cùng giờ. */
+export interface PreviousWeek {
+  date: string;
+  revenue: number;
+  soldSeats: number;
+  totalSeats: number;
+}
+
+/** Đơn đã trả tiền mà không giữ được ghế; pending, pendingAmount là phần chưa hoàn xong (có thể từ hôm trước). */
+export interface NoSeatOrders {
+  orders: number;
+  pending: number;
+  amount: number;
+  pendingAmount: number;
+  latestCode: string | null;
+}
+
+export interface ReportSummary {
+  revenue: number;
+  ticketsOnline: number;
+  ticketsCounter: number;
+  showtimes: ReportShowtime[];
+  previous: PreviousWeek;
+  onSale: number;
+  onSaleNextDay: number;
+  noSeat: NoSeatOrders;
+  asOf: string;
+}
+
+export interface DayRevenue {
+  date: string;
+  revenue: number;
+  online: number;
+  counter: number;
+}

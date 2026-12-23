@@ -1,0 +1,130 @@
+@if (live.status() === 'offline' && live.at(); as at) {
+  <app-stale-banner [at]="at" (retry)="live.reload()" />
+}
+<div class="ad-head">
+  <div class="ad-col tq-title">
+    <h1 class="ad-h1">Tổng quan</h1>
+    <p class="ad-sub">{{ sub() }}</p>
+  </div>
+  <span class="ad-spacer"></span>
+  @if (live.status() === 'stale') {
+    <cb-live-indicator status="reconnecting" />
+  }
+  @if (data()) {
+    <button cbButton variant="secondary" icon="download" (click)="download()">Xuất báo cáo</button>
+  }
+</div>
+
+@if (!cinema()) {
+  <section class="ad-card tq-state">
+    <cb-empty-state icon="building-2" title="Rạp chưa có cụm nào" description="Thêm cụm rạp và phòng chiếu trước khi xếp lịch." />
+  </section>
+} @else if (data()) {
+  <div class="tq-body" [class.is-old]="live.status() === 'offline'">
+    <div class="ad-grid4">
+      @let k = kpis();
+      <cb-stat-card label="Doanh thu hôm nay" icon="banknote" [value]="k.revenue.value" [delta]="k.revenue.delta" [hint]="k.revenue.hint" />
+      <cb-stat-card label="Vé đã bán" icon="ticket" [value]="k.tickets.value" [parts]="k.tickets.parts" />
+      <cb-stat-card label="Tỉ lệ lấp đầy trung bình" icon="armchair" [value]="k.occupancy.value" [delta]="k.occupancy.delta" [hint]="k.occupancy.hint" />
+      <cb-stat-card label="Suất đang mở bán" icon="calendar-clock" [value]="k.onSale.value" [hint]="k.onSale.hint" />
+    </div>
+    <div class="tq-split">
+      <section class="ad-card ad-pad" aria-label="Doanh thu 7 ngày">
+        <cb-bar-chart title="Doanh thu 7 ngày" [data]="chart()" [height]="236" />
+      </section>
+      <section class="ad-card" aria-labelledby="attn">
+        <div class="ad-cardhead">
+          <h2 id="attn" class="ad-h2">Cần chú ý</h2>
+          <span class="ad-spacer"></span>
+          @if (issues().length) {
+            <cb-status-badge tone="warning" icon="triangle-alert">{{ issues().length }} việc</cb-status-badge>
+          }
+        </div>
+        @if (issues().length) {
+          <ul class="ad-list tq-issues">
+            @for (a of issues(); track $index) {
+              <li>
+                <span class="tq-issue__icon" [class]="'is-' + a.tone"><svg cbIcon [name]="a.icon" [size]="18"></svg></span>
+                <span class="ad-col tq-issue__text"><b>{{ a.title }}</b><span class="ad-cap">{{ a.desc }}</span></span>
+                @if (a.link; as l) {
+                  <a class="ad-link" [routerLink]="l.path" [queryParams]="l.query">{{ l.label }}</a>
+                }
+              </li>
+            }
+          </ul>
+        } @else {
+          <div class="tq-none ad-cap">
+            @switch (checked()) {
+              @case ('done') { Không có việc nào cần xử lý }
+              @case ('failed') { Chưa kiểm được suất ngày mai và ghế hỏng, đang thử lại }
+              @default { <cb-skeleton [lines]="3" /> }
+            }
+          </div>
+        }
+      </section>
+    </div>
+    <section class="ad-card tq-shows" aria-labelledby="today">
+      <div class="ad-cardhead">
+        <h2 id="today" class="ad-h2">Suất chiếu hôm nay</h2>
+        @if (live.status() === 'ready') {
+          <cb-live-indicator status="live" />
+        }
+        <span class="ad-spacer"></span>
+        <a class="ad-link" routerLink="/lich-chieu">Mở lịch chiếu</a>
+      </div>
+      @if (live.status() === 'stale') {
+        <cb-live-indicator status="reconnecting" variant="banner" message="Đang kết nối lại… thanh lấp đầy có thể chưa mới nhất" />
+      }
+      <cb-data-table caption="Suất chiếu hôm nay, thanh lấp đầy cập nhật trực tiếp" [columns]="columns" [rows]="shows()" [rowKey]="rowKey">
+        <ng-template cbCell="time" [cbCellOf]="shows()" let-s><b class="ad-num">{{ time(s) }}</b></ng-template>
+        <ng-template cbCell="movie" [cbCellOf]="shows()" let-s>
+          <span class="ad-row tq-movie">
+            <span class="tq-movie__title">{{ s.movieTitle }}</span>
+            @if (s.ageRating) {
+              <cb-age-rating [rating]="toRating(s.ageRating)" [tooltip]="false" />
+            }
+          </span>
+        </ng-template>
+        <ng-template cbCell="room" [cbCellOf]="shows()" let-s><span class="tq-nowrap">{{ s.roomName }}</span></ng-template>
+        <ng-template cbCell="format" [cbCellOf]="shows()" let-s><span class="tq-nowrap">{{ showFormat(s) || '—' }}</span></ng-template>
+        <ng-template cbCell="fill" [cbCellOf]="shows()" let-s><cb-occupancy-bar [sold]="s.sold" [held]="s.held" [capacity]="s.total" /></ng-template>
+        <ng-template cbCell="status" [cbCellOf]="shows()" let-s>
+          @let st = showStatus(s);
+          @if (st.text) {
+            <cb-status-badge tone="neutral" icon="ban">{{ st.text }}</cb-status-badge>
+          } @else {
+            <cb-status-badge [status]="st.status" />
+          }
+        </ng-template>
+        <ng-template cbCell="revenue" [cbCellOf]="shows()" let-s><span class="tq-nowrap">{{ s.revenue | vnd }}</span></ng-template>
+        <cb-empty-state cbEmpty icon="calendar-clock" title="Hôm nay chưa có suất nào mở bán" [compact]="true" />
+      </cb-data-table>
+    </section>
+  </div>
+} @else if (live.status() === 'loading') {
+  <div class="tq-body" aria-busy="true">
+    <div class="ad-grid4">
+      @for (i of [0, 1, 2, 3]; track i) {
+        <div class="ad-card tq-wait">
+          <cb-skeleton width="55%" />
+          <cb-skeleton shape="rect" width="75%" height="38px" />
+          <cb-skeleton width="60%" />
+        </div>
+      }
+    </div>
+    <div class="tq-split">
+      <div class="ad-card ad-pad"><cb-skeleton shape="rect" height="270px" /></div>
+      <div class="ad-card ad-pad"><cb-skeleton [lines]="5" /></div>
+    </div>
+    <section class="ad-card tq-shows">
+      <div class="ad-cardhead"><h2 class="ad-h2">Suất chiếu hôm nay</h2></div>
+      <cb-data-table caption="Đang tải" [columns]="columns" [rows]="[]" [rowKey]="rowKey" [loading]="true" />
+    </section>
+  </div>
+} @else {
+  <section class="ad-card tq-state">
+    <cb-error-state [kind]="failure().kind" [description]="failure().description">
+      <button cbButton cbActions variant="primary" icon="refresh-cw" (click)="live.reload()">Thử lại</button>
+    </cb-error-state>
+  </section>
+}
