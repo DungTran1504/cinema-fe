@@ -28,13 +28,14 @@ import {
 } from '@cinema/ui';
 import { firstValueFrom } from 'rxjs';
 import { RapStore } from '../../core/rap.store';
+import { DAY_MS, shiftDay } from '../../shared/day';
 import { LiveData } from '../../shared/live-data';
+import { loadFailure } from '../../shared/load-failure';
 import { pollWhileVisible } from '../../shared/poll';
 import { StaleBannerComponent } from '../../shared/stale-banner';
 import { attention, chartData, kpis, showFormat, showStatus, sortShows, toCsv } from './overview.model';
 
 const POLL_MS = 15_000;
-const DAY_MS = 86_400_000;
 
 const COLUMNS: TableColumn[] = [
   { key: 'time', header: 'Giờ', width: '72px' },
@@ -55,8 +56,6 @@ interface Report {
   summary: ReportSummary;
   week: DayRevenue[];
 }
-
-const nextDay = (dateKey: string) => vnDateKey(new Date(parseVnDateKey(dateKey)!.getTime() + DAY_MS));
 
 /** Tổng quan của một cụm: số liệu hôm nay, doanh thu 7 ngày, việc cần chú ý, suất chiếu. */
 @Component({
@@ -91,7 +90,7 @@ export class OverviewPage {
   protected readonly cinema = inject(RapStore).cinema;
   private readonly cinemaId = computed(() => this.cinema()?.id);
   private readonly day = signal(this.today());
-  private readonly tomorrowKey = computed(() => nextDay(this.day()));
+  private readonly tomorrowKey = computed(() => shiftDay(this.day(), 1));
   /** Đứng trước LiveData: qua 0 giờ thì nhịp hỏi ngay sau đó đã theo ngày mới. */
   private readonly stopDay = pollWhileVisible(() => {
     if (this.today() === this.day()) return;
@@ -113,7 +112,7 @@ export class OverviewPage {
   protected readonly shows = computed(() => sortShows(this.data()?.summary.showtimes ?? []));
   protected readonly issues = computed(() => {
     const d = this.data()!;
-    const next = nextDay(d.date);
+    const next = shiftDay(d.date, 1);
     // Vừa qua 0 giờ thì danh sách đang có có thể chưa phải của ngày mai.
     const tomorrow = next === this.tomorrowKey() ? this.tomorrow.data() : undefined;
     return attention(d.summary, tomorrow ?? [], this.rooms.data() ?? [], next).map((a) => ({ ...a, icon: ISSUE_ICONS[a.tone] ?? 'circle-alert' }));
@@ -130,20 +129,7 @@ export class OverviewPage {
     if (d && at) return `${name} · ${formatLongDate(parseVnDateKey(d.date)!)} · cập nhật lúc ${formatTime(new Date(at))}`;
     return this.live.status() === 'loading' ? 'Đang tải số liệu hôm nay…' : `${name} · hôm nay`;
   });
-  protected readonly failure = computed(() => {
-    const e = this.live.error();
-    if (e?.code === 'NETWORK') return { kind: 'offline' } as const;
-    if (e?.status === 403)
-      return {
-        kind: 'forbidden',
-        description: 'Tài khoản của bạn chưa được cấp quyền xem báo cáo doanh thu của cụm này. Liên hệ chủ rạp nếu bạn cần quyền này.',
-      } as const;
-    const server = !!e && e.status >= 500;
-    return {
-      kind: 'error',
-      description: server ? `Máy chủ không phản hồi khi tải số liệu (mã lỗi ${e.status}). Dữ liệu của bạn không bị ảnh hưởng.` : undefined,
-    } as const;
-  });
+  protected readonly failure = computed(() => loadFailure(this.live.error(), 'số liệu', 'báo cáo doanh thu'));
 
   protected readonly columns = COLUMNS;
   protected readonly rowKey = (s: ReportShowtime) => s.showtimeId;

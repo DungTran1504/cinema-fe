@@ -1,0 +1,106 @@
+@if (offline() && live.at(); as at) {
+  <app-stale-banner [at]="at" (retry)="live.reload()" />
+}
+<div class="lc-page">
+  <div class="ad-head">
+    <div class="ad-col lc-title">
+      <h1 class="ad-h1">Lịch chiếu</h1>
+      <p class="ad-sub">Mỗi hàng là một phòng. Bấm vào chỗ trống để tạo suất, giữ Shift để chọn nhiều suất.</p>
+    </div>
+    <span class="ad-spacer"></span>
+    @if (live.status() === 'stale') {
+      <cb-live-indicator status="reconnecting" />
+    }
+    <button cbButton variant="secondary" icon="copy" [disabled]="!editable() || past() || work().sending === 'open'"
+      [attr.title]="past() ? 'Ngày này đã qua, không chép lịch vào được' : null" (click)="copying.set(true)">Sao chép từ ngày trước</button>
+    <button cbButton variant="primary" icon="plus" [disabled]="!editable()">Tạo suất</button>
+  </div>
+  <div class="ad-row ad-wrap">
+    <div class="ad-row lc-nav">
+      <button type="button" class="ad-iconbtn" aria-label="Ngày trước" (click)="go(-1)"><svg cbIcon name="chevron-left" [size]="18"></svg></button>
+      <span class="lc-date" aria-live="polite">{{ dateText() }}</span>
+      <button type="button" class="ad-iconbtn" aria-label="Ngày sau" (click)="go(1)"><svg cbIcon name="chevron-right" [size]="18"></svg></button>
+    </div>
+    <button cbButton variant="ghost" size="sm" (click)="goTo()">Hôm nay</button>
+    @if (drafts().length > selected().size) {
+      <button cbButton variant="ghost" size="sm" [disabled]="!!work().sending" (click)="pickAll()">Chọn tất cả suất nháp ({{ drafts().length }})</button>
+    }
+    <span class="ad-spacer"></span>
+    <span class="ad-row ad-cap lc-legend">
+      <span class="ad-row"><svg cbIcon name="pencil" [size]="14"></svg>Nháp</span>
+      <span class="ad-row"><svg cbIcon name="ticket" [size]="14"></svg>Đang bán</span>
+      <span class="ad-row"><svg cbIcon name="lock" [size]="14"></svg>Đã đóng</span>
+      <span>Phần nhạt cuối khối = 15 phút dọn phòng</span>
+    </span>
+  </div>
+  @if (selected().size; as n) {
+    <div class="ad-card ad-row lc-bar">
+      <b>Đã chọn {{ n }} suất nháp</b>
+      <span class="ad-cap lc-bar__list">{{ chosenText() }}</span>
+      <span class="ad-spacer"></span>
+      <button cbButton variant="ghost" size="sm" [disabled]="!!work().sending" (click)="select(none)">Bỏ chọn</button>
+      <button cbButton variant="primary" size="sm" icon="ticket" [disabled]="offline() || !!work().sending" [loading]="work().sending === 'open'" (click)="openSales()">Mở bán {{ n }} suất</button>
+    </div>
+  }
+  @for (n of work().notices; track $index) {
+    <div class="ad-banner lc-notice" [class]="n.tone === 'warning' ? '' : 'ad-banner--' + n.tone" [attr.role]="n.tone === 'danger' ? 'alert' : 'status'">
+      <svg cbIcon [name]="noticeIcons[n.tone]" [size]="20" [class]="'is-' + n.tone"></svg>
+      <span>
+        @if (n.lead) {
+          <b>{{ n.lead }}</b>
+        }
+        {{ n.text }}
+      </span>
+    </div>
+  }
+
+  @if (!cinema()) {
+    <section class="ad-card lc-state">
+      <cb-empty-state icon="building-2" title="Rạp chưa có cụm nào" description="Thêm cụm rạp và phòng chiếu trước khi xếp lịch." />
+    </section>
+  } @else if (data()) {
+    @if (rows().length) {
+      <div class="ad-card lc-card" [class.is-old]="offline()">
+        <cb-schedule-timeline [rooms]="rows()" [shows]="shows()" [now]="now()" [selected]="selected()" [disabled]="offline()" (pick)="pick($event)" />
+        @if (!shows().length) {
+          <p class="ad-cap lc-none">
+            {{ past() ? 'Ngày này không có suất nào.' : 'Ngày này chưa có suất nào. Bạn bấm vào chỗ trống để tạo suất, hoặc sao chép từ ngày trước.' }}
+          </p>
+        }
+      </div>
+    } @else {
+      <section class="ad-card lc-state">
+        <cb-empty-state icon="building-2" title="Cụm này chưa có phòng chiếu" />
+      </section>
+    }
+  } @else if (live.status() === 'loading') {
+    <section class="ad-card lc-wait" aria-busy="true" aria-label="Đang tải lịch chiếu">
+      @for (i of [0, 1, 2, 3, 4]; track i) {
+        <cb-skeleton width="80px" />
+        <cb-skeleton shape="rect" height="48px" />
+      }
+    </section>
+  } @else {
+    <section class="ad-card lc-state">
+      <cb-error-state [kind]="failure().kind" [description]="failure().description">
+        <button cbButton cbActions variant="primary" icon="refresh-cw" (click)="live.reload()">Thử lại</button>
+      </cb-error-state>
+    </section>
+  }
+</div>
+
+@if (copying()) {
+  @let c = copyInfo();
+  @let sending = work().sending === 'copy';
+  <cb-dialog icon="copy" [title]="c.title" [description]="c.text" [dismissible]="!sending" (dismiss)="copying.set(false)">
+    @if (c.n && c.late) {
+      <span class="ad-cap">{{ c.late }} suất có giờ đã qua, chép xong cũng không mở bán được.</span>
+    }
+    <ng-container cbActions>
+      <button cbButton [disabled]="sending" (click)="copying.set(false)">{{ c.n ? 'Để sau' : 'Đóng' }}</button>
+      @if (c.n) {
+        <button cbButton variant="primary" icon="copy" [disabled]="!editable()" [loading]="sending" (click)="copy()">Chép {{ c.n }} suất</button>
+      }
+    </ng-container>
+  </cb-dialog>
+}

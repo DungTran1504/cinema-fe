@@ -3,7 +3,7 @@ import { Routes } from '@angular/router';
 import { CHECKERS, MANAGERS, SELLERS, staffGuard } from './core/staff.guard';
 import { BlockedPage } from './pages/blocked/blocked.page';
 
-/** Đường dẫn không tên: staffGuard chuyển về màn theo vai trò. Cũng giữ chỗ cho trang chưa làm trong khung. */
+/** Đường dẫn không tên: staffGuard chuyển về màn theo vai trò. */
 @Component({ selector: 'app-empty-page', template: '' })
 class EmptyPage {}
 
@@ -21,7 +21,7 @@ export const routes: Routes = [
     loadComponent: () => import('./shell/admin-shell').then((m) => m.AdminShell),
     children: [
       { path: 'tong-quan', loadComponent: () => import('./pages/overview/overview.page').then((m) => m.OverviewPage), canActivate: [staffGuard], data: { roles: MANAGERS } },
-      { path: 'lich-chieu', component: EmptyPage, canActivate: [staffGuard], data: { roles: MANAGERS } },
+      { path: 'lich-chieu', loadComponent: () => import('./pages/schedule/schedule.page').then((m) => m.SchedulePage), canActivate: [staffGuard], data: { roles: MANAGERS } },
     ],
   },
   { path: '**', component: EmptyPage, canActivate: [staffGuard] },

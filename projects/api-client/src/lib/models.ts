@@ -51,6 +51,20 @@ export interface ShowtimeView {
   prices: Record<string, number>;
 }
 
+/** Kết quả mở bán từng suất; suất đã mở từ trước cũng `ok`. */
+export interface OpenResult {
+  id: string;
+  ok: boolean;
+  code: string | null;
+}
+
+/** Kết quả chép từng suất; bị bỏ thì `newId` null và có mã lý do. */
+export interface CopyResult {
+  sourceId: string;
+  newId: string | null;
+  code: string | null;
+}
+
 export interface ShowtimeDetail {
   id: string;
   movie: MovieView;

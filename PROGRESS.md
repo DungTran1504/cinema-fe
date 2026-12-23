@@ -259,7 +259,7 @@
 
 ## Bước 6 — cinema-admin (1440)
 - [x] Khung chung: thanh bên theo vai trò, thanh trên
-  - `/tong-quan`, `/lich-chieu` nằm trong khung (chủ rạp, quản lý cụm); `/quay`, `/soat-ve` vẫn toàn màn và có nút `Về trang quản trị`. Lịch chiếu còn trống tới khi làm xong.
+  - `/tong-quan`, `/lich-chieu` nằm trong khung (chủ rạp, quản lý cụm); `/quay`, `/soat-ve` vẫn toàn màn và có nút `Về trang quản trị`.
   - Khác nguồn `d4-Nav`, `d4-Top`:
     - Menu chỉ có 4 mục đã có màn: Tổng quan, Lịch chiếu, Bán tại quầy, Soát vé. 6 mục còn lại và số đếm ở Đơn hàng thêm khi có màn (6b, 6c).
     - Bỏ ô tìm nhanh, chuông thông báo, `Tất cả cụm rạp`; ô chọn cụm chỉ hiện khi có từ 2 cụm.
@@ -299,6 +299,20 @@
     - 1024, 1200, 1280, 1366, 1440 không tràn ngang, doanh thu 9 chữ số không bị cắt. Chữ thấp nhất 5,4:1. Tab: … → Xuất báo cáo → 7 cột biểu đồ → Mở bán → Mở lịch chiếu.
   - Chưa kiểm Safari, Firefox, trình đọc màn hình; chưa mở CSV bằng Excel.
 - [ ] Lịch chiếu (+ tạo suất, trùng giờ, mở bán hàng loạt)
+  - Đã xong: xem theo ngày và phòng, chọn suất nháp, mở bán hàng loạt, chép lịch từ ngày trước. Chưa có: tạo, sửa, hủy suất (nút `Tạo suất`, bấm chỗ trống, bấm vào suất chưa làm gì).
+  - Lịch tự hỏi lại mỗi 60 giây; phòng và phim chỉ hỏi khi mở trang, đổi cụm hoặc hiện lại tab. Một phần tải lỗi thì cả trang báo lỗi kèm `Thử lại`, không vẽ lịch thiếu phòng.
+  - `?ngay=` giữ ngày đang xem; không có thì là hôm nay theo giờ server, qua 0 giờ tự sang ngày mới.
+  - Kết quả mở bán, chép gắn với đúng cụm và ngày đã gửi: đổi ngày lúc đang gửi thì quay lại mới thấy. Mất phản hồi thì đối chiếu lịch mới tải rồi mới báo.
+  - Khác nguồn `d4-Schedule`:
+    - Không có dải trùng giờ kèm `Dời sang` và chú giải `Trùng giờ`: server không cho lưu hai suất trùng nhau. Bỏ nút `Ngày/Tuần`, chỗ đó là `Chọn tất cả suất nháp (n)`.
+    - Cột Phòng ghi số ghế bán được (không tính ghế hỏng), không ghi `3D`.
+    - Có thêm hộp hỏi lại trước khi chép, dải kết quả mở bán và chép, dòng nhắc khi ngày chưa có suất. Chữ ở các chỗ này tự đặt.
+    - Danh sách suất đã chọn cắt ở 2 dòng.
+  - Kiểm bằng `playwright-core`:
+    - Backend thật: chép 29/12 sang 30/12 ra 20 suất nháp, chép lần nữa bỏ cả 20 vì trùng giờ; mở bán 20 suất rồi thấy đủ trên trang khách (đồng hồ trình duyệt đặt sang 24/12 vì trang khách chỉ hiện 7 ngày). Đổi ngày, đổi cụm lúc đang gửi; rớt mạng; ngày trống ở Thủ Đức; quản lý cụm; Hải Đăng.
+    - Giả bằng route: cắt phản hồi của mở bán và chép, mạng chậm, số liệu của bản mẫu ở 1440×900 (khớp `lich-chieu.png`, hàng chọn ngày cao hơn khoảng 3px), mở bán thành công một phần. Qua 0 giờ thử bằng đồng hồ giả.
+    - 1024, 1280, 1366, 1440 không tràn ngang. Chữ thấp nhất 4,58:1. Tab tới từng suất, Shift + Enter chọn được, đều có vòng focus.
+  - Chưa kiểm Safari, Firefox, trình đọc màn hình.
 - [ ] Phim (+ sửa)
 - [ ] Cụm rạp & Phòng chiếu
 - [ ] Trình vẽ sơ đồ ghế (+ phòng mới)

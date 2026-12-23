@@ -155,6 +155,39 @@ describe('API cho nhân viên', () => {
     ctrl.expectOne('/api/v1/core/admin/cinemas/c%2F1/rooms');
   });
 
+  it('mở bán, chép lịch: đúng đường dẫn và thân', () => {
+    const { staff, ctrl } = setup();
+    const got: unknown[] = [];
+    staff.openShowtimes(['s1', 's2']).subscribe((v) => got.push(v));
+    const o = ctrl.expectOne('/api/v1/core/admin/showtimes/open');
+    expect([o.request.method, o.request.body]).toEqual(['POST', { ids: ['s1', 's2'] }]);
+    const opened = [{ id: 's1', ok: true, code: null }, { id: 's2', ok: false, code: 'PRICE_MISSING' }];
+    o.flush(opened);
+    staff.copyShowtimes({ cinemaId: 'c1', fromDate: '2026-12-24', toDate: '2026-12-25' }).subscribe((v) => got.push(v));
+    const c = ctrl.expectOne('/api/v1/core/admin/showtimes/copy');
+    expect([c.request.method, c.request.body]).toEqual(['POST', { cinemaId: 'c1', fromDate: '2026-12-24', toDate: '2026-12-25' }]);
+    const copied = [{ sourceId: 's1', newId: 'n1', code: null }];
+    c.flush(copied);
+    expect(got).toEqual([opened, copied]);
+  });
+
+  it('mở bán treo quá 60 giây, chép quá 15 giây thành NETWORK', () => {
+    vi.useFakeTimers();
+    const { staff, ctrl } = setup();
+    const codes: string[] = [];
+    staff.openShowtimes(['s1']).subscribe({ error: (e: ApiError) => codes.push(`mở ${e.code}`) });
+    staff.copyShowtimes({ cinemaId: 'c1', fromDate: '2026-12-24', toDate: '2026-12-25' }).subscribe({ error: (e: ApiError) => codes.push(`chép ${e.code}`) });
+    const [o, c] = ['open', 'copy'].map((x) => ctrl.expectOne(`/api/v1/core/admin/showtimes/${x}`));
+    vi.advanceTimersByTime(14_999);
+    expect(codes).toEqual([]);
+    vi.advanceTimersByTime(1);
+    expect([codes, c.cancelled]).toEqual([['chép NETWORK'], true]);
+    vi.advanceTimersByTime(44_999);
+    expect(codes).toHaveLength(1);
+    vi.advanceTimersByTime(1);
+    expect([codes[1], o.cancelled]).toEqual(['mở NETWORK', true]);
+  });
+
   it('báo cáo ngày và doanh thu 7 ngày; lỗi thành ApiError', () => {
     const { report, ctrl } = setup();
     let err: unknown;
