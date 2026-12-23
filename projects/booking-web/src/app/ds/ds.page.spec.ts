@@ -53,4 +53,14 @@ describe('DsPage', () => {
     const need = ['.cb-date-strip', '.cb-showtime', '.cb-poster', '.cb-logo', '.cb-movie'];
     expect(need.filter((s) => !el.querySelector(s))).toEqual([]);
   });
+
+  it('nhóm quản trị trên nền sáng', () => {
+    const el = render();
+    const sec = el.querySelector('app-ds-admin')!;
+    const need = ['.cb-stat', '.cb-chart', '.cb-table tbody .cb-occ', '.cb-table .cb-skel', '.cb-table-scroll .cb-state'];
+    expect(need.filter((s) => !sec?.querySelector(s))).toEqual([]);
+    expect(sec.querySelector('.cb-stat')!.closest('[data-theme]')!.getAttribute('data-theme')).toBe('light');
+    expect(el.querySelector('.ad')).toBeNull();
+    expect([...sec.querySelectorAll('.cb-stat__label')].map((s) => s.textContent!.trim())).toEqual(['Doanh thu hôm nay', 'Vé đã bán', 'Tỉ lệ lấp đầy trung bình', 'Suất đang mở bán']);
+  });
 });

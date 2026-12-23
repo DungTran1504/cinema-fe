@@ -33,3 +33,6 @@ export * from './lib/ticket/qr';
 export * from './lib/ticket/ticket-card';
 export * from './lib/ticket/ticket-print';
 export * from './lib/occupancy/occupancy-bar';
+export * from './lib/data/stat-card';
+export * from './lib/data/bar-chart';
+export * from './lib/data/data-table';

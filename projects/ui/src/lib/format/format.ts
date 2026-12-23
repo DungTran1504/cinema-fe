@@ -103,3 +103,20 @@ export function ticketDate(iso: string): string {
   const d = new Date(iso);
   return `${formatDayLabel(d).full}/${vnDateKey(d).slice(0, 4)}`;
 }
+
+/** Số tiền rút gọn cho trục biểu đồ: 40000000 ⇒ "40 tr", 1250000000 ⇒ "1,3 tỷ", 500000 ⇒ "500 N" */
+export function formatCompactVND(n: number): string {
+  const f = (x: number) => (Math.round(x * 10) / 10).toString().replace('.', ',');
+  if (n >= 1e9) return `${f(n / 1e9)} tỷ`;
+  if (n >= 1e6) return `${f(n / 1e6)} tr`;
+  if (n >= 1e3) return `${f(n / 1e3)} N`;
+  return String(n);
+}
+
+const LONG_DOW = ['Chủ Nhật', 'Thứ Hai', 'Thứ Ba', 'Thứ Tư', 'Thứ Năm', 'Thứ Sáu', 'Thứ Bảy'];
+
+/** Ngày viết đủ, giờ VN: "Thứ Bảy, 12/12/2026"; ngày hỏng ⇒ "" */
+export function formatLongDate(date: Date): string {
+  const day = formatDateKey(vnDateKey(date));
+  return day && `${LONG_DOW[vnParts(date).dow]}, ${day}`;
+}
