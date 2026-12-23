@@ -298,8 +298,11 @@
     - Số liệu của bản mẫu (giả bằng route) ở 1440×1240: vị trí, khoảng cách, chữ khớp `tong-quan.png`. 503 một lần, 503 lúc mở trang, tải chậm cũng giả bằng route, khớp `trang-thai.*`.
     - 1024, 1200, 1280, 1366, 1440 không tràn ngang, doanh thu 9 chữ số không bị cắt. Chữ thấp nhất 5,4:1. Tab: … → Xuất báo cáo → 7 cột biểu đồ → Mở bán → Mở lịch chiếu.
   - Chưa kiểm Safari, Firefox, trình đọc màn hình; chưa mở CSV bằng Excel.
-- [ ] Lịch chiếu (+ tạo suất, trùng giờ, mở bán hàng loạt)
-  - Đã xong: xem theo ngày và phòng, chọn suất nháp, mở bán hàng loạt, chép lịch từ ngày trước. Chưa có: tạo, sửa, hủy suất (nút `Tạo suất`, bấm chỗ trống, bấm vào suất chưa làm gì).
+- [x] Lịch chiếu (+ tạo suất, trùng giờ, mở bán hàng loạt)
+  - Xem theo ngày và phòng, chọn suất nháp, mở bán hàng loạt, chép lịch từ ngày trước; tạo, sửa, hủy từng suất.
+  - Tạo suất từ nút `Tạo suất` hoặc bấm chỗ trống. Trùng giờ báo ngay trong hộp: suất nào, dọn phòng đến lúc nào, nút `Dùng 22:00`; kiểm cả suất tối hôm trước và sáng sớm hôm sau. Ngày đã qua thì khóa, giờ đã qua trong hôm nay thì báo.
+  - Sửa chỉ gửi loại giá đã đổi. Không tải được Bảng giá thì để ô trống, có `Thử lại`, không tự điền 0.
+  - Mất phản hồi khi tạo, sửa, hủy: tải lại lịch, thấy đã xong thì coi là xong; chưa rõ thì giữ nguyên hộp, bấm lại không ra suất thứ hai.
   - Lịch tự hỏi lại mỗi 60 giây; phòng và phim chỉ hỏi khi mở trang, đổi cụm hoặc hiện lại tab. Một phần tải lỗi thì cả trang báo lỗi kèm `Thử lại`, không vẽ lịch thiếu phòng.
   - `?ngay=` giữ ngày đang xem; không có thì là hôm nay theo giờ server, qua 0 giờ tự sang ngày mới.
   - Kết quả mở bán, chép gắn với đúng cụm và ngày đã gửi: đổi ngày lúc đang gửi thì quay lại mới thấy. Mất phản hồi thì đối chiếu lịch mới tải rồi mới báo.
@@ -308,9 +311,13 @@
     - Cột Phòng ghi số ghế bán được (không tính ghế hỏng), không ghi `3D`.
     - Có thêm hộp hỏi lại trước khi chép, dải kết quả mở bán và chép, dòng nhắc khi ngày chưa có suất. Chữ ở các chỗ này tự đặt.
     - Danh sách suất đã chọn cắt ở 2 dòng.
+    - Bấm vào suất thì mở ngăn kéo chi tiết (Sửa suất, Mở bán, Hủy suất có hỏi lại); Shift hoặc Ctrl + bấm mới là chọn. Nguồn không có ngăn kéo này, chữ tự đặt.
+    - Hộp tạo suất: trùng giờ thì khóa cả `Lưu nháp` (nguồn để bấm được) vì server không nhận suất chồng giờ, kể cả nháp. Ô giá chỉ hiện loại ghế phòng có.
   - Kiểm bằng `playwright-core`:
     - Backend thật: chép 29/12 sang 30/12 ra 20 suất nháp, chép lần nữa bỏ cả 20 vì trùng giờ; mở bán 20 suất rồi thấy đủ trên trang khách (đồng hồ trình duyệt đặt sang 24/12 vì trang khách chỉ hiện 7 ngày). Đổi ngày, đổi cụm lúc đang gửi; rớt mạng; ngày trống ở Thủ Đức; quản lý cụm; Hải Đăng.
     - Giả bằng route: cắt phản hồi của mở bán và chép, mạng chậm, số liệu của bản mẫu ở 1440×900 (khớp `lich-chieu.png`, hàng chọn ngày cao hơn khoảng 3px), mở bán thành công một phần. Qua 0 giờ thử bằng đồng hồ giả.
+    - Tạo, sửa, hủy trên backend thật (01/01/2027): lưu nháp, sửa giờ và giá, mở bán, hủy; hai cửa sổ cùng tạo một giờ; suất đã bán vé không hủy được; người khác mở bán lúc đang sửa; suất 22:30 với 00:15 hôm sau. Cắt phản hồi sau khi server đã làm (tạo, sửa, hủy) đều ra đúng một suất. Giả bằng route: hủy bị 502, Bảng giá lỗi, số liệu bản mẫu (khớp `lich-chieu.tao-suat.png`, lệch khoảng 1px).
+    - Hộp tạo suất nằm trọn trong 1366×768 và 1024×768, màn cao 600 thì cuộn trong hộp; chữ thấp nhất 5,4:1; làm được hết bằng bàn phím.
     - 1024, 1280, 1366, 1440 không tràn ngang. Chữ thấp nhất 4,58:1. Tab tới từng suất, Shift + Enter chọn được, đều có vòng focus.
   - Chưa kiểm Safari, Firefox, trình đọc màn hình.
 - [ ] Phim (+ sửa)

@@ -1,0 +1,39 @@
+<cb-drawer [title]="show().movieTitle" [subtitle]="info().when" (dismiss)="dismiss.emit()">
+  <div><cb-status-badge [status]="badge()" /></div>
+  <dl class="cb-dl">
+    @for (r of info().rows; track r[0]) {
+      <dt>{{ r[0] }}</dt>
+      <dd>{{ r[1] }}</dd>
+    }
+  </dl>
+  @if (draft() && !sellable()) {
+    <p class="ad-sub">Suất đã quá giờ bán vé nên không mở bán được.</p>
+  }
+  @if (cancellable()) {
+    <ng-container cbFooter>
+      <button cbButton variant="danger" [disabled]="locked()" (click)="ask()">Hủy suất</button>
+      <span class="ad-spacer"></span>
+      @if (draft()) {
+        @if (!past()) {
+          <button cbButton icon="pencil" [disabled]="locked()" (click)="edit.emit()">Sửa suất</button>
+        }
+        <button cbButton variant="primary" icon="ticket" [disabled]="locked() || !sellable()" [loading]="opening()" (click)="open.emit()">Mở bán</button>
+      }
+    </ng-container>
+  }
+</cb-drawer>
+
+@if (asking() && cancellable()) {
+  <cb-dialog tone="danger" [title]="askTitle()" description="Suất đã hủy không mở lại được." [dismissible]="!sending()" (dismiss)="keep()">
+    @if (error(); as text) {
+      <div class="ad-banner ad-banner--danger" role="alert">
+        <svg cbIcon name="triangle-alert" [size]="20" class="sd-bad"></svg>
+        <span>{{ text }}</span>
+      </div>
+    }
+    <ng-container cbActions>
+      <button cbButton [disabled]="sending()" (click)="keep()">Để sau</button>
+      <button cbButton variant="danger" [disabled]="offline()" [loading]="sending()" (click)="cancel()">Hủy suất</button>
+    </ng-container>
+  </cb-dialog>
+}

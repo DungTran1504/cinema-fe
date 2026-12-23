@@ -188,6 +188,47 @@ describe('API cho nhân viên', () => {
     expect([codes[1], o.cancelled]).toEqual(['mở NETWORK', true]);
   });
 
+  it('bảng giá, tạo, sửa, hủy suất: đúng đường dẫn và thân', () => {
+    const { staff, ctrl } = setup();
+    const got: unknown[] = [];
+    const keep = (v: unknown) => got.push(v);
+    const input = { roomId: 'r1', movieId: 'm1', startsAt: '2026-12-25T15:00:00.000Z', format: '2D', language: 'SUB', prices: { NORMAL: 75_000 } } as const;
+    staff.prices('c/1').subscribe(keep);
+    const p = ctrl.expectOne('/api/v1/core/admin/cinemas/c%2F1/prices');
+    expect(p.request.method).toBe('GET');
+    p.flush({ NORMAL: 75_000, VIP: 95_000, COUPLE: 0 });
+    staff.createShowtime(input).subscribe(keep);
+    const c = ctrl.expectOne('/api/v1/core/admin/showtimes');
+    expect([c.request.method, c.request.body]).toEqual(['POST', input]);
+    c.flush({ id: 's1' });
+    staff.updateShowtime('s/1', input).subscribe(keep);
+    const u = ctrl.expectOne('/api/v1/core/admin/showtimes/s%2F1');
+    expect([u.request.method, u.request.body]).toEqual(['PUT', input]);
+    u.flush({ id: 's/1' });
+    staff.cancelShowtime('s/1').subscribe(keep);
+    const x = ctrl.expectOne('/api/v1/core/admin/showtimes/s%2F1/cancel');
+    expect(x.request.method).toBe('POST');
+    x.flush({ id: 's/1', status: 'CANCELLED' });
+    expect(got).toEqual([{ NORMAL: 75_000, VIP: 95_000, COUPLE: 0 }, { id: 's1' }, { id: 's/1' }, { id: 's/1', status: 'CANCELLED' }]);
+  });
+
+  it('bảng giá, tạo, sửa, hủy suất treo quá 15 giây thành NETWORK', () => {
+    vi.useFakeTimers();
+    const { staff, ctrl } = setup();
+    const input = { roomId: 'r1', movieId: 'm1', startsAt: '2026-12-25T15:00:00.000Z', format: '2D', language: 'SUB', prices: {} } as const;
+    const codes: string[] = [];
+    const error = (e: ApiError) => codes.push(e.code);
+    staff.prices('c1').subscribe({ error });
+    staff.createShowtime(input).subscribe({ error });
+    staff.updateShowtime('s1', input).subscribe({ error });
+    staff.cancelShowtime('s1').subscribe({ error });
+    const all = ctrl.match(() => true);
+    vi.advanceTimersByTime(14_999);
+    expect(codes).toEqual([]);
+    vi.advanceTimersByTime(1);
+    expect([codes, all.map((r) => r.cancelled)]).toEqual([Array(4).fill('NETWORK'), Array(4).fill(true)]);
+  });
+
   it('báo cáo ngày và doanh thu 7 ngày; lỗi thành ApiError', () => {
     const { report, ctrl } = setup();
     let err: unknown;

@@ -257,6 +257,16 @@ export interface RoomView {
   seatCounts: Record<PriceType, number>;
 }
 
+/** Thân tạo/sửa suất. `startsAt` là ISO UTC; loại giá không gửi thì server giữ giá của suất, hoặc lấy Bảng giá khi tạo. */
+export interface ShowtimeInput {
+  roomId: string;
+  movieId: string;
+  startsAt: string;
+  format: '2D' | '3D';
+  language: 'SUB' | 'DUB';
+  prices: Partial<Record<PriceType, number>>;
+}
+
 /** Một suất trong báo cáo ngày, không có suất đã hủy; total không tính ghế hỏng. */
 export interface ReportShowtime {
   showtimeId: string;

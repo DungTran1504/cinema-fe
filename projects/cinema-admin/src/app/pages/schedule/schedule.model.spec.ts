@@ -1,5 +1,6 @@
-import { copyNotices, findOverlap, nextFreeStart, openNotices, openReason, pickShow, roomRows, sellable, toTimeline } from './schedule.model';
-import { at, EVE, MOVIES, ROOMS, show } from './schedule.fixture';
+import { ShowtimeInput } from '@cinema/api-client';
+import { copyNotices, findOverlap, nextFreeStart, openNotices, openReason, parseStart, pickShow, roomRows, sameShow, savedNotice, seatTypes, sellable, toTimeline } from './schedule.model';
+import { at, EVE, MOVIES, ROOMS, show, withSeats } from './schedule.fixture';
 
 const MIN = 60_000;
 
@@ -146,5 +147,48 @@ describe('schedule.model', () => {
     expect(copyNotices(EVE, [bad('a', 'NOT_FOUND'), bad('b', 'SHOWTIME_OVERLAP')], sources)).toEqual([
       { tone: 'warning', lead: 'Đã chép 0 suất từ 24/12.', text: 'Bỏ 1 suất vì trùng giờ: 20:00 Phòng 2. Không chép được 1 suất: 09:00 Phòng 1 (lỗi NOT_FOUND)' },
     ]);
+  });
+
+  it.each([
+    ['21:45', '21:45'],
+    ['9:05', '09:05'],
+    ['2145', '21:45'],
+    [' 00:15 ', '00:15'],
+    ['23:59', '23:59'],
+    ['24:00', null],
+    ['12:60', null],
+    ['2460', null],
+    ['9h', null],
+    ['214', null],
+    ['21:4', null],
+    ['', null],
+  ])('parseStart(%j) ⇒ %s', (text, want) => {
+    expect(parseStart(text, at('00:00'))).toBe(want && at(want));
+  });
+
+  it('seatTypes: loại ghế còn ghế bán được, theo thứ tự Thường, VIP, Đôi', () => {
+    expect(seatTypes(withSeats(ROOMS[0], 'COUPLE', 'VIP', 'NORMAL', 'VIP'))).toEqual(['NORMAL', 'VIP', 'COUPLE']);
+    const broken = withSeats(ROOMS[0], 'NORMAL', 'VIP');
+    broken.layout.seats[1].broken = true;
+    expect(seatTypes(broken)).toEqual(['NORMAL']);
+    expect(seatTypes(undefined)).toEqual([]);
+  });
+
+  it('sameShow: đúng mọi giá trị đã gửi, suất hủy thì không tính', () => {
+    const s = show('a', '20:00', 1, 3, { prices: { NORMAL: 75_000, VIP: 95_000, COUPLE: 0 } });
+    const sent: ShowtimeInput = { roomId: 'r1', movieId: 'm3', startsAt: s.startsAt, format: '2D', language: 'SUB', prices: { VIP: 95_000 } };
+    expect(sameShow(s, sent)).toBe(true);
+    const others: Partial<ShowtimeInput>[] = [
+      { roomId: 'r2' }, { movieId: 'm1' }, { startsAt: new Date(at('20:05')).toISOString() }, { format: '3D' }, { language: 'DUB' }, { prices: { VIP: 90_000 } },
+    ];
+    expect(others.map((o) => sameShow(s, { ...sent, ...o }))).toEqual(others.map(() => false));
+    expect(sameShow({ ...s, status: 'CANCELLED' }, sent)).toBe(false);
+  });
+
+  it('savedNotice: lưu nháp, mở bán luôn, lưu được mà chưa mở bán được', () => {
+    const s = show('a', '21:45', 1, 4);
+    expect(savedNotice({ show: s, opened: false, openError: null })).toEqual({ tone: 'success', text: 'Đã lưu nháp suất 21:45 Biệt Đội Mèo Mây ở Phòng 1.' });
+    expect(savedNotice({ show: s, opened: true, openError: null })).toEqual({ tone: 'success', text: 'Đã mở bán 1 suất. Khách thấy các suất này ngay trên trang bán vé.' });
+    expect(savedNotice({ show: s, opened: false, openError: 'chưa đặt giá ghế' })).toEqual({ tone: 'warning', lead: 'Đã lưu nháp nhưng chưa mở bán được:', text: 'chưa đặt giá ghế' });
   });
 });

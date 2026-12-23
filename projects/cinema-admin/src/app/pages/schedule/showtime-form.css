@@ -1,0 +1,14 @@
+/* Phần viết thẳng trong hộp thoại của d4-Schedule. */
+:host { display: contents; }
+/* Màn thấp: cuộn trong hộp thay vì mất nút Lưu. */
+:host ::ng-deep .cb-dialog { max-height: 100%; overflow-y: auto; }
+.sf-form { display: flex; flex-direction: column; gap: 14px; margin-top: 4px; text-align: left; }
+.sf-two { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 12px; }
+.sf-three { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 10px; }
+.sf-group { gap: 6px; }
+.sf-label { font-weight: 600; }
+.sf-end { flex-wrap: wrap; gap: 4px 8px; margin-top: -4px; }
+.sf-link { padding: 0; border: 0; background: none; font: 600 13px/18px var(--font-sans); cursor: pointer; }
+.sf-prices { gap: 8px; }
+.sf-prices__head { gap: 0; }
+.sf-bad { color: var(--danger); }

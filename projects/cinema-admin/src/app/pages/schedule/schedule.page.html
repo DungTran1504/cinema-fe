@@ -13,7 +13,8 @@
     }
     <button cbButton variant="secondary" icon="copy" [disabled]="!editable() || past() || work().sending === 'open'"
       [attr.title]="past() ? 'Ngày này đã qua, không chép lịch vào được' : null" (click)="copying.set(true)">Sao chép từ ngày trước</button>
-    <button cbButton variant="primary" icon="plus" [disabled]="!editable()">Tạo suất</button>
+    <button cbButton variant="primary" icon="plus" [disabled]="!editable() || past()"
+      [attr.title]="past() ? 'Ngày này đã qua, không tạo suất được' : null" (click)="form.set({})">Tạo suất</button>
   </div>
   <div class="ad-row ad-wrap">
     <div class="ad-row lc-nav">
@@ -61,7 +62,7 @@
   } @else if (data()) {
     @if (rows().length) {
       <div class="ad-card lc-card" [class.is-old]="offline()">
-        <cb-schedule-timeline [rooms]="rows()" [shows]="shows()" [now]="now()" [selected]="selected()" [disabled]="offline()" (pick)="pick($event)" />
+        <cb-schedule-timeline [rooms]="rows()" [shows]="shows()" [now]="now()" [selected]="selected()" [disabled]="offline() || past()" (pick)="pick($event)" (createAt)="createAt($event)" />
         @if (!shows().length) {
           <p class="ad-cap lc-none">
             {{ past() ? 'Ngày này không có suất nào.' : 'Ngày này chưa có suất nào. Bạn bấm vào chỗ trống để tạo suất, hoặc sao chép từ ngày trước.' }}
@@ -103,4 +104,16 @@
       }
     </ng-container>
   </cb-dialog>
+}
+
+@if (data(); as d) {
+  <!-- Ngăn kéo đứng trước: đóng xong trả focus rồi hộp sửa mới nhớ chỗ để trả. -->
+  @if (detail(); as x) {
+    <app-showtime-drawer [show]="x.show" [types]="x.types" [sellable]="x.sellable" [past]="past()" [offline]="offline()" [opening]="work().sending === 'open'" [reload]="reload"
+      (edit)="startEdit(x.show)" (open)="openOne(x.show)" (cancelled)="onCancelled($event)" (dismiss)="detailId.set(undefined)" />
+  }
+  @if (form(); as f) {
+    <app-showtime-form [cinema]="cinema()!" [dayStartMs]="dayStart()" [rooms]="d.rooms" [movies]="d.movies" [around]="d.around" [edit]="f.edit" [preset]="f.preset"
+      [offline]="offline()" [reload]="reload" (saved)="onSaved($event)" (dismiss)="form.set(undefined)" />
+  }
 }

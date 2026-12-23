@@ -53,7 +53,8 @@ export class DialogComponent {
   protected readonly actions = contentChild(ActionsSlotDirective);
   protected readonly role = computed(() => (this.tone() === 'danger' || this.tone() === 'warning' ? 'alertdialog' : 'dialog'));
   protected readonly toneIcon = computed(() => TONE_ICON[this.tone()]);
-  protected readonly hasBody = signal(false);
+  // Hiện sẵn, để ô data-autofocus trong thân nhận được focus ngay khi mở.
+  protected readonly hasBody = signal(true);
   private readonly body = viewChild<ElementRef<HTMLElement>>('body');
 
   constructor() {

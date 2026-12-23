@@ -1,4 +1,4 @@
-import { CopyResult, MovieView, OpenResult, RoomView, ShowtimeView } from '@cinema/api-client';
+import { ApiError, CopyResult, MovieView, OpenResult, PriceType, RoomView, ShowtimeInput, ShowtimeView } from '@cinema/api-client';
 import { formatDateKey, formatTime, TimelineRoom, TimelineShow } from '@cinema/ui';
 
 const MINUTE = 60_000;
@@ -21,6 +21,13 @@ export interface Notice {
   text: string;
 }
 
+/** Kết quả của hộp tạo/sửa suất. `openError`: đã lưu nháp mà chưa mở bán được. */
+export interface ShowtimeSaved {
+  show: ShowtimeView;
+  opened: boolean;
+  openError: string | null;
+}
+
 const STATUS: Record<string, TimelineShow['status']> = { DRAFT: 'draft', ON_SALE: 'on_sale', CLOSED: 'closed', CANCELLED: 'cancelled' };
 
 const REASONS: Record<string, string> = {
@@ -33,9 +40,16 @@ const REASONS: Record<string, string> = {
   HAS_TICKETS: 'đã có khách giữ hoặc mua ghế',
 };
 
+const SEAT_TYPES: PriceType[] = ['NORMAL', 'VIP', 'COUPLE'];
+export const TYPE_LABELS: Record<PriceType, string> = { NORMAL: 'Thường', VIP: 'VIP', COUPLE: 'Đôi' };
+
 const startOf = (s: ShowtimeView) => Date.parse(s.startsAt);
 const endOf = (s: ShowtimeView) => Date.parse(s.endsAt);
 export const showTime = (s: ShowtimeView) => formatTime(new Date(s.startsAt));
+/** Mất phản hồi, hoặc server hỏng giữa chừng: có thể đã làm xong. */
+export const unsure = (e: ApiError) => e.status === 0 || e.status >= 500;
+/** Đã từng mở bán. */
+export const isOpened = (s: ShowtimeView) => s.status === 'ON_SALE' || s.status === 'CLOSED';
 
 export function toTimeline(list: ShowtimeView[], movies: MovieView[], dayStartMs: number): TimelineShow[] {
   const order = new Map(movies.map((m, i) => [m.id, i]));
@@ -70,6 +84,32 @@ export function nextFreeStart(list: ShowtimeView[], roomId: string, fromMs: numb
   return start;
 }
 
+/** "21:45", "9:05", "2145" ⇒ mốc giờ trong ngày bắt đầu lúc `dayStartMs`; sai ⇒ null. */
+export function parseStart(text: string, dayStartMs: number): number | null {
+  const m = /^(\d{1,2}):(\d{2})$|^(\d{2})(\d{2})$/.exec(text.trim());
+  if (!m) return null;
+  const [h, min] = [Number(m[1] ?? m[3]), Number(m[2] ?? m[4])];
+  return h < 24 && min < 60 ? dayStartMs + (h * 60 + min) * MINUTE : null;
+}
+
+/** Loại ghế phòng này bán được, không tính ghế hỏng. */
+export function seatTypes(room: RoomView | undefined): PriceType[] {
+  return SEAT_TYPES.filter((t) => room?.layout.seats.some((s) => s.type === t && !s.broken));
+}
+
+/** Suất trên server mang đúng mọi giá trị đã gửi: lần lưu mất phản hồi thật ra đã xong. */
+export function sameShow(s: ShowtimeView, r: ShowtimeInput): boolean {
+  return (
+    s.status !== 'CANCELLED' &&
+    s.roomId === r.roomId &&
+    s.movieId === r.movieId &&
+    startOf(s) === Date.parse(r.startsAt) &&
+    s.format === r.format &&
+    s.language === r.language &&
+    SEAT_TYPES.every((t) => r.prices[t] === undefined || s.prices[t] === r.prices[t])
+  );
+}
+
 /** Còn mở bán được: suất nháp chưa tới giờ đóng bán. */
 export function sellable(s: ShowtimeView, nowMs: number): boolean {
   return s.status === 'DRAFT' && !!s.salesCloseAt && Date.parse(s.salesCloseAt) > nowMs;
@@ -98,6 +138,12 @@ export function openNotices(sent: ShowtimeView[], results: OpenResult[], unsure 
   if (unsure) return [...notices, { tone: 'warning', lead: 'Chưa rõ đã mở bán xong chưa.', text: 'Suất nào còn Nháp bên dưới thì bạn mở bán lại nhé.' }];
   const text = failed.map((s) => `${showTime(s)} ${s.movieTitle} (${openReason(byId.get(s.id)?.code ?? null)})`).join(', ');
   return [...notices, { tone: 'danger', lead: `Chưa mở bán được ${failed.length} suất:`, text }];
+}
+
+export function savedNotice({ show, opened, openError }: ShowtimeSaved): Notice {
+  if (opened) return openNotices([show], [{ id: show.id, ok: true, code: null }])[0];
+  if (openError) return { tone: 'warning', lead: 'Đã lưu nháp nhưng chưa mở bán được:', text: openError };
+  return { tone: 'success', text: `Đã lưu nháp suất ${showTime(show)} ${show.movieTitle} ở ${show.roomName}.` };
 }
 
 /** `sources`: suất của ngày nguồn, để ghi giờ và phòng của suất bị bỏ. */

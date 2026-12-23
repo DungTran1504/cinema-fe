@@ -1,7 +1,7 @@
 import { ChangeDetectionStrategy, Component, computed, DestroyRef, effect, inject, linkedSignal, signal, untracked } from '@angular/core';
 import { toSignal } from '@angular/core/rxjs-interop';
 import { ActivatedRoute, Router } from '@angular/router';
-import { ApiError, MovieView, RoomView, ServerClock, ShowtimeView, StaffApi, toApiError } from '@cinema/api-client';
+import { MovieView, RoomView, ServerClock, ShowtimeView, StaffApi, toApiError } from '@cinema/api-client';
 import { LiveIndicatorComponent } from '@cinema/seat-map';
 import {
   ActionsSlotDirective,
@@ -25,7 +25,9 @@ import { LiveData } from '../../shared/live-data';
 import { loadFailure } from '../../shared/load-failure';
 import { pollWhileVisible } from '../../shared/poll';
 import { StaleBannerComponent } from '../../shared/stale-banner';
-import { copyNotices, DaySchedule, Notice, openNotices, pickShow, roomRows, sellable, showTime, toTimeline } from './schedule.model';
+import { copyNotices, DaySchedule, isOpened, Notice, openNotices, pickShow, roomRows, savedNotice, seatTypes, sellable, showTime, ShowtimeSaved, toTimeline, unsure } from './schedule.model';
+import { ShowtimeDrawerComponent } from './showtime-drawer';
+import { ShowtimeFormComponent } from './showtime-form';
 
 const MINUTE = 60_000;
 const POLL_MS = MINUTE;
@@ -46,10 +48,14 @@ interface DayWork {
 const IDLE: DayWork = { notices: [] };
 
 const longDate = (dateKey: string) => formatLongDate(parseVnDateKey(dateKey)!);
-/** Mất phản hồi, hoặc server hỏng giữa chừng: có thể đã làm xong một phần. */
-const unsure = (e: ApiError) => e.status === 0 || e.status >= 500;
 
-/** Lịch chiếu một ngày của một cụm: xem theo phòng, chọn suất nháp để mở bán, chép từ ngày trước. */
+/** Hộp tạo/sửa đang mở; không có `edit` là tạo mới. */
+interface FormOpen {
+  edit?: ShowtimeView;
+  preset?: { roomId: string; startMs: number };
+}
+
+/** Lịch chiếu một ngày của một cụm: xem theo phòng, tạo, sửa, hủy suất, mở bán hàng loạt, chép từ ngày trước. */
 @Component({
   selector: 'app-schedule-page',
   changeDetection: ChangeDetectionStrategy.OnPush,
@@ -62,6 +68,8 @@ const unsure = (e: ApiError) => e.status === 0 || e.status >= 500;
     IconDirective,
     LiveIndicatorComponent,
     ScheduleTimelineComponent,
+    ShowtimeDrawerComponent,
+    ShowtimeFormComponent,
     SkeletonComponent,
     StaleBannerComponent,
   ],
@@ -142,6 +150,15 @@ export class SchedulePage {
     };
   });
 
+  /** Ngăn kéo chi tiết và hộp tạo/sửa cũng tự đóng khi đổi ngày, đổi cụm. */
+  protected readonly detailId = linkedSignal<string, string | undefined>({ source: this.key, computation: () => undefined });
+  protected readonly detail = computed(() => {
+    const show = this.data()?.day.find((s) => s.id === this.detailId());
+    return show && { show, types: seatTypes(this.data()?.rooms.find((r) => r.id === show.roomId)), sellable: sellable(show, this.nowMs()) };
+  });
+  protected readonly form = linkedSignal<string, FormOpen | undefined>({ source: this.key, computation: () => undefined });
+  protected readonly reload = async () => (await this.refresh(this.key()))?.around;
+
   protected readonly none: ReadonlySet<string> = new Set();
   protected readonly noticeIcons = NOTICE_ICONS;
 
@@ -165,9 +182,9 @@ export class SchedulePage {
   protected pick({ id, multi }: { id: string; multi: boolean }): void {
     const s = this.data()?.day.find((x) => x.id === id);
     if (!s) return;
-    // `open` của pickShow: chi tiết suất, gắn ở bước tạo/sửa/hủy suất.
-    const { selected } = pickShow(this.selected(), s, multi, this.nowMs());
-    if (selected !== this.selected()) this.select(selected);
+    const { selected, open } = pickShow(this.selected(), s, multi, this.nowMs());
+    if (open) this.detailId.set(open);
+    else this.select(selected);
   }
 
   protected pickAll(): void {
@@ -181,8 +198,32 @@ export class SchedulePage {
     this.patch(this.key(), { notices: [] });
   }
 
-  protected async openSales(): Promise<void> {
-    const [key, sent] = [this.key(), this.chosen()];
+  protected createAt({ roomId, start }: { roomId: string; start: number }): void {
+    this.form.set({ preset: { roomId, startMs: this.dayStart() + start * MINUTE } });
+  }
+
+  protected startEdit(edit: ShowtimeView): void {
+    this.detailId.set(undefined);
+    this.form.set({ edit });
+  }
+
+  protected async onSaved(result: ShowtimeSaved): Promise<void> {
+    this.form.set(undefined);
+    await this.done(savedNotice(result));
+  }
+
+  protected async onCancelled(s: ShowtimeView): Promise<void> {
+    this.detailId.set(undefined);
+    await this.done({ tone: 'success', text: `Đã hủy suất ${showTime(s)} ${s.movieTitle} ở ${s.roomName}.` });
+  }
+
+  protected async openOne(show: ShowtimeView): Promise<void> {
+    await this.openSales([show]);
+    if (this.detailId() === show.id) this.detailId.set(undefined);
+  }
+
+  protected async openSales(sent = this.chosen()): Promise<void> {
+    const key = this.key();
     if (this.work().sending || this.offline() || !sent.length) return;
     this.patch(key, { sending: 'open', notices: [] });
     let notices: Notice[];
@@ -195,7 +236,7 @@ export class SchedulePage {
     } catch (err) {
       const e = toApiError(err);
       const fresh = await this.refresh(key);
-      const live = new Set(fresh?.day.filter((s) => s.status === 'ON_SALE' || s.status === 'CLOSED').map((s) => s.id));
+      const live = new Set(fresh?.day.filter(isOpened).map((s) => s.id));
       const results = sent.map((s) => ({ id: s.id, ok: live.has(s.id), code: e.code }));
       // 401: đã có hộp thoại hết phiên.
       notices = e.status === 401 ? [] : openNotices(sent, results, unsure(e));
@@ -221,6 +262,12 @@ export class SchedulePage {
     }
     this.patch(key, { sending: undefined, notices });
     if (this.key() === key) this.copying.set(false);
+  }
+
+  private async done(notice: Notice): Promise<void> {
+    const key = this.key();
+    this.patch(key, { notices: [notice] });
+    await this.refresh(key);
   }
 
   /** Tải lại lịch của ngày vừa lưu; đã sang ngày khác hoặc tải lỗi thì không có gì để đọc. */
@@ -261,7 +308,7 @@ export class SchedulePage {
     return catalog;
   }
 
-  private dayStart(): number {
+  protected dayStart(): number {
     return parseVnDateKey(this.day())!.getTime();
   }
 

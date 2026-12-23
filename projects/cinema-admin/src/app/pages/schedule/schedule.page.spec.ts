@@ -16,6 +16,7 @@ const BASE = '/api/v1/core/admin';
 const SHOWS = `${BASE}/showtimes`;
 const OPEN = `${SHOWS}/open`;
 const COPY = `${SHOWS}/copy`;
+const PRICES = `${BASE}/cinemas/c1/prices`;
 /** 19:12 T4 23/12/2026 giờ VN. */
 const NOW = '2026-12-23T12:12:00Z';
 const TODAY = '2026-12-23';
@@ -610,7 +611,7 @@ describe('SchedulePage', () => {
       expect($('.cb-dialog')).toBeNull();
       await click('Ngày trước');
       await serve({ '2026-12-21': list });
-      expect([button('Sao chép từ ngày trước')!.disabled, button('Tạo suất')!.disabled]).toEqual([true, false]);
+      expect([button('Sao chép từ ngày trước')!.disabled, button('Tạo suất')!.disabled]).toEqual([true, true]);
     });
 
     it('đổi ngày lúc đang chép: hộp đóng, kết quả gắn với ngày đã chép', async () => {
@@ -629,6 +630,159 @@ describe('SchedulePage', () => {
       await goto();
       await serve(EVE_LIST);
       expect(notices()).toEqual([['success', 'Đã chép 1 suất từ 24/12.']]);
+    });
+  });
+
+  describe('tạo, sửa, hủy suất', () => {
+    const NEW = show('new', '21:45', 2, 4, { prices: { NORMAL: 75_000 } });
+    /** Bấm vào chỗ trống lúc `hm`; trục bắt đầu 08:00, mỗi giờ 60px. */
+    const laneAt = async (t: Awaited<ReturnType<typeof setup>>, roomNo: number, hm: string) => {
+      const [h, m] = hm.split(':').map(Number);
+      t.$$('.cb-tl__lane')[roomNo - 1].dispatchEvent(new MouseEvent('click', { bubbles: true, clientX: (h - 8) * 60 + m }));
+      await t.settle();
+    };
+    const control = (t: Awaited<ReturnType<typeof setup>>, label: string) =>
+      t.$$('.cb-dialog .cb-field').find((f) => text(f.querySelector('label')) === label)!.querySelector<HTMLInputElement & HTMLSelectElement>('input, select')!;
+    /** Bấm chỗ trống Phòng 2 lúc 21:45 rồi chọn Biệt Đội Mèo Mây. */
+    const fill = async (t: Awaited<ReturnType<typeof setup>>) => {
+      await laneAt(t, 2, '21:45');
+      t.one(PRICES).flush({ NORMAL: 75_000, VIP: 95_000, COUPLE: 180_000 });
+      const movie = control(t, 'Phim');
+      movie.value = 'm4';
+      movie.dispatchEvent(new Event('change', { bubbles: true }));
+      await t.settle();
+    };
+
+    it('bấm chỗ trống Phòng 2 21:45: form có sẵn phòng, giờ; lưu thì suất hiện ngay trên lịch', async () => {
+      const t = await setup();
+      await t.boot();
+      await fill(t);
+      expect([text(t.$('.cb-dialog__title')), text(control(t, 'Phòng').selectedOptions[0]), control(t, 'Giờ bắt đầu').value]).toEqual(['Tạo suất chiếu', 'Phòng 2 · 2 ghế', '21:45']);
+      await t.click('Lưu nháp');
+      const r = t.one(SHOWS);
+      expect([r.request.method, r.request.body.startsAt]).toEqual(['POST', NEW.startsAt]);
+      r.flush(NEW);
+      await t.settle();
+      expect([t.$('.cb-dialog'), t.notices()]).toEqual([null, [['success', 'Đã lưu nháp suất 21:45 Biệt Đội Mèo Mây ở Phòng 2.']]]);
+      await t.serve({ [DAY]: [...LIST, NEW] });
+      expect(t.$$('.cb-tl__show').map((b) => b.getAttribute('aria-label'))).toContain('Biệt Đội Mèo Mây, Phòng 2, 21:45 đến 23:17, Nháp');
+      t.ctrl.verify();
+    });
+
+    it('nút Tạo suất mở form ở phòng đầu; đổi ngày thì form tự đóng', async () => {
+      const t = await setup();
+      await t.boot();
+      await t.click('Tạo suất');
+      t.one(PRICES).flush({ NORMAL: 0, VIP: 0, COUPLE: 0 });
+      expect([text(control(t, 'Phòng').selectedOptions[0]), control(t, 'Giờ bắt đầu').value]).toEqual(['Phòng 1 · 2 ghế', '09:00']);
+      await t.goto('/lich-chieu?ngay=2026-12-26');
+      expect(t.$('.cb-dialog')).toBeNull();
+      await t.serve({});
+      expect(t.$('.cb-dialog')).toBeNull();
+    });
+
+    it('kiểm trùng với cả suất tối hôm trước và suất sáng sớm hôm sau', async () => {
+      const t = await setup();
+      await t.boot({ [EVE]: [show('y', '23:00', 2, 1, { day: EVE })], [DAY]: LIST, '2026-12-26': [show('z', '00:30', 2, 2, { day: '2026-12-26' })] });
+      await fill(t);
+      const clash = async (hm: string) => {
+        const time = control(t, 'Giờ bắt đầu');
+        time.value = hm;
+        time.dispatchEvent(new Event('input', { bubbles: true }));
+        await t.settle();
+        return text(t.$('.cb-field--error .cb-field__hint'));
+      };
+      expect([await clash('00:15'), await clash('23:15')]).toEqual([
+        'Trùng suất 23:00 Hành Tinh Cuối Cùng, dọn phòng đến 01:23',
+        'Trùng suất 00:30 Mùa Hè Ở Phố Cũ, dọn phòng đến 02:30',
+      ]);
+    });
+
+    it('lưu và mở bán: báo đã mở bán; mở bán không được thì nói đã lưu nháp', async () => {
+      const t = await setup();
+      await t.boot();
+      await fill(t);
+      await t.click('Lưu và mở bán');
+      t.one(SHOWS).flush(NEW);
+      await t.settle();
+      t.one(OPEN).flush([{ id: 'new', ok: false, code: 'SYNC_FAILED' }]);
+      await t.settle();
+      expect(t.notices()).toEqual([['warning', 'Đã lưu nháp nhưng chưa mở bán được: hệ thống đặt vé chưa nhận, thử lại sau']]);
+      await t.serve({ [DAY]: LIST });
+      await fill(t);
+      await t.click('Lưu và mở bán');
+      t.one(SHOWS).flush(NEW);
+      await t.settle();
+      t.one(OPEN).flush([{ id: 'new', ok: true, code: null }]);
+      await t.settle();
+      expect(t.notices()).toEqual([['success', 'Đã mở bán 1 suất. Khách thấy các suất này ngay trên trang bán vé.']]);
+    });
+
+    it('409 từ server: trang tải lại lịch, form chỉ ra suất vướng', async () => {
+      const t = await setup();
+      await t.boot();
+      await fill(t);
+      await t.click('Lưu nháp');
+      t.one(SHOWS).flush({ code: 'SHOWTIME_OVERLAP', message: 'Phòng đã có suất chiếu trùng giờ', details: {} }, { status: 409, statusText: 'x' });
+      await t.settle();
+      await t.serve({ [DAY]: [...LIST, show('z', '21:00', 2, 2)] });
+      expect(text(t.$('.cb-dialog .cb-field--error .cb-field__hint'))).toBe('Trùng suất 21:00 Mùa Hè Ở Phố Cũ, dọn phòng đến 23:00');
+      expect(control(t, 'Phim').value).toBe('m4');
+    });
+
+    it('bấm vào suất mở chi tiết; Sửa suất mở form của suất đó, lưu thì PUT', async () => {
+      const t = await setup();
+      await t.boot();
+      await t.press('b');
+      expect([text(t.$('.cb-drawer__title')), text(t.$('.cb-dl dd:last-of-type'))]).toEqual(['Mùa Hè Ở Phố Cũ', 'Thường\u00a0chưa có giá']);
+      await t.click('Sửa suất');
+      expect([t.$('.cb-drawer'), text(t.$('.cb-dialog__title')), control(t, 'Giờ bắt đầu').value]).toEqual([null, 'Sửa suất', '18:30']);
+      await t.click('Lưu nháp');
+      const r = t.one(`${SHOWS}/b`);
+      expect([r.request.method, r.request.body.prices]).toEqual(['PUT', {}]);
+      r.flush(B);
+      await t.settle();
+      await t.serve();
+      expect([t.$('.cb-dialog'), t.notices().map((n) => n[0])]).toEqual([null, ['success']]);
+      t.ctrl.verify();
+    });
+
+    it('Mở bán từ chi tiết: chỉ mở đúng suất đó, xong thì đóng ngăn kéo', async () => {
+      const t = await setup();
+      await t.boot();
+      await t.press('b');
+      await t.click('Mở bán');
+      const r = t.one(OPEN);
+      expect([r.request.body, t.button('Mở bán')!.getAttribute('aria-busy')]).toEqual([{ ids: ['b'] }, 'true']);
+      r.flush([{ id: 'b', ok: true, code: null }]);
+      await t.settle();
+      await t.serve({ [DAY]: [SOLD, A, C, ...on(B)] });
+      expect([t.$('.cb-drawer'), t.notices()]).toEqual([null, [['success', 'Đã mở bán 1 suất. Khách thấy các suất này ngay trên trang bán vé.']]]);
+    });
+
+    it('hủy suất: đóng ngăn kéo, báo đã hủy, tải lại lịch', async () => {
+      const t = await setup();
+      await t.boot();
+      await t.press('d');
+      await t.click('Hủy suất');
+      t.$$<HTMLButtonElement>('.cb-dialog__actions button')[1].click();
+      await t.settle();
+      t.one(`${SHOWS}/d/cancel`).flush({ ...SOLD, status: 'CANCELLED' });
+      await t.settle();
+      expect([t.$('.cb-drawer'), t.$('.cb-dialog'), t.notices()]).toEqual([null, null, [['success', 'Đã hủy suất 10:00 Bóng Đêm Thứ Bảy ở Phòng 2.']]]);
+      await t.serve({ [DAY]: [A, B, C, { ...SOLD, status: 'CANCELLED' }] });
+      expect(t.$$('.cb-tl__show--cancelled')).toHaveLength(1);
+    });
+
+    it('ngày đã qua: không tạo được suất, chi tiết không có nút Sửa', async () => {
+      const t = await setup();
+      const old = show('a', '16:15', 1, 4, { day: '2026-12-22' });
+      await t.boot({ '2026-12-22': [old] }, '/lich-chieu?ngay=2026-12-22');
+      expect([t.button('Tạo suất')!.disabled, t.$('.cb-tl__lane')!.title]).toEqual([true, '']);
+      await laneAt(t, 2, '21:45');
+      expect(t.$('.cb-dialog')).toBeNull();
+      await t.press('a');
+      expect(t.$$('.cb-drawer__foot button').map(text)).toEqual(['Hủy suất', 'Mở bán']);
     });
   });
 

@@ -42,10 +42,11 @@ import { RapStore } from '../../core/rap.store';
 import { SessionStore } from '../../core/session.store';
 import { CHECKERS, hasRole, MANAGERS, roleName } from '../../core/staff.guard';
 import { DayShow, DayShowsLoader } from '../../shared/day-shows';
+import { moneyText, typeMoney } from '../../shared/money';
 import { pollWhileVisible } from '../../shared/poll';
 import { CounterCart } from './counter-cart';
 import { DONE_GUARD_MS, enterAction, enterTarget } from './pos-keys';
-import { changeOf, COUNTER_MAX_SEATS, parseMoney, PosShow, posShows, printTickets, QUICK, UNSURE_TEXT, withNote } from './pos.model';
+import { changeOf, COUNTER_MAX_SEATS, PosShow, posShows, printTickets, QUICK, UNSURE_TEXT, withNote } from './pos.model';
 import { PrintService } from './print.service';
 
 const MINUTE = 60_000;
@@ -261,10 +262,7 @@ export class PosPage {
   protected readonly unsureText = UNSURE_TEXT;
   protected readonly method = signal<CounterMethod>('CASH');
   protected readonly given = signal<number | null>(null);
-  protected readonly givenText = computed(() => {
-    const given = this.given();
-    return given === null ? '' : formatVND(given, { unit: false });
-  });
+  protected readonly givenText = computed(() => moneyText(this.given()));
   protected readonly change = computed(() => changeOf(this.given(), this.total()));
   protected readonly payable = computed(
     () => !!this.lines().length && !this.cart.confirming() && (this.method() === 'CARD' || this.cart.unsure() || this.change().ok),
@@ -430,15 +428,8 @@ export class PosPage {
     if (id) void this.seatsL.run(() => firstValueFrom(this.booking.seats(id)));
   }
 
-  /** Viết lại số có dấu chấm mà giữ con trỏ đứng trước đúng các chữ số cũ. */
   protected typeGiven(el: HTMLInputElement): void {
-    let after = el.value.slice(el.selectionEnd ?? el.value.length).replace(/\D/g, '').length;
-    this.given.set(parseMoney(el.value));
-    const text = this.givenText();
-    let at = text.length;
-    while (at > 0 && (after > 0 || text[at - 1] === '.')) if (text[--at] !== '.') after--;
-    el.value = text;
-    el.setSelectionRange(at, at);
+    this.given.set(typeMoney(el));
   }
 
   protected async confirm(): Promise<void> {

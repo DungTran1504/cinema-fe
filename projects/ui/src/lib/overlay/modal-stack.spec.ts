@@ -15,6 +15,9 @@ import { DrawerComponent } from './drawer';
       <cb-dialog title="Xác nhận" [dismissible]="dismissible()" [contained]="contained()" (dismiss)="dialogCloses = dialogCloses + 1">
         <button cbActions id="d1" type="button">Huỷ</button>
         <button cbActions id="d2" type="button">Đồng ý</button>
+        @if (field()) {
+          <input id="first" data-autofocus />
+        }
         @if (late()) {
           <p id="late">Lỗi rồi</p>
         }
@@ -28,6 +31,7 @@ class Host {
   dismissible = signal(true);
   contained = signal(false);
   late = signal(false);
+  field = signal(false);
   drawerCloses = 0;
   dialogCloses = 0;
 }
@@ -84,6 +88,20 @@ describe('Lớp phủ chồng nhau', () => {
     q('#open').focus();
     key('Tab');
     expect(q('.cb-dialog').contains(document.activeElement)).toBe(true);
+  });
+
+  it('ô data-autofocus trong thân nhận focus lúc thân đã hiện (trình duyệt không focus vào khối đang ẩn)', () => {
+    let hidden: string | undefined;
+    const seen = (e: FocusEvent) => {
+      if ((e.target as HTMLElement).id === 'first') hidden = q('.cb-dialog__body').style.display;
+    };
+    document.addEventListener('focusin', seen);
+    setup((h) => {
+      h.field.set(true);
+      h.dialog.set(true);
+    });
+    document.removeEventListener('focusin', seen);
+    expect([hidden, document.activeElement?.id]).toEqual(['', 'first']);
   });
 
   it('nội dung thân xuất hiện sau khi mở vẫn hiện', async () => {
