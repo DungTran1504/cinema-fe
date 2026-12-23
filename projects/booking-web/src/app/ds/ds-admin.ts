@@ -1,7 +1,7 @@
-import { Component } from '@angular/core';
+import { Component, signal } from '@angular/core';
 import {
   AgeRatingComponent, BarChartComponent, BarDatum, CellDirective, DataTableComponent, EmptyStateComponent, OccupancyBarComponent,
-  Rating, StatCardComponent, StatPart, StatusBadgeComponent, TableColumn, VndPipe,
+  Rating, ScheduleTimelineComponent, StatCardComponent, StatPart, StatusBadgeComponent, TableColumn, TimelineRoom, TimelineShow, VndPipe,
 } from '@cinema/ui';
 
 interface ShowRow {
@@ -22,12 +22,21 @@ const row = (time: string, movie: string, rating: Rating, room: string, format: 
   id: time + room, time, movie, rating, room, format, sold, held, capacity, status, revenue,
 });
 
-/** Mẫu nhóm quản trị trên /_ds (dữ liệu theo d4-Overview); luôn nền sáng vì app quản trị không có theme tối. */
+/** Phim mẫu: [tên, phút, màu]. */
+const MOVIES: [string, number, number][] = [['Hành Tinh Cuối Cùng', 128, 1], ['Mùa Hè Ở Phố Cũ', 105, 5], ['Bóng Đêm Thứ Bảy', 98, 4], ['Biệt Đội Mèo Mây', 92, 6]];
+
+const show = (roomId: string, movie: number, time: string, status: TimelineShow['status'] = 'on_sale', format = '2D'): TimelineShow => {
+  const [title, duration, color] = MOVIES[movie];
+  const [h, m] = time.split(':').map(Number);
+  return { id: roomId + time, roomId, title, start: h * 60 + m, duration, color, status, format };
+};
+
+/** Mẫu nhóm quản trị trên /_ds (dữ liệu theo d4-Overview, d4-Schedule); luôn nền sáng vì app quản trị không có theme tối. */
 @Component({
   selector: 'app-ds-admin',
   imports: [
     AgeRatingComponent, BarChartComponent, CellDirective, DataTableComponent, EmptyStateComponent, OccupancyBarComponent,
-    StatCardComponent, StatusBadgeComponent, VndPipe,
+    ScheduleTimelineComponent, StatCardComponent, StatusBadgeComponent, VndPipe,
   ],
   styles: `
     .panel { padding: var(--space-6); border-radius: var(--radius-lg); background: var(--surface-sunken); color: var(--ink); }
@@ -67,6 +76,8 @@ const row = (time: string, movie: string, rating: Rating, room: string, format: 
         <cb-data-table caption="Bảng trống" [columns]="columns" [rows]="[]" [rowKey]="rowKey">
           <cb-empty-state cbEmpty icon="calendar-clock" title="Hôm nay chưa có suất nào mở bán" [compact]="true" />
         </cb-data-table>
+        <cb-schedule-timeline [rooms]="rooms" [shows]="shows" [selected]="selected()" (pick)="toggle($event.id)" (createAt)="create($event)" />
+        <output>{{ created() }}</output>
       </div>
     </section>
   `,
@@ -107,4 +118,36 @@ export class DsAdmin {
     row('21:00', 'Hành Tinh Cuối Cùng', 'T13', 'Phòng 5', '3D Phụ đề', 140, 12, 384, 'on_sale', 11_480_000),
   ];
   protected readonly rowKey = (r: ShowRow) => r.id;
+
+  protected readonly rooms: TimelineRoom[] = [
+    { id: 'r1', name: 'Phòng 1', sub: '90 ghế' },
+    { id: 'r2', name: 'Phòng 2', sub: '120 ghế' },
+    { id: 'r3', name: 'Phòng 3', sub: '207 ghế' },
+    { id: 'r4', name: 'Phòng 4', sub: '120 ghế' },
+    { id: 'r5', name: 'Phòng 5', sub: '384 ghế · 3D' },
+  ];
+  protected readonly shows: TimelineShow[] = [
+    show('r1', 1, '09:00'), show('r1', 3, '11:15'), show('r1', 1, '13:45'), show('r1', 3, '16:15', 'draft'), show('r1', 1, '18:30', 'draft'), show('r1', 2, '20:45', 'draft'),
+    show('r2', 2, '10:00'), show('r2', 0, '12:30'), show('r2', 2, '15:00'), show('r2', 2, '22:30', 'draft'),
+    show('r3', 0, '09:30'), show('r3', 0, '12:15'), show('r3', 0, '15:00'), show('r3', 0, '17:45'), show('r3', 0, '20:30'),
+    show('r4', 3, '09:00', 'closed'), show('r4', 1, '11:00'), show('r4', 3, '13:30'), show('r4', 1, '15:45'), show('r4', 2, '20:00', 'draft'),
+    show('r5', 0, '10:00', 'on_sale', '3D'), show('r5', 0, '12:45', 'on_sale', '3D'), show('r5', 0, '15:30', 'on_sale', '3D'), show('r5', 0, '18:15', 'on_sale', '3D'),
+    show('r5', 0, '21:00', 'cancelled', '3D'),
+  ];
+  protected readonly selected = signal<ReadonlySet<string>>(new Set(['r116:15', 'r118:30', 'r120:45']));
+  protected readonly created = signal('Bấm chỗ trống trên lịch để tạo suất.');
+
+  protected toggle(id: string): void {
+    if (this.shows.find((s) => s.id === id)?.status !== 'draft') return;
+    this.selected.update((old) => {
+      const next = new Set(old);
+      if (!next.delete(id)) next.add(id);
+      return next;
+    });
+  }
+
+  protected create(at: { roomId: string; start: number }): void {
+    const time = `${String(Math.floor(at.start / 60)).padStart(2, '0')}:${String(at.start % 60).padStart(2, '0')}`;
+    this.created.set(`Tạo suất ở ${this.rooms.find((r) => r.id === at.roomId)?.name} lúc ${time}`);
+  }
 }

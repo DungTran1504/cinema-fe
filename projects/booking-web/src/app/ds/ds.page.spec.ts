@@ -63,4 +63,20 @@ describe('DsPage', () => {
     expect(el.querySelector('.ad')).toBeNull();
     expect([...sec.querySelectorAll('.cb-stat__label')].map((s) => s.textContent!.trim())).toEqual(['Doanh thu hôm nay', 'Vé đã bán', 'Tỉ lệ lấp đầy trung bình', 'Suất đang mở bán']);
   });
+
+  it('lịch chiếu theo phòng: bấm suất nháp thì chọn, bấm chỗ trống thì báo giờ', async () => {
+    TestBed.configureTestingModule({ providers: [provideRouter([])] });
+    const f = TestBed.createComponent(DsPage);
+    f.detectChanges();
+    const tl = (f.nativeElement as HTMLElement).querySelector('app-ds-admin .cb-tl')!;
+    const selected = () => tl.querySelectorAll('.cb-tl__show--selected').length;
+    expect([tl.querySelectorAll('.cb-tl__room').length, tl.querySelectorAll('.cb-tl__show').length, selected()]).toEqual([5, 25, 3]);
+    tl.querySelector<HTMLElement>('.cb-tl__show--selected')!.click();
+    tl.querySelector<HTMLElement>('.cb-tl__show--on_sale')!.click();
+    f.detectChanges();
+    expect(selected()).toBe(2);
+    tl.querySelector('.cb-tl__lane')!.dispatchEvent(new MouseEvent('click', { bubbles: true, clientX: 30 }));
+    f.detectChanges();
+    expect((f.nativeElement as HTMLElement).querySelector('app-ds-admin output')!.textContent).toContain('Phòng 1 lúc 08:30');
+  });
 });

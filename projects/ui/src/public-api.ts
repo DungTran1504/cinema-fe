@@ -36,3 +36,4 @@ export * from './lib/occupancy/occupancy-bar';
 export * from './lib/data/stat-card';
 export * from './lib/data/bar-chart';
 export * from './lib/data/data-table';
+export * from './lib/schedule/schedule-timeline';
