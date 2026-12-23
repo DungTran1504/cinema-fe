@@ -158,8 +158,8 @@ describe('API cho nhân viên', () => {
       expect(r.request.headers.has('X-Hold-Token')).toBe(false);
       return r.request;
     };
-    counter.createHold('s1', ['x']).subscribe();
-    expect(check('POST', '/api/v1/booking/holds').body).toEqual({ showtimeId: 's1', seatIds: ['x'] });
+    counter.createHold('s1', ['x'], 'h1').subscribe();
+    expect(check('POST', '/api/v1/booking/holds').body).toEqual({ showtimeId: 's1', seatIds: ['x'], holdId: 'h1' });
     counter.addSeats('h/1', ['y']).subscribe();
     expect(check('POST', '/api/v1/booking/holds/h%2F1/seats').body).toEqual({ seatIds: ['y'] });
     counter.removeSeat('h1', '../y').subscribe();
@@ -174,7 +174,7 @@ describe('API cho nhân viên', () => {
     vi.useFakeTimers();
     const { counter, ctrl } = setup();
     let err: unknown;
-    counter.createHold('s1', ['x']).subscribe({ error: (e) => (err = e) });
+    counter.createHold('s1', ['x'], 'h1').subscribe({ error: (e) => (err = e) });
     ctrl.expectOne('/api/v1/booking/holds');
     vi.advanceTimersByTime(14_999);
     expect(err).toBeUndefined();

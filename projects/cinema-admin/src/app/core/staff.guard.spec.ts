@@ -116,6 +116,8 @@ describe('staffGuard', () => {
     const nav = harness.navigateByUrl('/quay?suat=s1');
     await settle();
     ctrl.expectOne(`${AUTH}/refresh`).error(new ProgressEvent('error'));
+    await settle();
+    ctrl.expectOne(`${AUTH}/refresh`).error(new ProgressEvent('error'));
     await nav;
     harness.detectChanges();
     expect(text()).toContain('Mất kết nối mạng');

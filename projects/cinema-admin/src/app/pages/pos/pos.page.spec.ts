@@ -656,7 +656,7 @@ describe('PosPage: sơ đồ và giỏ', () => {
     seatEl('g9').click();
     await settle();
     const create = ctrl.expectOne(HOLDS);
-    expect(create.request.body).toEqual({ showtimeId: 's1', seatIds: ['g9'] });
+    expect(create.request.body).toEqual({ showtimeId: 's1', seatIds: ['g9'], holdId: expect.any(String) });
     create.flush(hold(['g9']));
     await settle();
     expect(text($('.pos-carthead h2'))).toBe('1 ghế đã chọn');
@@ -684,7 +684,7 @@ describe('PosPage: sơ đồ và giỏ', () => {
     expect(map().maxSeats()).toBe(20);
     map().selectMany.emit(['g8', 'g9', 'g10'].map((id) => ({ id, label: id.toUpperCase() }) as SeatData));
     await settle();
-    expect(ctrl.expectOne(HOLDS).request.body).toEqual({ showtimeId: 's1', seatIds: ['g8', 'g9', 'g10'] });
+    expect(ctrl.expectOne(HOLDS).request.body).toEqual({ showtimeId: 's1', seatIds: ['g8', 'g9', 'g10'], holdId: expect.any(String) });
     map().limit.emit(undefined);
     expect(messages()).toEqual(['Bạn chỉ chọn được tối đa 20 ghế mỗi lượt']);
   });

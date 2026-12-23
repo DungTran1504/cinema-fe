@@ -24,6 +24,7 @@ interface Op {
 
 /** Giỏ của một suất. Đổi suất, bỏ chọn thì mở giỏ mới; giỏ cũ chạy nốt lời gọi dở mà không đụng tới màn hình. */
 class Session {
+  /** Mã tự sinh, có trước khi server nhận. */
   holdId?: string;
   /** Lời gọi trước không rõ kết quả: `held` có thể lệch với server. */
   doubt = false;
@@ -49,6 +50,11 @@ class Session {
     readonly showtimeId: string,
     readonly resync: () => void,
   ) {}
+
+  /** Server đã xác nhận có lượt giữ này. */
+  get real(): boolean {
+    return this.expiresAt() !== undefined;
+  }
 }
 
 /** Giỏ giữ ghế của thu ngân: cập nhật ngay, gọi server lần lượt, thu tiền gọi lại được khi mất phản hồi. Cung cấp ở PosPage. */
@@ -233,22 +239,43 @@ export class CounterCart {
       if (this.sold) return;
     }
     await this.refresh(s);
-    // Ghế vừa mất thì gửi lại phần còn lại đúng một lần.
-    for (let tries = 0; tries < 2 && this.current(s); tries++) {
+    let asked = false;
+    let retried = false;
+    while (this.current(s)) {
       const want = seats.filter((x) => op.ids().includes(x.id) && s.mine().has(x.id) && !s.held().has(x.id));
       if (!want.length) return;
       const ids = want.map((x) => x.id);
+      const adding = s.real;
       try {
-        const call = s.holdId ? this.api.addSeats(s.holdId, ids) : this.api.createHold(s.showtimeId, ids);
-        return this.adopt(s, await this.send(s, call));
+        if (adding) return this.adopt(s, await this.send(s, this.api.addSeats(s.holdId!, ids)));
+        // Gọi lại cùng mã thì server trả ghế của lần đầu: vòng sau xin thêm ghế còn thiếu.
+        this.adopt(s, await this.send(s, this.api.createHold(s.showtimeId, ids, this.mint(s))));
       } catch (e) {
         const err = toApiError(e);
-        if (err.code !== 'SEAT_UNAVAILABLE' || !this.current(s)) throw err;
+        if (!adding && rejected(err)) this.empty(s);
+        if (!this.current(s)) throw err;
+        if (!adding && !rejected(err) && !asked) {
+          asked = true;
+          await this.refresh(s);
+          continue;
+        }
+        if (err.code !== 'SEAT_UNAVAILABLE') throw err;
         const lost = this.lost(s, err, want);
-        if (!lost.length) return;
+        // Ghế vừa mất thì gửi lại phần còn lại đúng một lần.
+        if (!lost.length || retried) return;
+        retried = true;
         op.ids.update((all) => all.filter((id) => !lost.includes(id)));
       }
     }
+  }
+
+  /** Mã của lượt giữ sắp tạo, lưu trước khi gửi: mất phản hồi hay tải lại trang vẫn hỏi lại được. */
+  private mint(s: Session): string {
+    if (!s.holdId) {
+      s.holdId = crypto.randomUUID();
+      store.save({ showtimeId: s.showtimeId, holdId: s.holdId });
+    }
+    return s.holdId;
   }
 
   /** Báo ghế vừa mất. Trả mã các ghế đó; rỗng khi server không nói rõ ghế nào. */
@@ -362,10 +389,20 @@ export class CounterCart {
   /** Lời gọi trước không rõ kết quả thì đọc lại ghế server đang giữ rồi mới làm tiếp. */
   private async refresh(s: Session): Promise<void> {
     if (!s.doubt || !s.holdId) return;
-    const r = await firstValueFrom(this.api.getHold(s.holdId));
+    let r: HoldResult;
+    try {
+      r = await firstValueFrom(this.api.getHold(s.holdId));
+    } catch (e) {
+      const err = toApiError(e);
+      if (s.real || (err.status !== 403 && err.status !== 404)) throw err;
+      // 404: server chưa nhận, dùng tiếp mã này. 403: mã của người khác.
+      if (err.status === 404) s.doubt = false;
+      else this.empty(s);
+      return;
+    }
     if (r.status === 'ACTIVE') this.adopt(s, r);
-    // Hết hạn thì để nguyên: lời gọi kế tiếp sẽ nhận HOLD_EXPIRED.
-    else if (r.status === 'RELEASED') this.empty(s);
+    // Lượt giữ thật đã hết hạn thì để nguyên: lời gọi kế tiếp sẽ nhận HOLD_EXPIRED.
+    else if (!s.real || r.status === 'RELEASED') this.empty(s);
   }
 
   private async send<T>(s: Session, call: Observable<T>): Promise<T> {
@@ -381,7 +418,7 @@ export class CounterCart {
   private adopt(s: Session, r: HoldResult): void {
     s.doubt = false;
     s.held.set(new Set(r.seatIds));
-    if (s.holdId === r.holdId) return;
+    if (s.real) return;
     s.holdId = r.holdId;
     s.expiresAt.set(this.clock.toClientMs(r.expiresAt));
     store.save({ showtimeId: s.showtimeId, holdId: r.holdId });

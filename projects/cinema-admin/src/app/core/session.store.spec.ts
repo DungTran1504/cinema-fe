@@ -1,5 +1,5 @@
 import { provideHttpClient } from '@angular/common/http';
-import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
+import { HttpTestingController, provideHttpClientTesting, TestRequest } from '@angular/common/http/testing';
 import { TestBed } from '@angular/core/testing';
 import { ApiError } from '@cinema/api-client';
 import { AUTH, KEY, REFUSED, settle, tokens } from './session.fixture';
@@ -33,6 +33,7 @@ function setup() {
   };
 }
 
+const offline = (r: TestRequest) => r.error(new ProgressEvent('error'));
 const caught = (p: Promise<unknown>) => p.then(() => undefined, (e: unknown) => e as ApiError);
 
 function fakeLocks(request: (run: () => Promise<unknown>) => Promise<unknown>) {
@@ -119,7 +120,9 @@ describe('SessionStore', () => {
     localStorage.setItem(KEY, 'R1');
     const { store, expectRefresh } = setup();
     const p = store.ensure();
-    expectRefresh('R1').error(new ProgressEvent('error'));
+    offline(expectRefresh('R1'));
+    await settle();
+    offline(expectRefresh('R1'));
     expect(await p).toBe('error');
     expect(localStorage.getItem(KEY)).toBe('R1');
     const again = store.ensure();
@@ -176,16 +179,78 @@ describe('SessionStore', () => {
     expect(await p).toBe('A2');
   });
 
-  it('mất mạng khi làm mới không đăng xuất', async () => {
-    const { store, expectRefresh } = await signedIn();
+  it.each([
+    ['mất mạng', offline],
+    ['502', (r: TestRequest) => r.flush('<html>', { status: 502, statusText: 'Bad Gateway' })],
+  ])('mất phản hồi làm mới thì thử lại ngay một lần bằng cùng token (%s)', async (_name, lose) => {
+    const { store, ctrl, expectRefresh } = await signedIn();
     const p = caught(store.refresh());
-    expectRefresh('R1').error(new ProgressEvent('error'));
+    lose(expectRefresh('R1'));
+    await settle();
+    expectRefresh('R1').flush(tokens(2)); // server đã xoay R1, còn trong ân hạn
+    expect(await p).toBeUndefined();
+    expect([store.state(), store.accessToken(), localStorage.getItem(KEY)]).toEqual(['in', 'A2', 'R2']);
+    ctrl.verify();
+  });
+
+  it('server treo hết 10 giây chờ thì gửi lại ngay, còn trong 20 giây ân hạn', async () => {
+    const { store, expectRefresh } = await signedIn();
+    vi.useFakeTimers();
+    const p = caught(store.refresh());
+    expectRefresh('R1');
+    await vi.advanceTimersByTimeAsync(10_000);
+    expectRefresh('R1').flush(tokens(2));
+    expect(await p).toBeUndefined();
+    expect(store.accessToken()).toBe('A2');
+  });
+
+  it('thử lại cũng lỗi thì giữ phiên như cũ, không đăng xuất', async () => {
+    const { store, ctrl, expectRefresh } = await signedIn();
+    const p = caught(store.refresh());
+    offline(expectRefresh('R1'));
+    await settle();
+    offline(expectRefresh('R1'));
     expect((await p)!.code).toBe('NETWORK');
+    ctrl.verify(); // chỉ thử lại một lần
     expect(store.state()).toBe('in');
     expect(localStorage.getItem(KEY)).toBe('R1');
     const again = store.refresh();
     expectRefresh('R1').flush(tokens(2));
     expect(await again).toBe('A2');
+  });
+
+  it('thử lại bị 401 thì hết phiên', async () => {
+    const { store, ctrl, expectRefresh } = await signedIn();
+    const p = caught(store.refresh());
+    offline(expectRefresh('R1'));
+    await settle();
+    expectRefresh('R1').flush(...REFUSED);
+    expect((await p)!.code).toBe('SESSION_EXPIRED');
+    expect([store.state(), localStorage.getItem(KEY)]).toEqual(['expired', null]);
+    ctrl.verify();
+  });
+
+  it('server từ chối 4xx thì không thử lại', async () => {
+    const { store, ctrl, expectRefresh } = await signedIn();
+    const p = caught(store.refresh());
+    expectRefresh('R1').flush({ code: 'RATE_LIMITED', message: 'x', details: {} }, { status: 429, statusText: 'x' });
+    expect((await p)!.code).toBe('RATE_LIMITED');
+    await settle();
+    ctrl.verify();
+    expect([store.state(), localStorage.getItem(KEY)]).toEqual(['in', 'R1']);
+  });
+
+  it('đã đăng xuất trong lúc chờ thì không thử lại', async () => {
+    const { store, ctrl, expectRefresh, expectLogout } = await signedIn();
+    const p = caught(store.refresh());
+    const r = expectRefresh('R1');
+    void store.logout();
+    expectLogout('R1').flush(null);
+    offline(r);
+    expect(await p).toBeInstanceOf(ApiError);
+    await settle();
+    ctrl.verify();
+    expect(store.state()).toBe('out');
   });
 
   it('refresh bị từ chối ⇒ expired', async () => {
@@ -255,6 +320,20 @@ describe('SessionStore', () => {
     expectLogout('R2');
   });
 
+  it('tab kia vừa xoay thì không thu hồi token của nó', async () => {
+    const { store, ctrl, expectRefresh } = await signedIn();
+    const p = store.refresh();
+    const r = expectRefresh('R1');
+    localStorage.setItem(KEY, 'R7'); // tab kia xoay cùng token trong lúc chờ, cùng một phiên
+    r.flush(tokens(2));
+    await settle();
+    ctrl.expectNone(`${AUTH}/logout`);
+    expectRefresh('R7').flush(tokens(8));
+    expect(await p).toBe('A8');
+    expect([store.state(), localStorage.getItem(KEY)]).toEqual(['in', 'R8']);
+    ctrl.verify();
+  });
+
   it('đăng nhập lại trong lúc lần làm mới cũ còn chạy', async () => {
     const { store, ctrl, expectRefresh, expectLogout } = await signedIn();
     const old = caught(store.refresh());
@@ -270,6 +349,19 @@ describe('SessionStore', () => {
     r.flush(tokens(2));
     expect((await old)!.code).toBe('SESSION_EXPIRED');
     expect([store.state(), store.user()!.id, store.accessToken(), localStorage.getItem(KEY)]).toEqual(['in', 'u5', 'A6', 'R6']);
+  });
+
+  it('đã đăng nhập lại thì token về muộn của phiên cũ vẫn bị thu hồi', async () => {
+    const { store, ctrl, expectRefresh, expectLogout } = await signedIn();
+    const old = caught(store.refresh());
+    const r = expectRefresh('R1');
+    const p = store.login('b@b.c', 'mat-khau', true);
+    ctrl.expectOne(`${AUTH}/login`).flush(tokens(5, { id: 'u5' }));
+    await p;
+    r.flush(tokens(2));
+    expect((await old)!.code).toBe('SESSION_EXPIRED');
+    expectLogout('R2');
+    expect([store.state(), localStorage.getItem(KEY)]).toEqual(['in', 'R5']);
   });
 
   it('tài khoản nền tảng bị từ chối', async () => {
