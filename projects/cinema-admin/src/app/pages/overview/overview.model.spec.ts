@@ -17,7 +17,7 @@ describe('kpis', () => {
   it('tuần trước bằng 0 thì không hiện phần trăm', () => {
     for (const revenue of [0, 5_000_000]) {
       const k = kpis(summary({ revenue, previous: previous({ revenue: 0 }) })).revenue;
-      expect([k.delta, k.hint]).toEqual([undefined, 'Tuần trước chưa có doanh thu']);
+      expect([k.delta, k.hint]).toEqual([undefined, 'Giờ này tuần trước chưa có doanh thu']);
     }
   });
 

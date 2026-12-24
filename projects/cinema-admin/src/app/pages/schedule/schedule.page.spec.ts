@@ -738,6 +738,8 @@ describe('SchedulePage', () => {
       await t.click('Sửa suất');
       expect([t.$('.cb-drawer'), text(t.$('.cb-dialog__title')), control(t, 'Giờ bắt đầu').value]).toEqual([null, 'Sửa suất', '18:30']);
       await t.click('Lưu nháp');
+      // xem lại lịch rồi mới gửi
+      await t.serve();
       const r = t.one(`${SHOWS}/b`);
       expect([r.request.method, r.request.body.prices]).toEqual(['PUT', {}]);
       r.flush(B);

@@ -97,17 +97,16 @@ export function seatTypes(room: RoomView | undefined): PriceType[] {
   return SEAT_TYPES.filter((t) => room?.layout.seats.some((s) => s.type === t && !s.broken));
 }
 
+type Slot = Pick<ShowtimeView, 'roomId' | 'movieId' | 'startsAt' | 'format' | 'language'>;
+
+/** Cùng phòng, phim, giờ, định dạng, âm thanh; không xét giá. */
+export function sameSlot(a: Slot, b: Slot): boolean {
+  return a.roomId === b.roomId && a.movieId === b.movieId && Date.parse(a.startsAt) === Date.parse(b.startsAt) && a.format === b.format && a.language === b.language;
+}
+
 /** Suất trên server mang đúng mọi giá trị đã gửi: lần lưu mất phản hồi thật ra đã xong. */
 export function sameShow(s: ShowtimeView, r: ShowtimeInput): boolean {
-  return (
-    s.status !== 'CANCELLED' &&
-    s.roomId === r.roomId &&
-    s.movieId === r.movieId &&
-    startOf(s) === Date.parse(r.startsAt) &&
-    s.format === r.format &&
-    s.language === r.language &&
-    SEAT_TYPES.every((t) => r.prices[t] === undefined || s.prices[t] === r.prices[t])
-  );
+  return s.status !== 'CANCELLED' && sameSlot(s, r) && SEAT_TYPES.every((t) => r.prices[t] === undefined || s.prices[t] === r.prices[t]);
 }
 
 /** Còn mở bán được: suất nháp chưa tới giờ đóng bán. */

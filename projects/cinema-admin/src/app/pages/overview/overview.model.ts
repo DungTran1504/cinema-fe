@@ -59,7 +59,7 @@ function delta(diff: number, unit: string): StatDelta | undefined {
 
 function revenueKpi({ revenue, previous }: ReportSummary): Kpi {
   const value = formatVND(revenue);
-  if (previous.revenue <= 0) return { value, hint: 'Tuần trước chưa có doanh thu' };
+  if (previous.revenue <= 0) return { value, hint: 'Giờ này tuần trước chưa có doanh thu' };
   const change = delta(Math.round((revenue / previous.revenue - 1) * 100), '%');
   const day = `${dayParts(previous.date)[0]} tuần trước`;
   return change ? { value, delta: change, hint: `so với ${day}` } : { value, hint: `ngang ${day}` };

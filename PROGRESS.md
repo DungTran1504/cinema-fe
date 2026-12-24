@@ -293,7 +293,7 @@
     - `Xuất báo cáo` tải CSV của số đang hiện, tạo ngay trên trình duyệt.
     - Phân loại tuổi trong bảng không có chú giải khi rê chuột: khung cuộn của bảng cắt mất ở dòng đầu, và mỗi dòng thêm một lần Tab.
     - Khi đang kết nối lại vẫn giữ giờ cập nhật và nút `Xuất báo cáo` ở đầu trang.
-    - Chữ tự đặt: `Tuần trước chưa có doanh thu`, `ngang T7 tuần trước` (chênh dưới 0,5%), `Đang hoàn … cho khách`, `… và 2 đơn khác`, `Không có việc nào cần xử lý`, `Chưa kiểm được suất ngày mai và ghế hỏng, đang thử lại`, `Hôm nay chưa có suất nào mở bán`, `Đang tải số liệu hôm nay…`.
+    - Chữ tự đặt: `Giờ này tuần trước chưa có doanh thu`, `ngang T7 tuần trước` (chênh dưới 0,5%), `Đang hoàn … cho khách`, `… và 2 đơn khác`, `Không có việc nào cần xử lý`, `Chưa kiểm được suất ngày mai và ghế hỏng, đang thử lại`, `Hôm nay chưa có suất nào mở bán`, `Đang tải số liệu hôm nay…`.
     - Dưới 1200px thẻ số xếp 2 cột, biểu đồ và Cần chú ý xếp dọc; dưới 1366px ô bảng hẹp lề hơn.
   - Suất mở bán trước cinema-be 4b không có định dạng, phân loại tuổi: hiện `—`, không có nhãn tuổi.
   - Kiểm bằng `playwright-core`:
@@ -305,7 +305,9 @@
   - Xem theo ngày và phòng, chọn suất nháp, mở bán hàng loạt, chép lịch từ ngày trước; tạo, sửa, hủy từng suất.
   - Tạo suất từ nút `Tạo suất` hoặc bấm chỗ trống. Trùng giờ báo ngay trong hộp: suất nào, dọn phòng đến lúc nào, nút `Dùng 22:00`; kiểm cả suất tối hôm trước và sáng sớm hôm sau. Ngày đã qua thì khóa, giờ đã qua trong hôm nay thì báo.
   - Sửa chỉ gửi loại giá đã đổi. Không tải được Bảng giá thì để ô trống, có `Thử lại`, không tự điền 0.
-  - Mất phản hồi khi tạo, sửa, hủy: tải lại lịch, thấy đã xong thì coi là xong; chưa rõ thì giữ nguyên hộp, bấm lại không ra suất thứ hai.
+  - Mất phản hồi khi tạo, sửa, hủy: tải lại lịch, thấy đã xong thì coi là xong; chưa rõ thì giữ nguyên hộp, bấm lại không ra suất thứ hai, kể cả khi đã đổi giá hay giờ trước lúc bấm lại (sửa tiếp suất đã tạo).
+  - Hai người cùng sửa một suất nháp: trước khi gửi form xem lại lịch, thấy phòng, phim, giờ, định dạng hoặc âm thanh đã bị đổi thì khóa lưu và báo, `Lấy bản mới` theo bản mới mà giữ ô mình đã đổi. Còn khe hở giữa lúc xem lịch và lúc gửi (dưới 1 giây): muốn kín phải kiểm phiên bản ở `cinema-be`.
+  - Hộp tạo, sửa không đóng khi bấm ra nền; Esc và nút đóng vẫn đóng. Bấm đúp nút mở không làm hộp thoại hay ngăn kéo đóng lại ngay (sửa ở `cb-dialog`, `cb-drawer`).
   - Lịch tự hỏi lại mỗi 60 giây; phòng và phim chỉ hỏi khi mở trang, đổi cụm hoặc hiện lại tab. Một phần tải lỗi thì cả trang báo lỗi kèm `Thử lại`, không vẽ lịch thiếu phòng.
   - `?ngay=` giữ ngày đang xem; không có thì là hôm nay theo giờ server, qua 0 giờ tự sang ngày mới.
   - Kết quả mở bán, chép gắn với đúng cụm và ngày đã gửi: đổi ngày lúc đang gửi thì quay lại mới thấy. Mất phản hồi thì đối chiếu lịch mới tải rồi mới báo.
@@ -358,6 +360,10 @@
     - Biểu đồ: trình đọc màn hình có thể bỏ qua nhãn từng cột (`svg role="img"`); chưa đo tương phản chữ trên trục.
     - Soát vé ghi ghế theo thứ tự chữ (`B10, B9`).
     - `/_ds` tràn ngang 29px ở 375px (dải chọn ngày).
+    - Tạo, sửa suất: server báo trùng giờ mà lịch mới không thấy suất vướng thì giờ đó bị khóa tới khi đóng hộp.
+    - Hủy suất mà bên đặt vé trả lời quá 5 giây: báo `suất vẫn giữ nguyên` dù có thể đã ngừng bán; bấm hủy lại là xong.
+    - Đang điền hộp tạo, sửa đúng lúc qua 0 giờ mà địa chỉ không có `?ngay=` thì hộp tự đóng.
+    - Hai người cùng đổi một loại giá thì người lưu sau thắng, không báo.
     - Mới kiểm bằng unit test: tab ẩn rồi hiện lại thì hỏi số liệu ngay; mở bán bị từ chối vì suất đã có khách giữ ghế.
 - [ ] Phim (+ sửa)
 - [ ] Cụm rạp & Phòng chiếu

@@ -1,4 +1,4 @@
-<cb-dialog icon="calendar-clock" [title]="edit() ? 'Sửa suất' : 'Tạo suất chiếu'" [description]="dayText()" [dismissible]="!busy()" (dismiss)="close()">
+<cb-dialog icon="calendar-clock" [title]="edit() ? 'Sửa suất' : 'Tạo suất chiếu'" [description]="dayText()" [dismissible]="!busy()" [backdropDismiss]="false" (dismiss)="close()">
   <form id="sf-form" class="sf-form" (submit)="$event.preventDefault(); save(false)">
     <cb-select label="Phim" [error]="choices().length ? undefined : 'Rạp chưa có phim nào đang chiếu hoặc sắp chiếu.'">
       <select #movieBox cbInput data-autofocus [disabled]="!!busy()" (change)="pickMovie(movieBox.value)">
@@ -80,7 +80,12 @@
     @if (alert(); as text) {
       <div class="ad-banner ad-banner--danger" role="alert">
         <svg cbIcon name="triangle-alert" [size]="20" class="sf-bad"></svg>
-        <span>{{ text }}</span>
+        <span>
+          {{ text }}
+          @if (moved()) {
+            <button type="button" class="ad-link sf-link" (click)="takeNew()">Lấy bản mới</button>
+          }
+        </span>
       </div>
     }
   </form>

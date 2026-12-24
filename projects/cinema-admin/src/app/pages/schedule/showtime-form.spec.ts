@@ -502,6 +502,37 @@ describe('ShowtimeFormComponent', () => {
       t.ctrl.verify();
     });
 
+    it('mất phản hồi rồi đổi giá: sửa tiếp suất đã tạo, không báo trùng với nó, không tạo suất thứ hai', async () => {
+      const t = await filled();
+      await t.click('Lưu nháp');
+      lost(t.one('POST', SHOWS));
+      await t.settle();
+      await t.type('VIP', '120000');
+      t.host.around.set([MADE]);
+      await t.settle();
+      expect([t.timeError(), t.button('Dùng 22:00'), t.locked()]).toEqual(['', undefined, [false, false]]);
+      t.host.fresh = [MADE];
+      await t.click('Lưu nháp');
+      const r = t.one('PUT', `${SHOWS}/new`);
+      expect([r.request.body.startsAt, r.request.body.prices]).toEqual([MADE.startsAt, { VIP: 120_000 }]);
+      const now = { ...MADE, prices: { ...PRICES, VIP: 120_000 } };
+      r.flush(now);
+      await t.settle();
+      expect(t.host.saved).toEqual([{ show: now, opened: false, openError: null }]);
+      t.ctrl.verify();
+    });
+
+    it('mất phản hồi, chưa xem được lịch mà đã đổi giờ: chưa rõ thì không gửi thêm', async () => {
+      const t = await filled();
+      await t.click('Lưu nháp');
+      lost(t.one('POST', SHOWS));
+      await t.settle();
+      await t.type('Giờ bắt đầu', '15:00');
+      await t.click('Lưu nháp');
+      expect([t.alert(), t.host.saved]).toEqual(['Chưa tải được lịch mới nên chưa rõ đã lưu chưa. Bạn bấm lưu lại nhé.', []]);
+      t.ctrl.verify();
+    });
+
     it('server lỗi thì không đổ cho mạng', async () => {
       const t = await filled();
       await t.click('Lưu nháp');
@@ -518,6 +549,8 @@ describe('ShowtimeFormComponent', () => {
       setup((h) => {
         h.edit.set(OLD);
         h.around.set([OLD]);
+        // Trước khi gửi, form xem lại lịch mới nhất.
+        h.fresh = [OLD];
         init(h);
       }, null);
 
@@ -591,6 +624,68 @@ describe('ShowtimeFormComponent', () => {
       expect([t.alert(), t.time(), t.locked(), t.host.saved]).toEqual([`Suất này vừa ${what} nên không sửa được nữa.`, '20:30', [true, true], []]);
     });
 
+    /** Người khác dời OLD sang 21:00. */
+    const MOVED: ShowtimeView = { ...OLD, startsAt: new Date(at('21:00')).toISOString(), endsAt: new Date(at('22:53')).toISOString() };
+    const MOVED_TEXT = 'Suất này vừa được người khác sửa thành 21:00 Bóng Đêm Thứ Bảy, Phòng 1, 3D · Lồng tiếng. Lấy bản mới thì ô bạn đã đổi vẫn giữ. Lấy bản mới';
+
+    it('người khác dời giờ suất đang sửa: báo, khóa lưu; lấy bản mới thì theo giờ mới, giữ ô mình đã đổi', async () => {
+      const t = await edit();
+      await t.type('VIP', '120000');
+      t.host.around.set([MOVED]);
+      await t.settle();
+      expect([t.alert(), t.locked()]).toEqual([MOVED_TEXT, [true, true]]);
+      await t.click('Lấy bản mới');
+      expect([t.alert(), t.time(), t.control('VIP')!.value, t.locked()[0]]).toEqual(['', '21:00', '120.000', false]);
+      expect(document.activeElement).toBe(t.control('Giờ bắt đầu'));
+      t.host.fresh = [MOVED];
+      await t.click('Lưu nháp');
+      const r = t.one('PUT', `${SHOWS}/s`);
+      expect([r.request.body.startsAt, r.request.body.prices]).toEqual([MOVED.startsAt, { VIP: 120_000 }]);
+    });
+
+    it('lấy bản mới khi mình cũng đã đổi giờ: giữ giờ của mình, nhận phòng, phim, định dạng, giá mới', async () => {
+      const t = await edit();
+      await t.type('Giờ bắt đầu', '20:30');
+      t.host.around.set([{ ...OLD, roomId: 'r2', roomName: 'Phòng 2', movieId: 'm4', movieTitle: 'Biệt Đội Mèo Mây', format: '2D', language: 'SUB', prices: { ...OLD.prices, NORMAL: 85_000 } }]);
+      await t.settle();
+      await t.click('Lấy bản mới');
+      expect([t.time(), t.chosen('Phòng'), t.chosen('Phim'), t.pressed(), t.control('Thường')!.value]).toEqual([
+        '20:30', 'Phòng 2 · 2 ghế', 'Biệt Đội Mèo Mây · 92 phút · T13', ['2D', 'Phụ đề'], '85.000',
+      ]);
+    });
+
+    it('lịch trên màn còn cũ: bấm lưu thì xem lịch mới trước, không gửi giờ cũ', async () => {
+      const t = await edit();
+      await t.type('VIP', '120000');
+      t.host.fresh = [MOVED];
+      await t.click('Lưu nháp');
+      expect([t.alert(), t.time(), t.locked(), t.host.saved]).toEqual([MOVED_TEXT, '20:00', [true, true], []]);
+      t.ctrl.verify();
+    });
+
+    it('không xem được lịch mới thì chưa gửi', async () => {
+      const t = await edit();
+      t.host.fresh = undefined;
+      await t.click('Lưu nháp');
+      expect([t.alert(), t.locked()[0], t.host.saved]).toEqual(['Chưa tải được lịch mới nên chưa lưu được. Bạn bấm lưu lại nhé.', false, []]);
+      t.ctrl.verify();
+    });
+
+    it('sửa mất phản hồi, lịch tự tải lại thấy đúng bản vừa gửi: không đổ cho người khác', async () => {
+      const t = await edit();
+      await t.type('Giờ bắt đầu', '21:00');
+      await t.click('Lưu nháp');
+      t.host.fresh = undefined;
+      lost(t.one('PUT', `${SHOWS}/s`));
+      await t.settle();
+      t.host.around.set([MOVED]);
+      await t.settle();
+      expect([t.alert(), t.locked()[0]]).toEqual([UNKNOWN, false]);
+      await t.click('Lưu nháp');
+      expect(t.host.saved).toEqual([{ show: MOVED, opened: false, openError: null }]);
+      t.ctrl.verify();
+    });
+
     it('lịch tự làm mới thấy suất đã mở bán thì khóa luôn, không đợi bấm lưu', async () => {
       const t = await edit();
       expect(t.locked()[0]).toBe(false);
@@ -616,6 +711,13 @@ describe('ShowtimeFormComponent', () => {
       expect(document.activeElement).toBe(t.control('Phim'));
       await t.key('Escape');
       expect([t.$('.cb-dialog'), document.activeElement === t.$('#open')]).toEqual([null, true]);
+    });
+
+    it('bấm trượt ra nền không làm mất những gì đã điền', async () => {
+      const t = await filled();
+      t.$('.cb-scrim')!.click();
+      await t.settle();
+      expect(t.time()).toBe('22:00');
     });
 
     it('đang gửi thì Esc và nút đóng không có tác dụng; gửi lỗi thì đóng được lại', async () => {

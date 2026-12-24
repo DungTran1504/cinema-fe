@@ -1,11 +1,11 @@
 import { afterNextRender, ChangeDetectionStrategy, Component, computed, DestroyRef, ElementRef, inject, Injector, input, OnInit, output, signal, viewChild } from '@angular/core';
 import { CinemaView, MovieView, PriceType, RoomView, ServerClock, ShowtimeInput, ShowtimeView, StaffApi, toApiError } from '@cinema/api-client';
-import { ActionsSlotDirective, ButtonComponent, DialogComponent, FieldComponent, FieldInputDirective, FieldSuffixDirective, formatLongDate, formatTime, IconDirective } from '@cinema/ui';
+import { ActionsSlotDirective, ButtonComponent, DialogComponent, FieldComponent, FieldInputDirective, FieldSuffixDirective, formatLabel, formatLongDate, formatTime, IconDirective } from '@cinema/ui';
 import { firstValueFrom } from 'rxjs';
 import { DAY_MS } from '../../shared/day';
 import { moneyText, typeMoney } from '../../shared/money';
 import { pollWhileVisible } from '../../shared/poll';
-import { CLEANUP_MIN, findOverlap, isOpened, nextFreeStart, openReason, parseStart, roomRows, sameShow, seatTypes, showTime, ShowtimeSaved, TYPE_LABELS, unsure } from './schedule.model';
+import { CLEANUP_MIN, findOverlap, isOpened, nextFreeStart, openReason, parseStart, roomRows, sameShow, sameSlot, seatTypes, showTime, ShowtimeSaved, TYPE_LABELS, unsure } from './schedule.model';
 
 const MINUTE = 60_000;
 const CLOCK_MS = 30_000;
@@ -24,6 +24,8 @@ interface MovieChoice {
 }
 
 const time = (ms: number) => formatTime(new Date(ms));
+const asFormat = (v: string): ShowtimeInput['format'] => (v === '3D' ? '3D' : '2D');
+const asLanguage = (v: string): ShowtimeInput['language'] => (v === 'DUB' ? 'DUB' : 'SUB');
 
 /** Hộp tạo hoặc sửa một suất nháp; lịch tự làm mới không đụng tới những gì đang điền. */
 @Component({
@@ -72,14 +74,16 @@ export class ShowtimeFormComponent implements OnInit {
   /** Server báo trùng mà lịch không thấy suất vướng. */
   private readonly refused = signal<{ start: number; roomId: string; movieId: string; text: string } | undefined>(undefined);
   private readonly failure = signal<string | undefined>(undefined);
-  /** Các suất có trước lần tạo bị mất phản hồi, để nhận ra suất do chính lần đó tạo. */
-  private readonly known = signal<ReadonlySet<string> | undefined>(undefined);
+  /** Bản đang sửa. Tạo mất phản hồi mà suất đã có thì chuyển sang sửa suất đó. */
+  private readonly base = signal<ShowtimeView | undefined>(undefined);
+  /** Lần gửi gần nhất bị mất phản hồi; `known`: các suất có trước đó, để nhận ra suất do chính form này tạo. */
+  private readonly lost = signal<{ known: ReadonlySet<string>; body: ShowtimeInput } | undefined>(undefined);
 
   protected readonly formats = FORMATS;
   protected readonly languages = LANGUAGES;
   protected readonly dayText = computed(() => `${formatLongDate(new Date(this.dayStartMs()))} · ${this.cinema().name}`);
   protected readonly choices = computed<MovieChoice[]>(() => {
-    const edit = this.edit();
+    const edit = this.base();
     const list = this.movies()
       .filter((m) => m.status !== 'STOPPED' || m.id === edit?.movieId)
       .map((m) => ({ id: m.id, minutes: m.durationMinutes, label: `${m.title} · ${m.durationMinutes} phút · ${m.ageRating}` }));
@@ -102,8 +106,6 @@ export class ShowtimeFormComponent implements OnInit {
     if (start === null || !movie || !room) return undefined;
     return { roomId: room.id, movieId: movie.id, startsAt: new Date(start).toISOString(), format: this.format(), language: this.language(), prices: this.sentPrices() };
   });
-  /** Suất do lần tạo mất phản hồi để lại, đúng với những gì đang điền. */
-  private readonly own = computed(() => this.findOwn(this.around()));
   private readonly overlap = computed(() => this.conflict(this.around()));
   private readonly past = computed(() => (this.start() ?? Infinity) < this.nowMs());
   protected readonly timeError = computed(() => {
@@ -130,14 +132,18 @@ export class ShowtimeFormComponent implements OnInit {
 
   /** Người khác vừa mở bán hoặc hủy suất đang sửa. */
   private readonly closed = computed(() => {
-    const status = this.around().find((s) => s.id === this.edit()?.id)?.status ?? 'DRAFT';
+    const status = this.around().find((s) => s.id === this.base()?.id)?.status ?? 'DRAFT';
     return status === 'DRAFT' ? undefined : `Suất này vừa ${status === 'CANCELLED' ? 'bị hủy' : 'được mở bán'} nên không sửa được nữa.`;
   });
+  /** Bản mới do người khác vừa sửa; lưu lúc này sẽ đè mất. */
+  protected readonly moved = computed(() => (this.busy() || this.closed() ? undefined : this.findMoved(this.around())));
   protected readonly alert = computed(() => {
     if (this.busy()) return undefined;
+    const s = this.moved();
+    if (s) return `Suất này vừa được người khác sửa thành ${showTime(s)} ${s.movieTitle}, ${s.roomName}, ${formatLabel(s.format, s.language)}. Lấy bản mới thì ô bạn đã đổi vẫn giữ.`;
     return this.closed() ?? this.failure() ?? (this.offline() ? 'Mất kết nối mạng. Nút lưu mở lại khi có mạng.' : undefined);
   });
-  protected readonly canSave = computed(() => !this.busy() && !this.offline() && !this.closed() && !!this.body() && !this.timeError());
+  protected readonly canSave = computed(() => !this.busy() && !this.offline() && !this.closed() && !this.moved() && !!this.body() && !this.timeError());
   protected readonly canOpen = computed(() => this.canSave() && this.priceRows().length > 0 && this.priceRows().every((r) => !r.missing));
 
   constructor() {
@@ -152,9 +158,10 @@ export class ShowtimeFormComponent implements OnInit {
     const [edit, preset] = [this.edit(), this.preset()];
     this.roomId.set(edit?.roomId ?? preset?.roomId ?? this.rooms()[0]?.id ?? '');
     if (edit) {
+      this.base.set(edit);
       this.movieId.set(edit.movieId);
-      this.format.set(edit.format === '3D' ? '3D' : '2D');
-      this.language.set(edit.language === 'DUB' ? 'DUB' : 'SUB');
+      this.format.set(asFormat(edit.format));
+      this.language.set(asLanguage(edit.language));
       this.prices.set({ ...edit.prices });
     } else void this.loadPrices();
     const start = edit ? Date.parse(edit.startsAt) : preset?.startMs;
@@ -208,6 +215,23 @@ export class ShowtimeFormComponent implements OnInit {
     }
   }
 
+  /** Ô chưa đổi thì theo bản mới, ô đã đổi thì giữ. */
+  protected takeNew(): void {
+    const [old, now] = [this.base(), this.moved()];
+    if (!old || !now) return;
+    if (this.roomId() === old.roomId) this.roomId.set(now.roomId);
+    if (this.movieId() === old.movieId) this.movieId.set(now.movieId);
+    if (this.timeText() === showTime(old)) this.timeText.set(showTime(now));
+    if (this.format() === old.format) this.format.set(asFormat(now.format));
+    if (this.language() === old.language) this.language.set(asLanguage(now.language));
+    const typed = Object.entries(this.prices()).filter(([t, v]) => (v ?? 0) !== (old.prices[t as PriceType] ?? 0));
+    this.prices.set({ ...now.prices, ...Object.fromEntries(typed) });
+    this.base.set(now);
+    this.failure.set(undefined);
+    // Nút vừa bấm sẽ biến mất.
+    this.timeBox().nativeElement.focus();
+  }
+
   /** Kiểm lại ở đây: phím Esc có thể tới trước khi hộp kịp vẽ lại. */
   protected close(): void {
     if (!this.busy()) this.dismiss.emit();
@@ -233,22 +257,34 @@ export class ShowtimeFormComponent implements OnInit {
 
   /** Suất đã nằm trên server, hoặc undefined kèm lý do hiện ở form. */
   private async store(body: ShowtimeInput): Promise<ShowtimeView | undefined> {
-    const own = this.own();
-    if (own) return own;
-    const edit = this.edit();
+    const own = this.findOwn(this.around());
+    if (own && sameShow(own, body)) return own;
+    // Sửa, hoặc lần trước chưa rõ kết quả: xem lịch mới nhất rồi mới gửi.
+    if (this.base() || this.lost()) {
+      const list = await this.reload()();
+      if (!list) return this.fail(`Chưa tải được lịch mới nên chưa ${this.lost() ? 'rõ đã lưu chưa' : 'lưu được'}. Bạn bấm lưu lại nhé.`);
+      const mine = this.findOwn(list);
+      if (mine && sameShow(mine, body)) return mine;
+      if (this.findMoved(list)) return undefined;
+      if (mine) {
+        this.base.set(mine);
+        body = this.body() ?? body;
+      }
+    }
+    const base = this.base();
     const before = new Set(this.around().map((s) => s.id));
     try {
-      return await firstValueFrom(edit ? this.staff.updateShowtime(edit.id, body) : this.staff.createShowtime(body));
+      return await firstValueFrom(base ? this.staff.updateShowtime(base.id, body) : this.staff.createShowtime(body));
     } catch (err) {
       const e = toApiError(err);
       const [lost, overlap] = [unsure(e), e.code === 'SHOWTIME_OVERLAP'];
       // 401: đã có hộp thoại hết phiên.
       if (e.status === 401) return undefined;
       if (!lost && !overlap && e.code !== 'SHOWTIME_NOT_DRAFT') return this.fail(e.message);
-      if (lost && !edit && !this.known()) this.known.set(before);
+      if (lost) this.lost.update((l) => ({ known: l?.known ?? before, body }));
       const fresh = await this.reload()();
-      const done = edit ? fresh?.find((s) => s.id === edit.id && sameShow(s, body)) : this.findOwn(fresh ?? []);
-      if (done) return done;
+      const done = this.findOwn(fresh ?? []);
+      if (done && sameShow(done, body)) return done;
       if (fresh && this.conflict(fresh)) return undefined;
       if (overlap) {
         this.refused.set({ start: Date.parse(body.startsAt), roomId: body.roomId, movieId: body.movieId, text: e.message });
@@ -279,9 +315,21 @@ export class ShowtimeFormComponent implements OnInit {
     return undefined;
   }
 
+  /** Suất mang đúng những gì lần gửi mất phản hồi đã gửi: do chính form này lưu. */
   private findOwn(list: ShowtimeView[]): ShowtimeView | undefined {
-    const [known, body] = [this.known(), this.body()];
-    return known && body && list.find((s) => !known.has(s.id) && sameShow(s, body));
+    const [lost, base] = [this.lost(), this.base()];
+    return lost && list.find((s) => (base ? s.id === base.id : !lost.known.has(s.id)) && sameShow(s, lost.body));
+  }
+
+  private findMoved(list: ShowtimeView[]): ShowtimeView | undefined {
+    const base = this.base();
+    const now = base && list.find((s) => s.id === base.id);
+    return now && !sameSlot(base, now) && !this.findOwn(list) ? now : undefined;
+  }
+
+  /** Suất của chính form này, không tính là vướng. */
+  private selfId(list: ShowtimeView[]): string | undefined {
+    return this.base()?.id ?? this.findOwn(list)?.id;
   }
 
   private conflict(list: ShowtimeView[]): ShowtimeView | undefined {
@@ -289,7 +337,7 @@ export class ShowtimeFormComponent implements OnInit {
     if (start === null) return undefined;
     const movie = this.movie();
     // Chưa biết phim dài bao nhiêu thì chỉ xét đúng lúc bắt đầu.
-    return findOverlap(list, this.roomId(), start, movie ? start + this.length() : start + 1, this.edit()?.id ?? this.findOwn(list)?.id);
+    return findOverlap(list, this.roomId(), start, movie ? start + this.length() : start + 1, this.selfId(list));
   }
 
   /** Cả dọn phòng. */
@@ -299,7 +347,7 @@ export class ShowtimeFormComponent implements OnInit {
 
   /** Giờ trống đầu tiên từ `ms` mà chưa qua; null khi trong ngày không còn. */
   private freeFrom(ms: number): number | null {
-    const at = nextFreeStart(this.around(), this.roomId(), Math.max(ms, this.nowMs()), this.length(), this.edit()?.id);
+    const at = nextFreeStart(this.around(), this.roomId(), Math.max(ms, this.nowMs()), this.length(), this.selfId(this.around()));
     return at < this.dayStartMs() + DAY_MS ? at : null;
   }
 
@@ -313,7 +361,7 @@ export class ShowtimeFormComponent implements OnInit {
    * Sửa: chỉ loại đã đổi, để không đè giá người khác vừa sửa.
    */
   private sentPrices(): ShowtimeInput['prices'] {
-    const [prices, old] = [this.prices(), this.edit()?.prices];
+    const [prices, old] = [this.prices(), this.base()?.prices];
     const send = (t: PriceType) => (old ? (prices[t] ?? 0) !== (old[t] ?? 0) : prices[t] != null || this.priceState() === 'ready');
     return Object.fromEntries(seatTypes(this.room()).filter(send).map((t) => [t, prices[t] ?? 0]));
   }
