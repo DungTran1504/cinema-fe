@@ -1,0 +1,24 @@
+import { StaffRole } from '@cinema/api-client';
+import { IconName } from '@cinema/ui';
+import { CHECKERS, hasRole, MANAGERS, SELLERS } from '../core/staff.guard';
+
+export interface NavItem {
+  path: string;
+  label: string;
+  icon: IconName;
+  /** Nhãn nhóm; các mục cùng nhóm đứng liền nhau. */
+  group?: string;
+  roles: StaffRole[];
+}
+
+/** Chỉ mục đã có màn: mỗi màn làm xong thì thêm một dòng, theo thứ tự của d4-Nav. */
+export const NAV: NavItem[] = [
+  { path: '/tong-quan', label: 'Tổng quan', icon: 'layout-dashboard', roles: MANAGERS },
+  { path: '/lich-chieu', label: 'Lịch chiếu', icon: 'calendar-clock', roles: MANAGERS },
+  { path: '/quay', label: 'Bán tại quầy', icon: 'store', group: 'Tại rạp', roles: SELLERS },
+  { path: '/soat-ve', label: 'Soát vé', icon: 'scan-line', group: 'Tại rạp', roles: CHECKERS },
+];
+
+export function navFor(roles: StaffRole[]): NavItem[] {
+  return NAV.filter((it) => hasRole(roles, it.roles));
+}

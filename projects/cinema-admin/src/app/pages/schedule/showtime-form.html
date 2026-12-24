@@ -1,0 +1,96 @@
+<cb-dialog icon="calendar-clock" [title]="edit() ? 'Sửa suất' : 'Tạo suất chiếu'" [description]="dayText()" [dismissible]="!busy()" [backdropDismiss]="false" (dismiss)="close()">
+  <form id="sf-form" class="sf-form" (submit)="$event.preventDefault(); save(false)">
+    <cb-select label="Phim" [error]="choices().length ? undefined : 'Rạp chưa có phim nào đang chiếu hoặc sắp chiếu.'">
+      <select #movieBox cbInput data-autofocus [disabled]="!!busy()" (change)="pickMovie(movieBox.value)">
+        @if (!movieId()) {
+          <option value="" selected>Chọn phim</option>
+        }
+        @for (m of choices(); track m.id) {
+          <option [value]="m.id" [selected]="m.id === movieId()">{{ m.label }}</option>
+        }
+      </select>
+    </cb-select>
+    <div class="sf-two">
+      <cb-select label="Phòng">
+        <select #roomBox cbInput [disabled]="!!busy()" (change)="pickRoom(roomBox.value)">
+          @for (r of roomChoices(); track r.id) {
+            <option [value]="r.id" [selected]="r.id === roomId()">{{ r.label }}</option>
+          }
+        </select>
+      </cb-select>
+      <cb-text-field label="Giờ bắt đầu" [error]="timeError()">
+        <input #timeBox cbInput [mono]="true" type="text" inputmode="numeric" autocomplete="off" maxlength="5" [readOnly]="!!busy()"
+          [value]="timeText()" (input)="typeTime(timeBox.value)" (change)="leaveTime()" />
+      </cb-text-field>
+    </div>
+    @if (endText() || free() !== undefined) {
+      <div class="ad-row sf-end">
+        @if (endText(); as t) {
+          <span class="ad-cap">{{ t }}</span>
+        }
+        @if (free(); as at) {
+          <button type="button" class="ad-link sf-link" [disabled]="!!busy()" (click)="useFree(at)">Dùng {{ at }}</button>
+        } @else if (free() === null) {
+          <span class="ad-cap">Từ giờ này phòng không còn chỗ trống trong ngày.</span>
+        }
+      </div>
+    }
+    <div class="sf-two">
+      <div class="ad-col sf-group">
+        <span class="sf-label">Định dạng</span>
+        <div class="ad-seg" role="group" aria-label="Định dạng">
+          @for (f of formats; track f.value) {
+            <button type="button" [attr.aria-pressed]="format() === f.value" [disabled]="!!busy()" (click)="format.set(f.value)">{{ f.label }}</button>
+          }
+        </div>
+      </div>
+      <div class="ad-col sf-group">
+        <span class="sf-label">Âm thanh</span>
+        <div class="ad-seg" role="group" aria-label="Âm thanh">
+          @for (l of languages; track l.value) {
+            <button type="button" [attr.aria-pressed]="language() === l.value" [disabled]="!!busy()" (click)="language.set(l.value)">{{ l.label }}</button>
+          }
+        </div>
+      </div>
+    </div>
+    <div class="ad-col sf-prices">
+      <div class="ad-col sf-prices__head">
+        <span class="sf-label">Giá vé</span>
+        @if (priceState() === 'error') {
+          <span class="ad-cap sf-bad" role="status">
+            Chưa tải được Bảng giá. Bạn thử lại hoặc nhập tay nhé.
+            <button type="button" class="ad-link sf-link" (click)="loadPrices()">Thử lại</button>
+          </span>
+        } @else {
+          <span class="ad-cap">{{ edit() ? 'Giá riêng của suất này.' : 'Lấy từ Bảng giá ' + cinema().name + ', sửa riêng cho suất này được.' }}</span>
+        }
+      </div>
+      <div class="sf-three">
+        @for (p of priceRows(); track p.type) {
+          <cb-text-field size="sm" [label]="p.label">
+            <input #money cbInput [mono]="true" type="text" inputmode="numeric" autocomplete="off" [readOnly]="!!busy()" [value]="p.text" (input)="typePrice(p.type, money)" />
+            <span cbSuffix>₫</span>
+          </cb-text-field>
+        }
+      </div>
+      @if (unpriced()) {
+        <span class="ad-cap">Loại ghế chưa có giá thì chỉ lưu nháp được.</span>
+      }
+    </div>
+    @if (alert(); as text) {
+      <div class="ad-banner ad-banner--danger" role="alert">
+        <svg cbIcon name="triangle-alert" [size]="20" class="sf-bad"></svg>
+        <span>
+          {{ text }}
+          @if (moved()) {
+            <button type="button" class="ad-link sf-link" (click)="takeNew()">Lấy bản mới</button>
+          }
+        </span>
+      </div>
+    }
+  </form>
+  <ng-container cbActions>
+    <button cbButton type="submit" form="sf-form" [disabled]="!canSave()" [loading]="busy() === 'draft'">Lưu nháp</button>
+    <button cbButton variant="primary" [disabled]="!canOpen()" [loading]="busy() === 'open'" (click)="save(true)">Lưu và mở bán</button>
+  </ng-container>
+</cb-dialog>

@@ -2,8 +2,8 @@
 <div class="gt">
   <header class="gt-head">
     <div class="gt-bar">
-      @if (canSell()) {
-        <a class="gt-back" routerLink="/quay" aria-label="Về Bán tại quầy"><svg cbIcon name="chevron-left" [size]="22"></svg></a>
+      @if (back(); as b) {
+        <a class="gt-back" [routerLink]="b.path" [attr.aria-label]="b.label"><svg cbIcon name="chevron-left" [size]="22"></svg></a>
       } @else {
         <button type="button" class="gt-back" aria-label="Đăng xuất" [disabled]="loggingOut()" (click)="logout()"><svg cbIcon name="log-out" [size]="20"></svg></button>
       }

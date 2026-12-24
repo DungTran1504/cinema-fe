@@ -16,7 +16,8 @@ let uid = 0;
   template: `
     @if (open()) {
       <div class="cb-layer cb-dialog-layer" [class.cb-layer--contained]="contained()">
-        <div class="cb-scrim" (click)="dismissible() && dismiss.emit()" aria-hidden="true"></div>
+        <!-- detail > 1: cú thứ hai của lần bấm đúp nút mở. -->
+        <div class="cb-scrim" (click)="$event.detail < 2 && dismissible() && backdropDismiss() && dismiss.emit()" aria-hidden="true"></div>
         <div cbModal [cbModalContained]="contained()" [cbModalDismissible]="dismissible()" (cbModalDismiss)="dismiss.emit()"
           class="cb-dialog" [class]="'cb-dialog--' + tone()" [attr.role]="role()" aria-modal="true"
           [attr.aria-labelledby]="id + '-t'" [attr.aria-describedby]="description() ? id + '-d' : null">
@@ -46,6 +47,8 @@ export class DialogComponent {
   readonly title = input.required<string>();
   readonly description = input<string>();
   readonly dismissible = input(true);
+  /** false: bấm nền không đóng (hộp có ô đang điền); Esc và nút đóng vẫn đóng. */
+  readonly backdropDismiss = input(true);
   readonly contained = input(false);
   readonly dismiss = output<void>();
 
@@ -53,7 +56,8 @@ export class DialogComponent {
   protected readonly actions = contentChild(ActionsSlotDirective);
   protected readonly role = computed(() => (this.tone() === 'danger' || this.tone() === 'warning' ? 'alertdialog' : 'dialog'));
   protected readonly toneIcon = computed(() => TONE_ICON[this.tone()]);
-  protected readonly hasBody = signal(false);
+  // Hiện sẵn, để ô data-autofocus trong thân nhận được focus ngay khi mở.
+  protected readonly hasBody = signal(true);
   private readonly body = viewChild<ElementRef<HTMLElement>>('body');
 
   constructor() {

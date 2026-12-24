@@ -763,7 +763,7 @@ describe('GatePage: vào và rời trang', () => {
   it('người soát vé không có link quầy', async () => {
     const { $, ctrl, button, click, router, session, boot } = await setup();
     await boot();
-    expect($('a[href="/quay"]')).toBeNull();
+    expect($('.gt-bar a')).toBeNull();
     expect(button('Đăng xuất')).toBeDefined();
     await click('Đăng xuất');
     ctrl.expectOne(`${AUTH}/logout`);
@@ -771,12 +771,16 @@ describe('GatePage: vào và rời trang', () => {
     expect(router.url).toBe('/dang-nhap');
   });
 
-  it('người bán được vé có link về quầy, không có nút Đăng xuất', async () => {
-    for (const roles of [['CINEMA_MANAGER'], ['TENANT_OWNER'], ['TICKET_CHECKER', 'CASHIER']] as StaffUser['roles'][]) {
-      const { $, button, goto } = await setup({ user: { roles } });
+  it('nút lùi theo vai trò: quản lý về trang quản trị, thu ngân kiêm soát vé về quầy; không có nút Đăng xuất', async () => {
+    const cases: [StaffUser['roles'], string, string][] = [
+      [['TENANT_OWNER'], 'Về trang quản trị', '/tong-quan'],
+      [['CINEMA_MANAGER', 'CASHIER'], 'Về trang quản trị', '/tong-quan'],
+      [['TICKET_CHECKER', 'CASHIER'], 'Về Bán tại quầy', '/quay'],
+    ];
+    for (const [roles, label, path] of cases) {
+      const { $$, button, goto } = await setup({ user: { roles } });
       await goto();
-      expect($('.gt-bar a')!.getAttribute('aria-label')).toBe('Về Bán tại quầy');
-      expect($('.gt-bar a')!.getAttribute('href')).toBe('/quay');
+      expect($$('.gt-bar a').map((a) => [a.getAttribute('aria-label'), a.getAttribute('href')])).toEqual([[label, path]]);
       expect(button('Đăng xuất')).toBeUndefined();
       TestBed.resetTestingModule();
     }

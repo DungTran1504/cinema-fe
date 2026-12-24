@@ -4,6 +4,8 @@ import { ActionsSlotDirective, ButtonComponent, ErrorStateComponent } from '@cin
 import { SessionStore } from '../../core/session.store';
 import { homeOf, internalPath } from '../../core/staff.guard';
 
+const HOME_LABELS: Record<string, string> = { '/tong-quan': 'Về Tổng quan', '/quay': 'Về Bán tại quầy', '/soat-ve': 'Về Soát vé' };
+
 /** Trang thay thế khi staffGuard chặn: mất mạng hoặc sai vai trò. */
 @Component({
   selector: 'app-blocked-page',
@@ -14,7 +16,7 @@ import { homeOf, internalPath } from '../../core/staff.guard';
       <cb-error-state kind="offline" [showRetry]="true" (retry)="retry()" />
     } @else {
       <cb-error-state kind="forbidden">
-        <a cbActions cbButton icon="arrow-left" [routerLink]="home()">{{ home() === '/soat-ve' ? 'Về Soát vé' : 'Về Bán tại quầy' }}</a>
+        <a cbActions cbButton icon="arrow-left" [routerLink]="home()">{{ homeLabel() }}</a>
       </cb-error-state>
     }
   `,
@@ -26,6 +28,7 @@ export class BlockedPage {
   private readonly session = inject(SessionStore);
   private readonly router = inject(Router);
   protected readonly home = computed(() => homeOf(this.session.user()?.roles ?? []));
+  protected readonly homeLabel = computed(() => HOME_LABELS[this.home()]);
 
   protected retry(): void {
     void this.router.navigateByUrl(internalPath(this.tiep()) ?? '/', { replaceUrl: true });

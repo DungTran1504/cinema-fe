@@ -11,7 +11,8 @@ import { ModalDirective } from './modal';
   template: `
     @if (open()) {
       <div class="cb-layer cb-drawer-layer" [class.cb-layer--contained]="contained()">
-        <div class="cb-scrim" (click)="dismiss.emit()" aria-hidden="true"></div>
+        <!-- detail > 1: cú thứ hai của lần bấm đúp nút mở. -->
+        <div class="cb-scrim" (click)="$event.detail < 2 && dismiss.emit()" aria-hidden="true"></div>
         <aside cbModal [cbModalContained]="contained()" (cbModalDismiss)="dismiss.emit()"
           role="dialog" aria-modal="true" [attr.aria-label]="title()" class="cb-drawer" [style.width]="width() ?? null">
           <div class="cb-drawer__head">

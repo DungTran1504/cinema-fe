@@ -1,6 +1,6 @@
 import { afterNextRender, ChangeDetectionStrategy, Component, computed, DestroyRef, effect, ElementRef, inject, Injector, input, linkedSignal, signal, untracked, viewChild } from '@angular/core';
 import { ActivatedRoute, Router, RouterLink } from '@angular/router';
-import { Availability, BookingApi, CounterMethod, createLoader, LoadState, OrderView, SeatMapSnapshot, ServerClock, StaffRole } from '@cinema/api-client';
+import { Availability, BookingApi, CounterMethod, createLoader, LoadState, OrderView, SeatMapSnapshot, ServerClock } from '@cinema/api-client';
 import { SeatFeed, SeatsLive, SeatSocket } from '@cinema/realtime';
 import {
   HoldTimerComponent,
@@ -40,12 +40,13 @@ import {
 import { firstValueFrom } from 'rxjs';
 import { RapStore } from '../../core/rap.store';
 import { SessionStore } from '../../core/session.store';
-import { CHECKERS } from '../../core/staff.guard';
+import { CHECKERS, hasRole, MANAGERS, roleName } from '../../core/staff.guard';
 import { DayShow, DayShowsLoader } from '../../shared/day-shows';
+import { moneyText, typeMoney } from '../../shared/money';
 import { pollWhileVisible } from '../../shared/poll';
 import { CounterCart } from './counter-cart';
 import { DONE_GUARD_MS, enterAction, enterTarget } from './pos-keys';
-import { changeOf, COUNTER_MAX_SEATS, parseMoney, PosShow, posShows, printTickets, QUICK, UNSURE_TEXT, withNote } from './pos.model';
+import { changeOf, COUNTER_MAX_SEATS, PosShow, posShows, printTickets, QUICK, UNSURE_TEXT, withNote } from './pos.model';
 import { PrintService } from './print.service';
 
 const MINUTE = 60_000;
@@ -60,12 +61,6 @@ const MAP_MIN = 320;
 const NAV_KEYS = ['Tab', 'ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight', 'Home', 'End'];
 /** Bản xem trước chỉ đủ chỗ cho hai vé. */
 const PREVIEW = 2;
-
-const ROLE_NAMES: [StaffRole, string][] = [
-  ['TENANT_OWNER', 'Chủ rạp'],
-  ['CINEMA_MANAGER', 'Quản lý cụm'],
-  ['CASHIER', 'Thu ngân'],
-];
 
 interface Occupancy {
   sold: number;
@@ -141,8 +136,9 @@ export class PosPage {
   private readonly user = this.session.user;
   protected readonly userName = computed(() => this.user()?.name ?? '');
   protected readonly avatar = computed(() => initials(this.userName()));
-  protected readonly roleName = computed(() => ROLE_NAMES.find(([r]) => this.user()?.roles.includes(r))?.[1] ?? '');
-  protected readonly canCheck = computed(() => !!this.user()?.roles.some((r) => CHECKERS.includes(r)));
+  protected readonly roleName = computed(() => roleName(this.user()?.roles ?? []));
+  protected readonly canManage = computed(() => hasRole(this.user()?.roles, MANAGERS));
+  protected readonly canCheck = computed(() => hasRole(this.user()?.roles, CHECKERS));
   protected readonly loggingOut = signal(false);
 
   /** Giờ server, chẵn phút. */
@@ -266,10 +262,7 @@ export class PosPage {
   protected readonly unsureText = UNSURE_TEXT;
   protected readonly method = signal<CounterMethod>('CASH');
   protected readonly given = signal<number | null>(null);
-  protected readonly givenText = computed(() => {
-    const given = this.given();
-    return given === null ? '' : formatVND(given, { unit: false });
-  });
+  protected readonly givenText = computed(() => moneyText(this.given()));
   protected readonly change = computed(() => changeOf(this.given(), this.total()));
   protected readonly payable = computed(
     () => !!this.lines().length && !this.cart.confirming() && (this.method() === 'CARD' || this.cart.unsure() || this.change().ok),
@@ -435,15 +428,8 @@ export class PosPage {
     if (id) void this.seatsL.run(() => firstValueFrom(this.booking.seats(id)));
   }
 
-  /** Viết lại số có dấu chấm mà giữ con trỏ đứng trước đúng các chữ số cũ. */
   protected typeGiven(el: HTMLInputElement): void {
-    let after = el.value.slice(el.selectionEnd ?? el.value.length).replace(/\D/g, '').length;
-    this.given.set(parseMoney(el.value));
-    const text = this.givenText();
-    let at = text.length;
-    while (at > 0 && (after > 0 || text[at - 1] === '.')) if (text[--at] !== '.') after--;
-    el.value = text;
-    el.setSelectionRange(at, at);
+    this.given.set(typeMoney(el));
   }
 
   protected async confirm(): Promise<void> {

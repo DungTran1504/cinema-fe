@@ -5,6 +5,7 @@ import { AuthApi } from './auth.api';
 import { CheckinApi } from './checkin.api';
 import { CounterApi } from './counter.api';
 import { ApiError, mapApiError, networkError } from './errors';
+import { ReportApi } from './report.api';
 import { StaffApi } from './staff.api';
 import { AUTH_SESSION, staffAuthInterceptor } from './staff-auth';
 
@@ -25,6 +26,7 @@ function setup(token: string | null = 't1') {
     staff: TestBed.inject(StaffApi),
     counter: TestBed.inject(CounterApi),
     checkin: TestBed.inject(CheckinApi),
+    report: TestBed.inject(ReportApi),
   };
 }
 
@@ -149,6 +151,97 @@ describe('API cho nhân viên', () => {
     staff.showtimes({ cinemaId: 'c1', date: '2026-12-22' }).subscribe();
     const s = ctrl.expectOne((r) => r.url === '/api/v1/core/admin/showtimes');
     expect(s.request.urlWithParams).toContain('cinemaId=c1&date=2026-12-22');
+    staff.rooms('c/1').subscribe();
+    ctrl.expectOne('/api/v1/core/admin/cinemas/c%2F1/rooms');
+  });
+
+  it('mở bán, chép lịch: đúng đường dẫn và thân', () => {
+    const { staff, ctrl } = setup();
+    const got: unknown[] = [];
+    staff.openShowtimes(['s1', 's2']).subscribe((v) => got.push(v));
+    const o = ctrl.expectOne('/api/v1/core/admin/showtimes/open');
+    expect([o.request.method, o.request.body]).toEqual(['POST', { ids: ['s1', 's2'] }]);
+    const opened = [{ id: 's1', ok: true, code: null }, { id: 's2', ok: false, code: 'PRICE_MISSING' }];
+    o.flush(opened);
+    staff.copyShowtimes({ cinemaId: 'c1', fromDate: '2026-12-24', toDate: '2026-12-25' }).subscribe((v) => got.push(v));
+    const c = ctrl.expectOne('/api/v1/core/admin/showtimes/copy');
+    expect([c.request.method, c.request.body]).toEqual(['POST', { cinemaId: 'c1', fromDate: '2026-12-24', toDate: '2026-12-25' }]);
+    const copied = [{ sourceId: 's1', newId: 'n1', code: null }];
+    c.flush(copied);
+    expect(got).toEqual([opened, copied]);
+  });
+
+  it('mở bán treo quá 60 giây, chép quá 15 giây thành NETWORK', () => {
+    vi.useFakeTimers();
+    const { staff, ctrl } = setup();
+    const codes: string[] = [];
+    staff.openShowtimes(['s1']).subscribe({ error: (e: ApiError) => codes.push(`mở ${e.code}`) });
+    staff.copyShowtimes({ cinemaId: 'c1', fromDate: '2026-12-24', toDate: '2026-12-25' }).subscribe({ error: (e: ApiError) => codes.push(`chép ${e.code}`) });
+    const [o, c] = ['open', 'copy'].map((x) => ctrl.expectOne(`/api/v1/core/admin/showtimes/${x}`));
+    vi.advanceTimersByTime(14_999);
+    expect(codes).toEqual([]);
+    vi.advanceTimersByTime(1);
+    expect([codes, c.cancelled]).toEqual([['chép NETWORK'], true]);
+    vi.advanceTimersByTime(44_999);
+    expect(codes).toHaveLength(1);
+    vi.advanceTimersByTime(1);
+    expect([codes[1], o.cancelled]).toEqual(['mở NETWORK', true]);
+  });
+
+  it('bảng giá, tạo, sửa, hủy suất: đúng đường dẫn và thân', () => {
+    const { staff, ctrl } = setup();
+    const got: unknown[] = [];
+    const keep = (v: unknown) => got.push(v);
+    const input = { roomId: 'r1', movieId: 'm1', startsAt: '2026-12-25T15:00:00.000Z', format: '2D', language: 'SUB', prices: { NORMAL: 75_000 } } as const;
+    staff.prices('c/1').subscribe(keep);
+    const p = ctrl.expectOne('/api/v1/core/admin/cinemas/c%2F1/prices');
+    expect(p.request.method).toBe('GET');
+    p.flush({ NORMAL: 75_000, VIP: 95_000, COUPLE: 0 });
+    staff.createShowtime(input).subscribe(keep);
+    const c = ctrl.expectOne('/api/v1/core/admin/showtimes');
+    expect([c.request.method, c.request.body]).toEqual(['POST', input]);
+    c.flush({ id: 's1' });
+    staff.updateShowtime('s/1', input).subscribe(keep);
+    const u = ctrl.expectOne('/api/v1/core/admin/showtimes/s%2F1');
+    expect([u.request.method, u.request.body]).toEqual(['PUT', input]);
+    u.flush({ id: 's/1' });
+    staff.cancelShowtime('s/1').subscribe(keep);
+    const x = ctrl.expectOne('/api/v1/core/admin/showtimes/s%2F1/cancel');
+    expect(x.request.method).toBe('POST');
+    x.flush({ id: 's/1', status: 'CANCELLED' });
+    expect(got).toEqual([{ NORMAL: 75_000, VIP: 95_000, COUPLE: 0 }, { id: 's1' }, { id: 's/1' }, { id: 's/1', status: 'CANCELLED' }]);
+  });
+
+  it('bảng giá, tạo, sửa, hủy suất treo quá 15 giây thành NETWORK', () => {
+    vi.useFakeTimers();
+    const { staff, ctrl } = setup();
+    const input = { roomId: 'r1', movieId: 'm1', startsAt: '2026-12-25T15:00:00.000Z', format: '2D', language: 'SUB', prices: {} } as const;
+    const codes: string[] = [];
+    const error = (e: ApiError) => codes.push(e.code);
+    staff.prices('c1').subscribe({ error });
+    staff.createShowtime(input).subscribe({ error });
+    staff.updateShowtime('s1', input).subscribe({ error });
+    staff.cancelShowtime('s1').subscribe({ error });
+    const all = ctrl.match(() => true);
+    vi.advanceTimersByTime(14_999);
+    expect(codes).toEqual([]);
+    vi.advanceTimersByTime(1);
+    expect([codes, all.map((r) => r.cancelled)]).toEqual([Array(4).fill('NETWORK'), Array(4).fill(true)]);
+  });
+
+  it('báo cáo ngày và doanh thu 7 ngày; lỗi thành ApiError', () => {
+    const { report, ctrl } = setup();
+    let err: unknown;
+    report.summary('c1', '2026-12-22').subscribe({ error: (e) => (err = e) });
+    const s = ctrl.expectOne((r) => r.url === '/api/v1/booking/admin/reports/summary');
+    expect([s.request.method, s.request.params.get('cinemaId'), s.request.params.get('date')]).toEqual(['GET', 'c1', '2026-12-22']);
+    s.flush({ code: 'FORBIDDEN', message: 'Không có quyền ở cụm rạp này', details: {} }, { status: 403, statusText: 'Forbidden' });
+    expect(err).toBeInstanceOf(ApiError);
+    report.revenue7d('c1').subscribe({ error: (e) => (err = e) });
+    const w = ctrl.expectOne((r) => r.url === '/api/v1/booking/admin/reports/revenue-7d');
+    expect(w.request.urlWithParams).toBe('/api/v1/booking/admin/reports/revenue-7d?cinemaId=c1');
+    w.error(new ProgressEvent('error'));
+    expect((err as ApiError).code).toBe('NETWORK');
   });
 
   it('giữ ghế quầy không có X-Hold-Token', () => {
@@ -158,8 +251,8 @@ describe('API cho nhân viên', () => {
       expect(r.request.headers.has('X-Hold-Token')).toBe(false);
       return r.request;
     };
-    counter.createHold('s1', ['x']).subscribe();
-    expect(check('POST', '/api/v1/booking/holds').body).toEqual({ showtimeId: 's1', seatIds: ['x'] });
+    counter.createHold('s1', ['x'], 'h1').subscribe();
+    expect(check('POST', '/api/v1/booking/holds').body).toEqual({ showtimeId: 's1', seatIds: ['x'], holdId: 'h1' });
     counter.addSeats('h/1', ['y']).subscribe();
     expect(check('POST', '/api/v1/booking/holds/h%2F1/seats').body).toEqual({ seatIds: ['y'] });
     counter.removeSeat('h1', '../y').subscribe();
@@ -174,7 +267,7 @@ describe('API cho nhân viên', () => {
     vi.useFakeTimers();
     const { counter, ctrl } = setup();
     let err: unknown;
-    counter.createHold('s1', ['x']).subscribe({ error: (e) => (err = e) });
+    counter.createHold('s1', ['x'], 'h1').subscribe({ error: (e) => (err = e) });
     ctrl.expectOne('/api/v1/booking/holds');
     vi.advanceTimersByTime(14_999);
     expect(err).toBeUndefined();

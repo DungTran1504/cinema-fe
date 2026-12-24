@@ -1,9 +1,11 @@
 import {
   formatClock,
+  formatCompactVND,
   formatDateKey,
   formatDayLabel,
   formatDuration,
   formatLabel,
+  formatLongDate,
   formatTime,
   formatVND,
   nextDays,
@@ -119,4 +121,20 @@ describe('ticketDate', () => {
     expect(ticketDate('2026-12-12T12:30:00Z')).toBe('T7 · 12/12/2026');
     expect(ticketDate('2026-12-12T17:15:00Z')).toBe('CN · 13/12/2026');
   });
+});
+
+describe('formatCompactVND', () => {
+  it('rút gọn theo tỷ, triệu, nghìn; tối đa một số lẻ', () => {
+    expect([40_000_000, 1_250_000_000, 500_000, 0].map(formatCompactVND)).toEqual(['40 tr', '1,3 tỷ', '500 N', '0']);
+    expect([2_500_000, 999].map(formatCompactVND)).toEqual(['2,5 tr', '999']);
+  });
+});
+
+describe('formatLongDate', () => {
+  it('thứ viết đủ, theo giờ VN', () => {
+    expect(formatLongDate(new Date('2026-12-12T12:30:00Z'))).toBe('Thứ Bảy, 12/12/2026');
+    expect(formatLongDate(new Date('2026-12-12T17:30:00Z'))).toBe('Chủ Nhật, 13/12/2026');
+    expect(formatLongDate(new Date('2026-12-07T03:00:00Z'))).toBe('Thứ Hai, 07/12/2026');
+  });
+  it('ngày hỏng thì rỗng', () => expect(formatLongDate(new Date(NaN))).toBe(''));
 });

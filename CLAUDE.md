@@ -23,12 +23,30 @@ Node **20.19.0** (`.nvmrc`). Luôn gọi CLI bằng `npx ng` (bản trong `node_
 
 - booking-web **phải** chạy cổng 4200: backend chỉ nhận `returnUrl` trỏ về `http://localhost:4200/` hoặc `http://{slug}.localhost:4200/`.
 - Mở trang của một rạp bằng tên miền con: `http://may-xanh.localhost:4200` (trình duyệt tự hiểu `*.localhost` là máy mình).
-- cinema-admin (`http://localhost:4201`): `/dang-nhap`, `/quay` (`?suat=<id suất>`; chủ rạp, quản lý cụm, thu ngân), `/soat-ve` (chủ rạp, quản lý cụm, soát vé). Rạp lấy theo tài khoản, không theo tên miền con.
+- cinema-admin (`http://localhost:4201`): rạp lấy theo tài khoản, không theo tên miền con. Đăng nhập (`/dang-nhap`) xong vào màn theo vai trò: chủ rạp và quản lý cụm vào `/tong-quan`, thu ngân vào `/quay`, soát vé vào `/soat-ve`.
+
+  | Route | Vai trò | Ghi chú |
+  |---|---|---|
+  | `/tong-quan` | chủ rạp, quản lý cụm | trong khung quản trị, tự hỏi lại mỗi 15 giây |
+  | `/lich-chieu` | chủ rạp, quản lý cụm | trong khung; `?ngay=YYYY-MM-DD`, bỏ trống là hôm nay theo giờ VN |
+  | `/quay` | chủ rạp, quản lý cụm, thu ngân | toàn màn; `?suat=<id suất>` |
+  | `/soat-ve` | chủ rạp, quản lý cụm, soát vé | toàn màn |
+
+  - Màn mới trong khung: thêm route con ở `app.routes.ts` kèm `data.roles`, một dòng ở `shell/nav.ts`; tải dữ liệu bằng `LiveData` (`shared/live-data.ts`).
   - Tài khoản mẫu: `chu-rap@`, `quan-ly@`, `thu-ngan@`, `soat-ve@` + `may-xanh.example.com` hoặc `hai-dang.example.com`; mật khẩu là `SEED_STAFF_PASSWORD` trong `scripts/seed-dev.example.env`. Sai 5 lần trong 15 phút thì bị khoá.
   - In vé: thu tiền xong tự mở hộp thoại in, khổ giấy 80 mm do trang tự đặt. Chạy Chrome với `--kiosk-printing` để in thẳng, không hỏi.
   - Camera ở `/soat-ve` chỉ mở được trên `localhost` hoặc HTTPS; không có camera thì bấm `Nhập mã tay`.
 - `proxy.conf.json` chuyển `/api/v1/core` → 18081, `/api/v1/booking` → 18082, `/ws` → 18083 (Docker Compose của `cinema-be`). Mở Docker Desktop phải hỏi người dùng trước.
 - Bật backend: trong `../cinema-be` chạy `export JAVA_HOME=$(/usr/libexec/java_home -v 21) && ./mvnw -q -DskipTests package jib:dockerBuild && docker compose --profile apps up -d`, chờ `curl -s localhost:1808{1,2,3}/actuator/health/readiness` đều `UP`, rồi `npm run seed:dev`. Mật khẩu dev ở `scripts/seed-dev.example.env`.
+
+## Kiểm trên trình duyệt
+
+Playwright MCP hay không kết nối được; viết script Node ngoài repo dùng `playwright-core` (có trong cache `~/.npm/_npx/*/node_modules/`, không thêm vào `package.json`):
+
+- `chromium.launch({ channel: 'chrome', headless: true })`, mỗi vai trò một `browser.newContext()` (phiên đăng nhập tách nhau, không để lại hồ sơ Chrome).
+- Mật khẩu đọc từ `scripts/seed-dev.example.env`, không in ra log hay ảnh.
+- Mất mạng: `context.setOffline(true)`; mất phản hồi sau khi server đã làm: `page.route(url, async (r) => { await r.fetch(); await r.abort(); })`; múi giờ khác: `timezoneId`.
+- Test (JIT) không bắt được lỗi template khi build: chạy thêm `npx ng build <app> --configuration development`.
 
 ## Cấu trúc
 
@@ -60,7 +78,7 @@ Nguồn sự thật về giao diện: `docs/design/` (bàn giao từ Claude Desi
 - Màu, chữ, khoảng cách, bo góc, đổ bóng, thời lượng hiệu ứng: **chỉ dùng biến CSS** trong `docs/design/tokens/tokens.css` (`var(--surface)`, `var(--space-4)`, `var(--duration-seat)`…). Không viết mã màu hay px rời rạc cho những thứ đã có token.
 - Theme bằng `data-theme` (`dark` cho booking-web, `light` cho quản trị). Màu từng rạp: `applyBrand(color)` khi tải cấu hình rạp, không hardcode màu thương hiệu.
 - Component dùng chung nằm trong lib `ui` và lib `seat-map`, selector `cb-*`, giữ DOM + class `cb-*` như `docs/design/reference/react/*.jsx`, CSS từ `reference/react/bundle.css`. Không nhúng React.
-- Mỗi màn có ảnh và nguồn trong `docs/design/screens/` (xem `SCREENS.md`); làm xong phải so với ảnh ở đúng kích thước khung (điện thoại 390×844, máy tính 1440×900, quầy 1366×768 và 1920×1080) bằng Playwright MCP.
+- Mỗi màn có ảnh và nguồn trong `docs/design/screens/` (xem `SCREENS.md`); làm xong phải so với ảnh ở đúng kích thước khung (điện thoại 390×844, máy tính 1440×900, quầy 1366×768 và 1920×1080).
 - Hành vi realtime, đếm ngược, phóng sơ đồ ghế, quầy, soát vé: theo `docs/design/INTERACTIONS.md`.
 - Tiếng Việt, xưng “bạn”; tiền `75.000 ₫`, giờ `19:30`, ngày `T7 · 12/12`. Dùng pipe `vnd`, `duration`, `dayLabel`, `clock`.
 - Truy cập: điều khiển thật (`button`, `a`, `input` + `label`), focus thấy rõ (`--focus-ring`), vùng chạm ≥ 44px trên điện thoại, không phân biệt trạng thái chỉ bằng màu, tôn trọng `prefers-reduced-motion`.

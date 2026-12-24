@@ -2,9 +2,10 @@ import { OrderView } from '@cinema/api-client';
 import { formatLabel, formatTime, PrintTicket, ticketDate, toRating } from '@cinema/ui';
 import { DayShow, dayNote } from '../../shared/day-shows';
 
+export { parseMoney } from '../../shared/money';
+
 const MINUTE = 60_000;
 const SOON_MINUTES = 60;
-const MAX_MONEY_DIGITS = 9;
 
 /** Mức của backend cho mỗi lượt giữ ở quầy. */
 export const COUNTER_MAX_SEATS = 20;
@@ -47,12 +48,6 @@ function matchesTime(time: string, q: string): boolean {
   const split = /^(\d{1,2})[:h](\d{0,2})$/.exec(q);
   if (split) return +split[1] === +h && m.startsWith(split[2]);
   return /^\d{1,4}$/.test(q) && [h + m, `${+h}${m}`].some((t) => t.startsWith(q));
-}
-
-/** Số tiền gõ vào, đơn vị đồng; trống ⇒ null. */
-export function parseMoney(text: string): number | null {
-  const digits = text.replace(/\D/g, '').slice(0, MAX_MONEY_DIGITS);
-  return digits ? Number(digits) : null;
 }
 
 export function changeOf(given: number | null, total: number): { ok: boolean; label: 'Tiền thối' | 'Còn thiếu'; amount: number } {

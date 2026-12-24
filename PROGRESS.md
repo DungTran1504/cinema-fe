@@ -255,22 +255,116 @@
     - Đổi cụm đúng lúc đang kiểm vé có thể báo `Vé này vừa quét xong` dù chưa có kết quả.
     - Nhiều yêu cầu cùng bị 401 mà về lệch nhau thì làm mới token thừa.
     - Bán xong khi đang mất kết nối trực tiếp thì ghế vừa bán hiện `Quầy khác giữ` tới khi nối lại.
-  - Cần đổi `cinema-be` mới hết: mất phản hồi khi làm mới token (vd. F5 hai lần liền) thì phải đăng nhập lại; mất phản hồi khi vừa tạo lượt giữ ở quầy thì ghế bị giữ tới hết hạn 10 phút.
+  - Hai lỗi treo cần đổi `cinema-be`, đã sửa ở bước 6a:
+    - ~~Mất phản hồi khi làm mới token (vd. F5 hai lần liền) thì phải đăng nhập lại.~~ Token vừa xoay dùng lại được trong 20 giây (cinema-be `8e23e55`), trang tự gửi lại một lần (`bb9d871`).
+    - ~~Mất phản hồi khi vừa tạo lượt giữ ở quầy thì ghế bị giữ tới hết hạn 10 phút.~~ Quầy gửi sẵn mã lượt giữ rồi hỏi lại đúng mã đó (cinema-be `44c0aee`, `bb9d871`).
 
 ## Bước 6 — cinema-admin (1440)
-- [ ] Khung chung: thanh bên theo vai trò, thanh trên
+- [x] Khung chung: thanh bên theo vai trò, thanh trên
+  - `/tong-quan`, `/lich-chieu` nằm trong khung (chủ rạp, quản lý cụm); `/quay`, `/soat-ve` vẫn toàn màn và có nút `Về trang quản trị`.
+  - Khác nguồn `d4-Nav`, `d4-Top`:
+    - Menu chỉ có 4 mục đã có màn: Tổng quan, Lịch chiếu, Bán tại quầy, Soát vé. 6 mục còn lại và số đếm ở Đơn hàng thêm khi có màn (6b, 6c).
+    - Bỏ ô tìm nhanh, chuông thông báo, `Tất cả cụm rạp`; ô chọn cụm chỉ hiện khi có từ 2 cụm.
+    - Thêm link `Bỏ qua menu` (chỉ thấy khi Tab tới) và menu tài khoản có `Đăng xuất` (nguồn chỉ vẽ mũi tên). Thanh bên đứng yên khi cuộn trang dài.
+  - Không tải được mã của màn (rớt mạng khi bấm sang màn chưa mở lần nào, hoặc rạp vừa lên bản mới): đang ở một màn thì ở lại và có thông báo; mới mở trang hoặc vừa đăng nhập thì hiện trang mất mạng có `Thử lại`. Chữ thông báo tự đặt.
+  - Dùng chung cho các trang trong khung: `LiveData` (tự hỏi lại theo nhịp, giữ số cũ khi lỗi, 3 lần lỗi liền hoặc máy báo rớt mạng thì coi là mất mạng, server treo quá 15 giây tính là lỗi) và dải `Mất kết nối mạng.`.
+  - Kiểm bằng `playwright-core` trên backend thật:
+    - 1440×900 so với `tong-quan.png`: vị trí logo, menu, chân thanh bên, ô cụm, ngày, tài khoản khớp. 1024, 1366, 1440 không tràn ngang.
+    - Mây Xanh `--brand` `#2073df`, Hải Đăng `#d93b0c`; mục đang mở 4,73:1 ở cả hai, thấp nhất cả khung 4,58:1 (chữ trong ô logo).
+    - Tab: Bỏ qua menu → 4 mục → cụm → tài khoản, đều có vòng focus. Menu tài khoản: Esc và bấm chỗ trống đóng rồi trả focus; sang ô khác hoặc Quay lại thì đóng.
+    - Quản lý đang giữ ghế ở quầy bấm về trang quản trị ⇒ lượt giữ được nhả. Thu ngân, soát vé mở `/lich-chieu` ⇒ trang không có quyền, nút về đúng màn của mình.
+    - `LiveData` và dải mất mạng thử qua một trang tạm đọc báo cáo thật (đã gỡ): rớt mạng, server trả 503, đổi cụm khi mạng chậm, hết phiên rồi đăng nhập lại; dải khớp `trang-thai.mat-mang.png`.
+  - Chưa kiểm Safari, Firefox, trình đọc màn hình.
 - [x] Đăng nhập
   - Làm sớm ở bước 5 vì Quầy và Soát vé cần tài khoản nhân viên. Đi kèm: phiên tự làm mới token, chặn trang theo vai trò, trang mất mạng / không có quyền, hộp thoại hết phiên.
   - Khác nguồn `.dc.html`: bỏ `Quên mật khẩu?` (chưa có API, chưa có email); tên màn trong danh sách vai trò là chữ, không phải link; dưới 960px ẩn cột trái. Thêm dải báo lỗi phía trên ô Email (sai mật khẩu, bị khoá, mất mạng) vì nguồn không có.
-  - Chủ rạp và quản lý cụm tạm vào `/quay` tới khi có Tổng quan. Đổi mật khẩu tạm để bước 6.
+  - Chủ rạp và quản lý cụm vào `/tong-quan` (từ bước 6a). Đổi mật khẩu tạm để bước 6c.
   - Kiểm bằng Playwright trên backend thật:
     - 1440×900 so với `dang-nhap.png`: vị trí tiêu đề, ô, nút, hộp vai trò và hình ghế khớp. 1366×768 không cuộn; 320, 390, 959, 960px không tràn ngang.
     - Hộp thoại so với `trang-thai.het-phien.png` (chỉ hộp thoại): khớp; Esc và bấm nền không đóng; đăng nhập lại về đúng `/quay?suat=…`.
     - Hai tab làm mới token cùng lúc 10 lượt: 20 lần gọi, không lần nào bị từ chối. Đăng xuất giữa lúc đang làm mới: không vào lại, token về muộn bị thu hồi.
     - Tương phản 17 phần tử chữ (thấp nhất 4,52:1), form khi báo lỗi và hộp thoại (4,59:1) đều đạt AA. Tab: Email → Mật khẩu → hiện mật khẩu → ghi nhớ → Đăng nhập, đều có vòng focus.
-  - Còn lại: tải lại trang đúng lúc đang làm mới token (vd. bấm F5 hai lần liền) thì phải đăng nhập lại, vì backend huỷ token cũ ngay khi cấp token mới; đăng nhập xong vẫn về đúng trang. Muốn hết phải cho token cũ thêm vài giây ở `cinema-be`.
-- [ ] Tổng quan
-- [ ] Lịch chiếu (+ tạo suất, trùng giờ, mở bán hàng loạt)
+  - ~~Còn lại: tải lại trang đúng lúc đang làm mới token (vd. bấm F5 hai lần liền) thì phải đăng nhập lại.~~ Đã sửa ở bước 6a (cinema-be `8e23e55`, `bb9d871`).
+- [x] Tổng quan
+  - Tự hỏi lại mỗi 15 giây (`summary` + `revenue-7d`); suất ngày mai và phòng chỉ hỏi khi mở trang, đổi cụm, sang ngày, hoặc hiện lại tab. Qua 0 giờ tự sang ngày mới.
+  - Cách tính: doanh thu và vé theo ngày trả tiền; lấp đầy = ghế đã bán / ghế bán được của các suất trong ngày; so với cùng thứ tuần trước tới cùng giờ. Cột Doanh thu trong bảng là của cả suất nên cộng lại không bằng thẻ Doanh thu.
+  - Khác nguồn `d4-Overview`, `d5-State`:
+    - Chưa có link `Xem` (đơn không giữ được ghế) và `Sửa` (ghế hỏng), chờ màn Đơn hàng (6c) và Trình vẽ (6b).
+    - `Xuất báo cáo` tải CSV của số đang hiện, tạo ngay trên trình duyệt.
+    - Phân loại tuổi trong bảng không có chú giải khi rê chuột: khung cuộn của bảng cắt mất ở dòng đầu, và mỗi dòng thêm một lần Tab.
+    - Khi đang kết nối lại vẫn giữ giờ cập nhật và nút `Xuất báo cáo` ở đầu trang.
+    - Chữ tự đặt: `Giờ này tuần trước chưa có doanh thu`, `ngang T7 tuần trước` (chênh dưới 0,5%), `Đang hoàn … cho khách`, `… và 2 đơn khác`, `Không có việc nào cần xử lý`, `Chưa kiểm được suất ngày mai và ghế hỏng, đang thử lại`, `Hôm nay chưa có suất nào mở bán`, `Đang tải số liệu hôm nay…`.
+    - Dưới 1200px thẻ số xếp 2 cột, biểu đồ và Cần chú ý xếp dọc; dưới 1366px ô bảng hẹp lề hơn.
+  - Suất mở bán trước cinema-be 4b không có định dạng, phân loại tuổi: hiện `—`, không có nhãn tuổi.
+  - Kiểm bằng `playwright-core`:
+    - Backend thật: bốn thẻ và cột hôm nay khớp API ở cả hai cụm; bán một vé quầy qua API thì sau 13,7 giây doanh thu, vé, thanh lấp đầy, cột hôm nay cùng đổi, bảng không nháy; rớt mạng, có mạng lại, đổi cụm, quản lý cụm, Hải Đăng; CSV có BOM, đúng dấu tiếng Việt.
+    - Số liệu của bản mẫu (giả bằng route) ở 1440×1240: vị trí, khoảng cách, chữ khớp `tong-quan.png`. 503 một lần, 503 lúc mở trang, tải chậm cũng giả bằng route, khớp `trang-thai.*`.
+    - 1024, 1200, 1280, 1366, 1440 không tràn ngang, doanh thu 9 chữ số không bị cắt. Chữ thấp nhất 5,4:1. Tab: … → Xuất báo cáo → 7 cột biểu đồ → Mở bán → Mở lịch chiếu.
+  - Chưa kiểm Safari, Firefox, trình đọc màn hình; chưa mở CSV bằng Excel.
+- [x] Lịch chiếu (+ tạo suất, trùng giờ, mở bán hàng loạt)
+  - Xem theo ngày và phòng, chọn suất nháp, mở bán hàng loạt, chép lịch từ ngày trước; tạo, sửa, hủy từng suất.
+  - Tạo suất từ nút `Tạo suất` hoặc bấm chỗ trống. Trùng giờ báo ngay trong hộp: suất nào, dọn phòng đến lúc nào, nút `Dùng 22:00`; kiểm cả suất tối hôm trước và sáng sớm hôm sau. Ngày đã qua thì khóa, giờ đã qua trong hôm nay thì báo.
+  - Sửa chỉ gửi loại giá đã đổi. Không tải được Bảng giá thì để ô trống, có `Thử lại`, không tự điền 0.
+  - Mất phản hồi khi tạo, sửa, hủy: tải lại lịch, thấy đã xong thì coi là xong; chưa rõ thì giữ nguyên hộp, bấm lại không ra suất thứ hai, kể cả khi đã đổi giá hay giờ trước lúc bấm lại (sửa tiếp suất đã tạo).
+  - Hai người cùng sửa một suất nháp: trước khi gửi form xem lại lịch, thấy phòng, phim, giờ, định dạng hoặc âm thanh đã bị đổi thì khóa lưu và báo, `Lấy bản mới` theo bản mới mà giữ ô mình đã đổi. Còn khe hở giữa lúc xem lịch và lúc gửi (dưới 1 giây): muốn kín phải kiểm phiên bản ở `cinema-be`.
+  - Hộp tạo, sửa không đóng khi bấm ra nền; Esc và nút đóng vẫn đóng. Bấm đúp nút mở không làm hộp thoại hay ngăn kéo đóng lại ngay (sửa ở `cb-dialog`, `cb-drawer`).
+  - Lịch tự hỏi lại mỗi 60 giây; phòng và phim chỉ hỏi khi mở trang, đổi cụm hoặc hiện lại tab. Một phần tải lỗi thì cả trang báo lỗi kèm `Thử lại`, không vẽ lịch thiếu phòng.
+  - `?ngay=` giữ ngày đang xem; không có thì là hôm nay theo giờ server, qua 0 giờ tự sang ngày mới.
+  - Kết quả mở bán, chép gắn với đúng cụm và ngày đã gửi: đổi ngày lúc đang gửi thì quay lại mới thấy. Mất phản hồi thì đối chiếu lịch mới tải rồi mới báo.
+  - Khác nguồn `d4-Schedule`:
+    - Không có dải trùng giờ kèm `Dời sang` và chú giải `Trùng giờ`: server không cho lưu hai suất trùng nhau. Bỏ nút `Ngày/Tuần`, chỗ đó là `Chọn tất cả suất nháp (n)`.
+    - Cột Phòng ghi số ghế bán được (không tính ghế hỏng), không ghi `3D`.
+    - Có thêm hộp hỏi lại trước khi chép, dải kết quả mở bán và chép, dòng nhắc khi ngày chưa có suất. Chữ ở các chỗ này tự đặt.
+    - Danh sách suất đã chọn cắt ở 2 dòng.
+    - Bấm vào suất thì mở ngăn kéo chi tiết (Sửa suất, Mở bán, Hủy suất có hỏi lại); Shift hoặc Ctrl + bấm mới là chọn. Nguồn không có ngăn kéo này, chữ tự đặt.
+    - Hộp tạo suất: trùng giờ thì khóa cả `Lưu nháp` (nguồn để bấm được) vì server không nhận suất chồng giờ, kể cả nháp. Ô giá chỉ hiện loại ghế phòng có.
+  - Kiểm bằng `playwright-core`:
+    - Backend thật: chép 29/12 sang 30/12 ra 20 suất nháp, chép lần nữa bỏ cả 20 vì trùng giờ; mở bán 20 suất rồi thấy đủ trên trang khách (đồng hồ trình duyệt đặt sang 24/12 vì trang khách chỉ hiện 7 ngày). Đổi ngày, đổi cụm lúc đang gửi; rớt mạng; ngày trống ở Thủ Đức; quản lý cụm; Hải Đăng.
+    - Giả bằng route: cắt phản hồi của mở bán và chép, mạng chậm, số liệu của bản mẫu ở 1440×900 (khớp `lich-chieu.png`, hàng chọn ngày cao hơn khoảng 3px), mở bán thành công một phần. Qua 0 giờ thử bằng đồng hồ giả.
+    - Tạo, sửa, hủy trên backend thật (01/01/2027): lưu nháp, sửa giờ và giá, mở bán, hủy; hai cửa sổ cùng tạo một giờ; suất đã bán vé không hủy được; người khác mở bán lúc đang sửa; suất 22:30 với 00:15 hôm sau. Cắt phản hồi sau khi server đã làm (tạo, sửa, hủy) đều ra đúng một suất. Giả bằng route: hủy bị 502, Bảng giá lỗi, số liệu bản mẫu (khớp `lich-chieu.tao-suat.png`, lệch khoảng 1px).
+    - Hộp tạo suất nằm trọn trong 1366×768 và 1024×768, màn cao 600 thì cuộn trong hộp; chữ thấp nhất 5,4:1; làm được hết bằng bàn phím.
+    - 1024, 1280, 1366, 1440 không tràn ngang. Chữ thấp nhất 4,58:1. Tab tới từng suất, Shift + Enter chọn được, đều có vòng focus.
+  - Chưa kiểm Safari, Firefox, trình đọc màn hình.
+- [x] Vòng demo trên backend thật (bước 6a, 24/12, `playwright-core`, Mây Xanh Quận 1, Phòng 1 suất 20:00 cùng ngày)
+  - Bốn máy cùng lúc: chủ rạp 1440×900, khách 390×844, thu ngân 1366×768, soát vé 390×844.
+    - Chủ rạp hủy suất 20:00 chưa bán, bấm chỗ trống tạo suất mới, `Lưu nháp` ⇒ khách chưa thấy. Shift + bấm, `Mở bán 1 suất` ⇒ khách tải lại thì thấy.
+    - Khách mua 2 ghế qua cổng thử nghiệm (150.000 ₫), thu ngân bán 2 ghế tiền mặt (150.000 ₫), soát vé quét QR đơn online ⇒ `Hợp lệ`, 2 khách.
+    - Tổng quan tự đổi sau 10,3 giây, không tải lại trang: doanh thu 0 ⇒ 300.000 ₫, online 0 ⇒ 2, tại quầy 0 ⇒ 2, dòng suất `0/90` ⇒ `4/90`, cột hôm nay từ trống thành 150.000 ₫ mỗi kênh (chỉ cao 0,5px vì các ngày trước trên 40 triệu).
+    - Chủ rạp hủy suất đó ⇒ `Suất đã có vé hoặc đang có khách thanh toán`, suất vẫn bán.
+  - Ca biên:
+    - Hải Đăng: `--brand` `#d93b0c` ở menu, nút, viền suất đang chọn (viền dùng sắc đậm hơn `--brand-ink`); một cụm nên không có ô chọn cụm.
+    - Hết phiên khi đang xem lịch ngày mai: hộp thoại tự hiện ở lượt hỏi kế (60 giây), lịch phía sau còn; đăng nhập lại về đúng ngày.
+    - Đăng xuất: token đang dùng và token vừa xoay chưa tới 1 giây đều bị từ chối; phiên khác của cùng người vẫn dùng được.
+    - Tắt `core-api` 2 phút ở Lịch chiếu: `Đang kết nối lại…` sau 59 giây, dải mất mạng và khóa nút lưu sau 119 giây (cú bấm lưu lúc đó tính là một lần lỗi; không bấm gì thì theo nhịp 60 giây là khoảng 3 phút); lưu lúc server tắt thì báo chưa rõ và giữ hộp đã điền. Bật lại ⇒ 58 giây sau tự hồi phục, suất đang chọn còn, không có suất lạ.
+    - Máy đặt múi giờ New York và Honolulu (đang là hôm trước): hôm nay, giờ cập nhật, trục giờ, giờ tạo suất đều theo giờ VN.
+    - Rớt mạng rồi bấm sang màn chưa mở lần nào: trước đây không có phản ứng, mở trang đúng lúc đó thì màn trắng; đã sửa (xem mục Khung chung).
+    - Hai lỗi treo của bước 5 thử lại, cắt phản hồi sau khi server đã làm: không mất phiên, ghế vẫn vào giỏ và nhả được.
+  - Dùng giả: camera (canvas phát QR thật), `window.print`, 401 ở ca hết phiên, mã của màn bị chặn tải ở ca mở trang lần đầu.
+  - Console: chỉ có 409 khi hủy suất đã bán, 401 giả, và lỗi tải trong lúc tắt server, ngắt mạng.
+  - Quyết định của bước 6a (chốt 22/12):
+    1. Menu chỉ hiện màn đã có; 6b, 6c mỗi màn xong thêm một dòng.
+    2. Bỏ ở 6a: ô tìm nhanh, chuông thông báo, `Tất cả cụm rạp`, xem `Tuần`, `· 3D` của phòng, link `Xem`/`Sửa` ở Cần chú ý. `Xuất báo cáo` là CSV.
+    3. Giữ ràng buộc không cho hai suất trùng giờ, kể cả nháp; báo trùng ngay trong hộp tạo, sửa.
+    4. Bấm suất mở ngăn kéo chi tiết; Shift hoặc Ctrl + bấm mới là chọn.
+    5. Doanh thu theo ngày trả tiền, so với cùng thứ tuần trước tới cùng giờ; lấp đầy không tính suất hủy và ghế hỏng.
+    6. Refresh token vừa xoay dùng lại được trong 20 giây, dùng muộn hơn thì thu hồi cả phiên.
+    7. Quầy tự sinh mã lượt giữ và gửi kèm.
+  - Chênh lệch còn lại so với ảnh: các điểm "Khác nguồn" ở ba mục trên. `trang-thai.trong.png` có 3 bước dẫn sang Trình vẽ, Phim, Bảng giá: 6a chỉ có chữ, 6b và 6c gắn lại.
+  - Minor để sau:
+    - Suất đã hủy vẫn chiếm chỗ trên lịch: bấm vào đó mở chi tiết, muốn xếp suất khác thì dùng nút `Tạo suất` hoặc bấm khe trống bên cạnh.
+    - Trang khách cũng không có phản ứng khi rớt mạng rồi bấm sang màn chưa tải; có mạng thì bấm lại được.
+    - Rạp vừa lên bản mới mà tab còn mở bản cũ: bấm màn chưa mở thì có thông báo, phải tải lại trang mới vào được.
+    - Quầy: tải lại trang đúng lúc lời gọi giữ ghế còn trên đường, hỏi lại ra 404 thì lượt giữ đến muộn vẫn treo tới hết hạn. Gửi và hỏi lại đều lỗi thì ghế của chính mình hiện `Quầy khác giữ` tới khi bấm ghế khác, tải lại trang hoặc hết 10 phút.
+    - Mất phản hồi khi làm mới phiên cả hai lần, hơn 20 giây sau mới gọi lại thì vẫn phải đăng nhập lại.
+    - Lịch: nhấn chuột trên suất rồi kéo ra chỗ trống mới thả có thể mở hộp tạo suất (chưa thử).
+    - Biểu đồ: trình đọc màn hình có thể bỏ qua nhãn từng cột (`svg role="img"`); chưa đo tương phản chữ trên trục.
+    - Soát vé ghi ghế theo thứ tự chữ (`B10, B9`).
+    - `/_ds` tràn ngang 29px ở 375px (dải chọn ngày).
+    - Tạo, sửa suất: server báo trùng giờ mà lịch mới không thấy suất vướng thì giờ đó bị khóa tới khi đóng hộp.
+    - Hủy suất mà bên đặt vé trả lời quá 5 giây: báo `suất vẫn giữ nguyên` dù có thể đã ngừng bán; bấm hủy lại là xong.
+    - Đang điền hộp tạo, sửa đúng lúc qua 0 giờ mà địa chỉ không có `?ngay=` thì hộp tự đóng.
+    - Hai người cùng đổi một loại giá thì người lưu sau thắng, không báo.
+    - Mới kiểm bằng unit test: tab ẩn rồi hiện lại thì hỏi số liệu ngay; mở bán bị từ chối vì suất đã có khách giữ ghế.
 - [ ] Phim (+ sửa)
 - [ ] Cụm rạp & Phòng chiếu
 - [ ] Trình vẽ sơ đồ ghế (+ phòng mới)

@@ -10,7 +10,7 @@ import { DrawerComponent } from './drawer';
   template: `
     <button id="open" type="button">Mở</button>
     @if (open()) {
-      <cb-dialog [tone]="tone()" title="Hết thời gian giữ ghế" description="Ghế đã được nhả." [dismissible]="dismissible()" [contained]="contained()" (dismiss)="closes = closes + 1">
+      <cb-dialog [tone]="tone()" title="Hết thời gian giữ ghế" description="Ghế đã được nhả." [dismissible]="dismissible()" [backdropDismiss]="backdropDismiss()" [contained]="contained()" (dismiss)="closes = closes + 1">
         <button cbActions id="a1" type="button">Để sau</button>
         <button cbActions id="a2" type="button">Chọn lại</button>
       </cb-dialog>
@@ -33,6 +33,7 @@ class Host {
   sheet = signal(false);
   tone = signal<'neutral' | 'danger' | 'info'>('neutral');
   dismissible = signal(true);
+  backdropDismiss = signal(true);
   contained = signal(false);
   closes = 0;
 }
@@ -85,6 +86,26 @@ describe('Dialog', () => {
     key('Escape');
     q('.cb-scrim').click();
     expect(f.componentInstance.closes).toBe(0);
+  });
+
+  it('bấm đúp nút mở: cú thứ hai rơi vào nền không đóng; bấm nền một cú thì đóng', () => {
+    openWith((h) => h.drawer.set(true));
+    const scrims = [...f.nativeElement.querySelectorAll('.cb-scrim')] as HTMLElement[];
+    const click = (detail: number) => scrims.forEach((el) => el.dispatchEvent(new MouseEvent('click', { bubbles: true, detail })));
+    expect(scrims).toHaveLength(2);
+    click(2);
+    expect(f.componentInstance.closes).toBe(0);
+    click(1);
+    expect(f.componentInstance.closes).toBe(2);
+  });
+
+  it('backdropDismiss=false: bấm nền không đóng, Esc và nút đóng vẫn đóng', () => {
+    openWith((h) => h.backdropDismiss.set(false));
+    q('.cb-scrim').click();
+    expect(f.componentInstance.closes).toBe(0);
+    key('Escape');
+    q('.cb-dialog__close').click();
+    expect(f.componentInstance.closes).toBe(2);
   });
 
   it('role theo tone', () => {

@@ -13,8 +13,9 @@ const GET_ORDER_TIMEOUT_MS = 10_000;
 export class CounterApi {
   private readonly http = inject(HttpClient);
 
-  createHold(showtimeId: string, seatIds: string[]): Observable<HoldResult> {
-    return timed(this.http.post<HoldResult>(`${BASE}/holds`, { showtimeId, seatIds }), HOLD_TIMEOUT_MS);
+  /** `holdId` do quầy tự sinh: gọi lại cùng mã thì server trả đúng lượt giữ đã tạo. */
+  createHold(showtimeId: string, seatIds: string[], holdId: string): Observable<HoldResult> {
+    return timed(this.http.post<HoldResult>(`${BASE}/holds`, { showtimeId, seatIds, holdId }), HOLD_TIMEOUT_MS);
   }
 
   addSeats(holdId: string, seatIds: string[]): Observable<HoldResult> {

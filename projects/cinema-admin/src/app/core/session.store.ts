@@ -88,17 +88,24 @@ export class SessionStore implements AuthSession {
       const token = this.read();
       if (!token || token === sent) break;
       sent = token;
-      const r = await firstValueFrom(this.api.refresh(token)).catch((e: ApiError) => {
-        if (e.status === 401) return null;
-        throw e;
-      });
+      const send = () => firstValueFrom(this.api.refresh(token));
+      const r = await send()
+        .catch((e: ApiError) => {
+          // Mất phản hồi: server có thể đã xoay, token cũ chỉ dùng lại được trong 20 giây nên gửi lại ngay.
+          if (stale() || (e.status >= 400 && e.status < 500)) throw e;
+          return send();
+        })
+        .catch((e: ApiError) => {
+          if (e.status === 401) return null;
+          throw e;
+        });
       if (r && this.read() === token) {
         this.replace(r.refreshToken);
         this.accept(r);
         return r.accessToken;
       }
-      // Đã đăng xuất (tab này hoặc tab khác) trong lúc chờ: bỏ token vừa nhận.
-      if (r) this.revoke(r.refreshToken);
+      // Đã đăng xuất trong lúc chờ: bỏ token vừa nhận. Tab khác vừa xoay thì không: thu hồi một token là mất cả phiên.
+      if (r && (stale() || !this.read())) this.revoke(r.refreshToken);
     }
     if (!stale()) {
       if (sent) this.drop(sent);

@@ -5,6 +5,7 @@ import {
   FieldSuffixDirective, FooterSlotDirective, IconDirective, IconName, ICONS, Rating, RATINGS, SkeletonComponent,
   STATUSES, StatusBadgeComponent, SwitchComponent, TabItem, TabsComponent, ToastComponent, ToastService, Tone,
 } from '@cinema/ui';
+import { DsAdmin } from './ds-admin';
 import { DsBrowse } from './ds-browse';
 import { DsSeats } from './ds-seats';
 import { DsTicket } from './ds-ticket';
@@ -16,6 +17,7 @@ import { DsTicket } from './ds-ticket';
     ActionsSlotDirective, AgeRatingComponent, BottomSheetComponent, BrandScopeDirective, ButtonComponent, DialogComponent,
     DrawerComponent, EmptyStateComponent, ErrorStateComponent, FieldComponent, FieldInputDirective, FieldSuffixDirective,
     FooterSlotDirective, IconDirective, SkeletonComponent, StatusBadgeComponent, SwitchComponent, TabsComponent, ToastComponent,
+    DsAdmin,
     DsBrowse,
     DsSeats,
     DsTicket,

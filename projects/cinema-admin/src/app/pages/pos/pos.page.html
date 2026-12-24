@@ -20,6 +20,9 @@
       <span class="ad-avatar" aria-hidden="true">{{ avatar() }}</span>
       <span class="pos-user__name"><b>{{ userName() }}</b><span class="ad-cap">{{ roleName() }}</span></span>
     </span>
+    @if (canManage()) {
+      <a class="ad-iconbtn" routerLink="/tong-quan" aria-label="Về trang quản trị"><svg cbIcon name="layout-dashboard" [size]="18"></svg></a>
+    }
     @if (canCheck()) {
       <a class="ad-iconbtn" routerLink="/soat-ve" aria-label="Soát vé"><svg cbIcon name="scan-line" [size]="18"></svg></a>
     }

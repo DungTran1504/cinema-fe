@@ -19,7 +19,7 @@ import {
 import { firstValueFrom } from 'rxjs';
 import { RapStore } from '../../core/rap.store';
 import { SessionStore } from '../../core/session.store';
-import { SELLERS } from '../../core/staff.guard';
+import { hasRole, MANAGERS, SELLERS } from '../../core/staff.guard';
 import { DayShow, dayNote, DayShowsLoader } from '../../shared/day-shows';
 import { pollWhileVisible } from '../../shared/poll';
 import { feedbackText, GateFeedback } from './feedback';
@@ -99,7 +99,12 @@ export class GatePage {
   protected readonly cinema = this.rap.cinema;
   private readonly cinemaId = computed(() => this.cinema()?.id);
   protected readonly avatar = computed(() => initials(this.session.user()?.name ?? ''));
-  protected readonly canSell = computed(() => !!this.session.user()?.roles.some((r) => SELLERS.includes(r)));
+  /** Màn để lùi về; người chỉ soát vé thì không có. */
+  protected readonly back = computed(() => {
+    const roles = this.session.user()?.roles;
+    if (hasRole(roles, MANAGERS)) return { path: '/tong-quan', label: 'Về trang quản trị' };
+    return hasRole(roles, SELLERS) ? { path: '/quay', label: 'Về Bán tại quầy' } : undefined;
+  });
   protected readonly loggingOut = signal(false);
 
   // Suất hôm nay
