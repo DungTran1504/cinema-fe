@@ -1,5 +1,5 @@
 import { computed, inject, Injectable, signal } from '@angular/core';
-import { CatalogApi, CinemaView, StaffApi, TenantInfo } from '@cinema/api-client';
+import { AdminCinemaView, CatalogApi, StaffApi, TenantInfo } from '@cinema/api-client';
 import { applyBrand, BrandTheme, clearBrand, themeMode } from '@cinema/ui';
 import { firstValueFrom } from 'rxjs';
 import { SessionStore } from './session.store';
@@ -21,8 +21,9 @@ export class RapStore {
   private readonly staff = inject(StaffApi);
   private readonly session = inject(SessionStore);
   private readonly tenantSig = signal<TenantInfo | null>(null);
-  private readonly cinemasSig = signal<CinemaView[]>([]);
+  private readonly cinemasSig = signal<AdminCinemaView[]>([]);
   private readonly picked = signal(saved());
+  private refreshes = 0;
   private loading: { userId: string; done: Promise<void> } | null = null;
 
   readonly tenant = this.tenantSig.asReadonly();
@@ -52,6 +53,17 @@ export class RapStore {
       throw e;
     }
     this.theme(themeMode());
+  }
+
+  /** Tải lại sau khi thêm, sửa cụm; giữ cụm đang chọn. */
+  async refreshCinemas(): Promise<AdminCinemaView[]> {
+    const [userId, turn] = [this.session.user()?.id, ++this.refreshes];
+    const cinemas = await firstValueFrom(this.staff.cinemas());
+    if (turn !== this.refreshes || this.session.user()?.id !== userId) return cinemas;
+    // Chưa từng chọn thì đang xem cụm đầu, mà cụm mới có thể chen lên đầu.
+    this.picked.set(this.cinema()?.id ?? null);
+    this.cinemasSig.set(cinemas);
+    return cinemas;
   }
 
   theme(mode: BrandTheme): void {

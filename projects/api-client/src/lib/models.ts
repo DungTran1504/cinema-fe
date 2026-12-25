@@ -18,6 +18,17 @@ export interface CinemaView {
   openingHours: string | null;
 }
 
+/** Cụm rạp ở trang quản trị. */
+export interface AdminCinemaView extends CinemaView {
+  roomCount: number;
+}
+
+export interface CinemaInput {
+  name: string;
+  address: string | null;
+  openingHours: string | null;
+}
+
 export type MovieStatus = 'NOW_SHOWING' | 'COMING_SOON' | 'STOPPED';
 
 export interface MovieView {
@@ -33,6 +44,23 @@ export interface MovieView {
   posterUrl: string | null;
   releaseDate: string | null;
   status: MovieStatus;
+  /** Tăng sau mỗi lần sửa. */
+  version: number;
+}
+
+/** Thân tạo/sửa phim. `version` là bản đang sửa; bỏ trống thì server không kiểm người khác vừa sửa. */
+export interface MovieInput extends Omit<MovieView, 'id' | 'version'> {
+  version?: number;
+}
+
+/** Số suất của một phim ở mọi cụm; phim không có suất thì không có dòng. */
+export interface MovieStats {
+  movieId: string;
+  /** Tuần này (thứ Hai tới Chủ Nhật), gồm suất nháp, không gồm suất hủy. */
+  weekShows: number;
+  /** Chưa chiếu, gồm suất nháp. */
+  upcomingShows: number;
+  onSaleShows: number;
 }
 
 export interface ShowtimeView {
@@ -249,12 +277,30 @@ export interface RoomSeat {
   broken: boolean;
 }
 
+export interface RoomLayout {
+  rows: number;
+  cols: number;
+  rowLabels: string[];
+  seats: RoomSeat[];
+}
+
 export interface RoomView {
   id: string;
   cinemaId: string;
   name: string;
-  layout: { rows: number; cols: number; rowLabels: string[]; seats: RoomSeat[] };
+  layout: RoomLayout;
   seatCounts: Record<PriceType, number>;
+  /** Tăng sau mỗi lần sửa. */
+  version: number;
+  /** Suất đang mở bán. */
+  onSaleShows: number;
+}
+
+/** Thân tạo/sửa phòng; `version` như MovieInput. */
+export interface RoomInput {
+  name: string;
+  layout: RoomLayout;
+  version?: number;
 }
 
 /** Thân tạo/sửa suất. `startsAt` là ISO UTC; loại giá không gửi thì server giữ giá của suất, hoặc lấy Bảng giá khi tạo. */

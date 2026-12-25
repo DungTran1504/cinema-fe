@@ -2,12 +2,13 @@ import { ChangeDetectionStrategy, Component, computed, DestroyRef, ElementRef, i
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { NavigationEnd, Router, RouterLink, RouterLinkActive, RouterOutlet } from '@angular/router';
 import { ServerClock } from '@cinema/api-client';
-import { ButtonComponent, CinemaLogoComponent, FieldComponent, FieldInputDirective, IconDirective, initials, ticketDate } from '@cinema/ui';
+import { ActionsSlotDirective, ButtonComponent, CinemaLogoComponent, DialogComponent, FieldComponent, FieldInputDirective, IconDirective, initials, ticketDate } from '@cinema/ui';
 import { filter } from 'rxjs';
 import { RapStore } from '../core/rap.store';
 import { SessionStore } from '../core/session.store';
 import { roleName } from '../core/staff.guard';
 import { pollWhileVisible } from '../shared/poll';
+import { UnsavedChanges } from '../shared/unsaved-changes';
 import { NavItem, navFor } from './nav';
 
 const DATE_MS = 30_000;
@@ -22,7 +23,18 @@ interface NavGroup {
   selector: 'app-admin-shell',
   changeDetection: ChangeDetectionStrategy.OnPush,
   host: { '(document:click)': 'onClick($event)', '(document:keydown.escape)': 'close()' },
-  imports: [RouterLink, RouterLinkActive, RouterOutlet, ButtonComponent, CinemaLogoComponent, FieldComponent, FieldInputDirective, IconDirective],
+  imports: [
+    RouterLink,
+    RouterLinkActive,
+    RouterOutlet,
+    ActionsSlotDirective,
+    ButtonComponent,
+    CinemaLogoComponent,
+    DialogComponent,
+    FieldComponent,
+    FieldInputDirective,
+    IconDirective,
+  ],
   templateUrl: './admin-shell.html',
   styleUrl: './admin-shell.css',
 })
@@ -31,6 +43,7 @@ export class AdminShell {
   private readonly router = inject(Router);
   private readonly session = inject(SessionStore);
   protected readonly rap = inject(RapStore);
+  protected readonly unsaved = inject(UnsavedChanges);
 
   protected readonly tenant = this.rap.tenant;
   protected readonly cinemas = this.rap.cinemas;
@@ -85,6 +98,10 @@ export class AdminShell {
 
   protected async logout(): Promise<void> {
     this.loggingOut.set(true);
+    const leave = this.unsaved.confirm();
+    // Nút Đăng xuất mất cùng menu, nên đưa focus về nút tài khoản trước để hộp hỏi có chỗ trả lại.
+    if (this.unsaved.asking()) this.close();
+    if (!(await leave)) return this.loggingOut.set(false);
     void this.session.logout();
     await this.router.navigateByUrl('/dang-nhap');
   }

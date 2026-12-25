@@ -25,7 +25,7 @@ const later = (iso: string, minutes: number) => new Date(Date.parse(iso) + minut
 
 const movie = (id: string, title: string): MovieView => ({
   id, title, durationMinutes: 128, ageRating: 'T13', genres: [], language: null, description: null, director: null, castNames: null, posterUrl: null,
-  releaseDate: null, status: 'NOW_SHOWING',
+  releaseDate: null, status: 'NOW_SHOWING', version: 0,
 });
 const MOVIES = [movie('m1', 'Hành Tinh Cuối Cùng'), movie('m2', 'Mùa Hè Ở Phố Cũ')];
 const show = (id: string, hm: string, roomName: string, movieId = 'm1', p: Partial<ShowtimeView> = {}): ShowtimeView => ({

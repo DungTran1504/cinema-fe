@@ -5,6 +5,8 @@ import { SkeletonComponent } from '../state/skeleton';
 export interface TableColumn {
   key: string;
   header: string;
+  /** Tiêu đề chỉ cho trình đọc màn hình (cột nút thao tác). */
+  srHeader?: boolean;
   align?: 'right';
   mono?: boolean;
   muted?: boolean;
@@ -41,7 +43,13 @@ export class CellDirective<T> {
           <thead>
             <tr>
               @for (c of columns(); track c.key) {
-                <th scope="col" [class.is-num]="c.align === 'right'" [style.width]="c.width">{{ c.header }}</th>
+                <th scope="col" [class.is-num]="c.align === 'right'" [style.width]="c.width">
+                  @if (c.srHeader) {
+                    <span class="cb-sr">{{ c.header }}</span>
+                  } @else {
+                    <ng-container>{{ c.header }}</ng-container>
+                  }
+                </th>
               }
             </tr>
           </thead>

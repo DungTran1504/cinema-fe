@@ -1,6 +1,6 @@
 import { provideHttpClient, withInterceptors } from '@angular/common/http';
 import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
-import { Component } from '@angular/core';
+import { Component, DestroyRef, signal } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 import { provideRouter, Router, Routes, withComponentInputBinding } from '@angular/router';
 import { RouterTestingHarness } from '@angular/router/testing';
@@ -9,6 +9,7 @@ import { routes } from '../app.routes';
 import { RapStore } from '../core/rap.store';
 import { AUTH, CINEMAS, CINEMAS_URL, settle, TENANT, TENANT_URL, tokens } from '../core/session.fixture';
 import { SessionStore } from '../core/session.store';
+import { UnsavedChanges } from '../shared/unsaved-changes';
 import { NAV, navFor } from './nav';
 
 const text = (e: Element | null | undefined) => (e?.textContent ?? '').replace(/\s+/g, ' ').trim();
@@ -249,6 +250,35 @@ describe('AdminShell', () => {
     ctrl.expectOne(`${AUTH}/logout`);
     expect(session.state()).toBe('out');
     expect(router.url).toBe('/dang-nhap');
+  });
+
+  it('đăng xuất cũng hỏi', async () => {
+    const { $, $$, ctrl, router, session, account, logout, openMenu, draw } = await setup();
+    const dirty = signal(true);
+    TestBed.inject(UnsavedChanges).track(dirty, TestBed.inject(DestroyRef));
+    const press = async (label: string) => {
+      $$<HTMLButtonElement>('.cb-dialog__actions button').find((b) => text(b) === label)!.click();
+      await draw();
+    };
+    const askLogout = async () => {
+      await openMenu();
+      logout()!.focus();
+      logout()!.click();
+      logout()!.click();
+      await draw();
+    };
+    await askLogout();
+    expect([text($('.cb-dialog__title')), text($('.cb-dialog__desc'))]).toEqual(['Bạn có thay đổi chưa lưu', 'Rời trang này thì mất các thay đổi vừa làm.']);
+    expect([$$('.cb-dialog').length, text(document.activeElement)]).toEqual([1, 'Ở lại']);
+    await press('Ở lại');
+    ctrl.expectNone(`${AUTH}/logout`);
+    expect([$('.cb-dialog'), session.state(), router.url]).toEqual([null, 'in', '/tong-quan']);
+    // nút Đăng xuất đã mất cùng menu
+    expect(document.activeElement).toBe(account());
+    await askLogout();
+    await press('Rời trang');
+    ctrl.expectOne(`${AUTH}/logout`);
+    expect([$('.cb-dialog'), session.state(), router.url]).toEqual([null, 'out', '/dang-nhap']);
   });
 
   it('Bỏ qua menu: điểm dừng Tab đầu tiên, nhảy tới nội dung mà không đổi địa chỉ', async () => {

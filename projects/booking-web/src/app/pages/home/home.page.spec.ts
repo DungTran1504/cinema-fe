@@ -29,6 +29,7 @@ const movie = (id: string, title: string, status: MovieView['status'], releaseDa
   castNames: null,
   posterUrl: null,
   releaseDate,
+  version: 0,
   status,
 });
 

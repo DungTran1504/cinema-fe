@@ -33,7 +33,7 @@ const later = (iso: string, minutes: number) => new Date(Date.parse(iso) + minut
 
 const movie = (id: string, title: string, ageRating: string, durationMinutes = 128): MovieView => ({
   id, title, durationMinutes, ageRating, genres: [], language: null, description: null, director: null, castNames: null, posterUrl: null,
-  releaseDate: null, status: 'NOW_SHOWING',
+  releaseDate: null, status: 'NOW_SHOWING', version: 0,
 });
 const MOVIES = [movie('m1', 'Hành Tinh Cuối Cùng', 'T13'), movie('m2', 'Mùa Hè Ở Phố Cũ', 'P', 100), movie('m3', 'Bóng Đêm Thứ Bảy', 'T18')];
 

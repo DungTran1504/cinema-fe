@@ -17,7 +17,7 @@ const NOW = '2026-12-12T11:00:00Z'; // 18:00 T7 12/12 giờ VN
 
 const MOVIE: MovieView = {
   id: 'm1', title: 'Hành Tinh Cuối Cùng', durationMinutes: 128, ageRating: 'T13', genres: ['Khoa học viễn tưởng'], language: null,
-  description: null, director: null, castNames: null, posterUrl: null, releaseDate: '2026-12-05', status: 'NOW_SHOWING',
+  description: null, director: null, castNames: null, posterUrl: null, releaseDate: '2026-12-05', status: 'NOW_SHOWING', version: 0,
 };
 const DETAIL: ShowtimeDetail = {
   id: 's1', movie: MOVIE, cinemaId: 'c1', cinemaName: 'Mây Xanh Quận 1', roomName: 'Phòng 3', startsAt: '2026-12-12T12:30:00Z',

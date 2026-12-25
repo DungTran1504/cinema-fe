@@ -1,6 +1,7 @@
 import { OrderView } from '@cinema/api-client';
 import { formatLabel, formatTime, PrintTicket, ticketDate, toRating } from '@cinema/ui';
 import { DayShow, dayNote } from '../../shared/day-shows';
+import { fold } from '../../shared/fold';
 
 export { parseMoney } from '../../shared/money';
 
@@ -22,9 +23,9 @@ export type PosShow = DayShow & { soon: boolean; meta: string };
 export function posShows(shows: DayShow[], nowMs: number, query: string): PosShow[] {
   const open = shows.filter((s) => s.closeMs > nowMs);
   const soonId = open.find((s) => s.startMs > nowMs)?.id;
-  const q = plain(query);
+  const q = fold(query);
   return open
-    .filter((s) => !q || plain(s.title).includes(q) || matchesTime(s.time, q))
+    .filter((s) => !q || fold(s.title).includes(q) || matchesTime(s.time, q))
     .map((s) => ({ ...s, soon: s.id === soonId, meta: `${s.room} · ${metaOf(s, nowMs, s.id === soonId)}` }));
 }
 
@@ -38,9 +39,6 @@ function metaOf(s: DayShow, nowMs: number, soon: boolean): string {
 export function withNote(text: string, s: DayShow, nowMs: number): string {
   return [text, dayNote(s.startMs, nowMs)].filter(Boolean).join(' · ');
 }
-
-const plain = (s: string) =>
-  s.normalize('NFD').replace(/\p{M}/gu, '').toLowerCase().replace(/đ/g, 'd').replace(/\s+/g, ' ').trim();
 
 /** "19:4", "19h45": đúng giờ, khớp đầu phút; "194", "930": khớp đầu giờ viết liền. */
 function matchesTime(time: string, q: string): boolean {

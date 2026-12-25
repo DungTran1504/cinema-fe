@@ -8,8 +8,8 @@ export const TENANT_URL = '/api/v1/core/public/tenant';
 export const CINEMAS_URL = '/api/v1/core/admin/cinemas';
 export const TENANT = { name: 'Rạp Mây Xanh', slug: 'may-xanh', logoUrl: null, brandColor: '#2f80ed' };
 export const CINEMAS = [
-  { id: 'c1', name: 'Mây Xanh Quận 1', address: null, openingHours: null },
-  { id: 'c2', name: 'Mây Xanh Thủ Đức', address: null, openingHours: null },
+  { id: 'c1', name: 'Mây Xanh Quận 1', address: null, openingHours: null, roomCount: 5 },
+  { id: 'c2', name: 'Mây Xanh Thủ Đức', address: null, openingHours: null, roomCount: 3 },
 ];
 export const REFUSED = [{ code: 'REFRESH_INVALID', message: 'Phiên đăng nhập đã hết hạn', details: {} }, { status: 401, statusText: 'Unauthorized' }] as const;
 

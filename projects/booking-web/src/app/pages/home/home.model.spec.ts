@@ -13,6 +13,7 @@ const movie = (id: string, status: MovieStatus, extra: Partial<MovieView> = {}):
   castNames: null,
   posterUrl: null,
   releaseDate: null,
+  version: 0,
   status,
   ...extra,
 });

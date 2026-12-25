@@ -45,6 +45,7 @@ const MOVIE: MovieView = {
   posterUrl: null,
   releaseDate: '2026-12-05',
   status: 'NOW_SHOWING',
+  version: 0,
 };
 
 const detail = (id = 's1', extra: Partial<ShowtimeDetail> = {}): ShowtimeDetail => ({
