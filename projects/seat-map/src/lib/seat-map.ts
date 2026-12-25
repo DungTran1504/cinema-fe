@@ -9,14 +9,16 @@ import {
   inject,
   Injector,
   input,
+  linkedSignal,
   output,
   signal,
+  untracked,
   viewChild,
 } from '@angular/core';
 import { IconDirective } from '@cinema/ui';
 import { LiveIndicatorComponent } from './live-indicator';
 import { Connection, PaintCell, Prices, Room, SeatData, SeatMapMode, SeatStateMap, SeatStatus } from './model';
-import { firstFocusable, moveFocus, NavKey } from './nav';
+import { firstFocusable, GridPos, moveCell, moveFocus, nearestCell, NavKey, seatAt } from './nav';
 import { mergeState, PRICES, seatAriaLabel } from './room';
 import { SeatComponent } from './seat';
 import { SeatLegendComponent } from './seat-legend';
@@ -39,14 +41,18 @@ const samePos = (a: Record<string, Rect>, b: Record<string, Rect>) => {
   });
 };
 
-const NAV_KEYS: string[] = ['ArrowLeft', 'ArrowRight', 'ArrowUp', 'ArrowDown', 'Home', 'End'];
+const NAV_KEYS = ['ArrowLeft', 'ArrowRight', 'ArrowUp', 'ArrowDown', 'Home', 'End'];
+const isNavKey = (key: string): key is NavKey => NAV_KEYS.includes(key);
 
 /** Sơ đồ ghế trực tiếp cho 3 chế độ. Chỉ nhận room + state + connection, không tự mở WebSocket. */
 @Component({
   changeDetection: ChangeDetectionStrategy.OnPush,
   selector: 'cb-seat-map',
   imports: [SeatComponent, SeatLegendComponent, LiveIndicatorComponent, IconDirective],
-  styles: ':host { display: contents; }',
+  styles: `
+    :host { display: contents; }
+    .cb-cell-empty:focus-visible { outline: none; box-shadow: var(--focus-ring); z-index: 1; }
+  `,
   templateUrl: './seat-map.html',
 })
 export class SeatMapComponent {
@@ -90,6 +96,7 @@ export class SeatMapComponent {
   protected readonly gridColumns = computed(() => `22px repeat(${this.room().cols}, var(--s)) 22px`);
 
   private readonly injector = inject(Injector);
+  private readonly host = inject<ElementRef<HTMLElement>>(ElementRef).nativeElement;
   private readonly destroyRef = inject(DestroyRef);
   protected readonly vw = signal(0);
   protected readonly nat = signal<Size>({ w: 0, h: 0 }, { equal: (a, b) => a.w === b.w && a.h === b.h });
@@ -162,9 +169,25 @@ export class SeatMapComponent {
   private dragged = false;
 
   readonly focusId = signal<string | null>(null);
+  /** Trình vẽ: ô đang đứng. Theo vị trí chứ không theo id, vì tô xong thì ghế và phần tử của ô đều đổi. */
+  protected readonly at = linkedSignal<Room, GridPos | null>({
+    source: this.room,
+    computation: (room, prev) => nearestCell(room, prev?.value ?? null, prev?.source),
+    equal: (a, b) => a?.row === b?.row && a?.col === b?.col,
+  });
   protected readonly curFocus = computed(() => {
+    if (this.mode() === 'editor') return this.editorSeat()?.id;
     const id = this.focusId();
     return id && this.byId().has(id) ? id : firstFocusable(this.seatRows());
+  });
+  private readonly editorSeat = computed(() => {
+    const at = this.at();
+    return at ? seatAt(this.room().rows.find((r) => r.label === at.row)?.cells ?? [], at.col) : undefined;
+  });
+  /** Trình vẽ: khoá ô trống nhận Tab; null khi đang đứng trên ghế. */
+  protected readonly curCell = computed(() => {
+    const at = this.at();
+    return at && !this.editorSeat() ? at.row + ':' + at.col : null;
   });
 
   protected readonly flash = signal<Record<string, boolean>>({});
@@ -196,6 +219,12 @@ export class SeatMapComponent {
       this.room();
       this.mode();
       afterNextRender(() => this.measure(), { injector: this.injector });
+    });
+    // Trình vẽ: phòng vừa đổi mà DOM chưa vẽ lại, nên còn biết focus có đang ở trong sơ đồ không.
+    effect(() => {
+      this.room();
+      if (untracked(this.mode) !== 'editor' || !this.host.contains(document.activeElement)) return;
+      afterNextRender(() => this.focusStop(), { injector: this.injector });
     });
 
     this.destroyRef.onDestroy(() => {
@@ -251,9 +280,19 @@ export class SeatMapComponent {
     this.later(() => this.say.set(m), 30);
   }
 
-  protected onSeatClick(s: SeatData) {
+  protected onSeatFocus(s: SeatData) {
     this.focusId.set(s.id);
+    this.at.set({ row: s.row, col: s.col });
+  }
+
+  protected onSeatClick(s: SeatData) {
+    this.onSeatFocus(s);
     this.handleSeat(s);
+  }
+
+  protected onCellClick(row: string, col: number) {
+    this.at.set({ row, col });
+    this.paint.emit([{ row, col }]);
   }
 
   private handleSeat(s: SeatData) {
@@ -284,14 +323,37 @@ export class SeatMapComponent {
   }
 
   protected onSeatKey(e: KeyboardEvent, s: SeatData) {
-    if (!NAV_KEYS.includes(e.key)) return;
+    if (this.mode() === 'editor') {
+      this.onEditorKey(e);
+      return;
+    }
+    if (!isNavKey(e.key)) return;
     e.preventDefault();
-    const t = moveFocus(this.seatRows(), s, e.key as NavKey);
+    const t = moveFocus(this.seatRows(), s, e.key);
     if (!t) return;
     this.focusId.set(t.id);
     this.seatEl(t.id)?.focus({ preventScroll: true });
     const p = this.pos()[t.id];
     if (p && this.zoomed()) this.setView(ensureVisible(this.view(), p, this.vw(), this.vh(), this.nat()));
+  }
+
+  protected onEditorKey(e: KeyboardEvent) {
+    const from = this.at();
+    if (!from || !isNavKey(e.key)) return;
+    e.preventDefault();
+    this.at.set(moveCell(this.room(), from, e.key));
+    const id = this.curFocus();
+    const cell = this.curCell();
+    const el = id !== undefined ? this.seatEl(id) : this.cellEl(cell);
+    // Chưa phóng thì để trình duyệt cuộn trang tới ô; đang phóng thì tự kéo khung nhìn.
+    const zoomed = this.zoomed();
+    el?.focus({ preventScroll: zoomed });
+    const p = this.pos()[id ?? 'cell:' + cell];
+    if (p && zoomed) this.setView(ensureVisible(this.view(), p, this.vw(), this.vh(), this.nat()));
+  }
+
+  private focusStop() {
+    this.cv().nativeElement.querySelector<HTMLElement>('button[tabindex="0"]')?.focus({ preventScroll: true });
   }
 
   private finishBand(hit: string[]) {
@@ -439,5 +501,10 @@ export class SeatMapComponent {
   protected seatEl(id: string): HTMLElement | undefined {
     const all = this.cv().nativeElement.querySelectorAll<HTMLElement>('button[data-seat]');
     return [...all].find((el) => el.getAttribute('data-seat') === id);
+  }
+
+  private cellEl(key: string | null): HTMLElement | undefined {
+    const all = this.cv().nativeElement.querySelectorAll<HTMLElement>('button[data-cell]');
+    return [...all].find((el) => el.getAttribute('data-cell') === key);
   }
 }

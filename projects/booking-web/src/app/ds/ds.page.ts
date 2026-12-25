@@ -7,6 +7,7 @@ import {
 } from '@cinema/ui';
 import { DsAdmin } from './ds-admin';
 import { DsBrowse } from './ds-browse';
+import { DsEditor } from './ds-editor';
 import { DsSeats } from './ds-seats';
 import { DsTicket } from './ds-ticket';
 
@@ -19,6 +20,7 @@ import { DsTicket } from './ds-ticket';
     FooterSlotDirective, IconDirective, SkeletonComponent, StatusBadgeComponent, SwitchComponent, TabsComponent, ToastComponent,
     DsAdmin,
     DsBrowse,
+    DsEditor,
     DsSeats,
     DsTicket,
   ],

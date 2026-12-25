@@ -48,8 +48,10 @@
                 [style.grid-row]="ri + 1"
                 [attr.aria-label]="'Ô trống hàng ' + row.label + ', cột ' + (c.col + 1)"
                 [attr.data-cell]="c.key"
-                tabindex="-1"
-                (click)="paint.emit([{ row: row.label, col: c.col }])"
+                [attr.tabindex]="c.key === curCell() ? 0 : -1"
+                (click)="onCellClick(row.label, c.col)"
+                (keydown)="onEditorKey($event)"
+                (focus)="at.set({ row: row.label, col: c.col })"
               ></button>
             }
             @for (s of row.cells; track s.id) {
@@ -67,7 +69,7 @@
                 [selected]="!!selection()?.has(s.id)"
                 (click)="onSeatClick(s)"
                 (keydown)="onSeatKey($event, s)"
-                (focus)="focusId.set(s.id)"
+                (focus)="onSeatFocus(s)"
               ></button>
             }
             <span class="cb-seatmap__rowlabel" aria-hidden="true" [style.grid-column]="room().cols + 2" [style.grid-row]="ri + 1">{{
