@@ -1,4 +1,4 @@
-import { ChangeDetectionStrategy, Component, computed, input } from '@angular/core';
+import { ChangeDetectionStrategy, Component, computed, input, signal } from '@angular/core';
 import { oklchToHex } from '../brand/color';
 
 export function hashStr(s: string): number {
@@ -75,8 +75,8 @@ export function posterArt(seed: string, hue: number, variant?: number): { bg: st
   changeDetection: ChangeDetectionStrategy.OnPush,
   host: { class: 'cb-poster', role: 'img', '[attr.aria-label]': '"Poster " + title()' },
   template: `
-    @if (src(); as s) {
-      <img [src]="s" alt="" />
+    @if (src() !== broken() && src(); as s) {
+      <img [src]="s" alt="" (error)="broken.set(s)" />
     } @else {
       <svg viewBox="0 0 200 300" preserveAspectRatio="xMidYMid slice" aria-hidden="true">
         <svg:rect width="200" height="300" [attr.fill]="drawing().bg" />
@@ -105,5 +105,7 @@ export class PosterComponent {
   readonly hue = input<number>();
   readonly art = input<number>();
 
+  /** Ảnh không tải được: vẽ theo tên thay cho biểu tượng ảnh vỡ. */
+  protected readonly broken = signal<string | undefined>(undefined);
   protected readonly drawing = computed(() => posterArt(this.title(), this.hue() ?? hashStr(this.title()) % 360, this.art()));
 }

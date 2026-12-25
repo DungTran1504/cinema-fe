@@ -22,6 +22,7 @@ export const routes: Routes = [
     children: [
       { path: 'tong-quan', loadComponent: () => import('./pages/overview/overview.page').then((m) => m.OverviewPage), canActivate: [staffGuard], data: { roles: MANAGERS } },
       { path: 'lich-chieu', loadComponent: () => import('./pages/schedule/schedule.page').then((m) => m.SchedulePage), canActivate: [staffGuard], data: { roles: MANAGERS } },
+      { path: 'phim', loadComponent: () => import('./pages/movies/movies.page').then((m) => m.MoviesPage), canActivate: [staffGuard], data: { roles: MANAGERS } },
     ],
   },
   { path: '**', component: EmptyPage, canActivate: [staffGuard] },

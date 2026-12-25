@@ -1,0 +1,19 @@
+/* Phần viết thẳng trong d4-Movies; bố cục chung ở styles/admin.css. */
+:host { display: contents; }
+.ph-title { gap: 2px; }
+.ph-list { overflow: hidden; }
+.is-old { opacity: 0.6; }
+.ph-tools { padding: 12px 16px; border-bottom: 1px solid var(--line); }
+.ph-find { width: 260px; }
+.ph-rating { width: 180px; }
+.ph-poster { flex: none; width: 36px; }
+/* Màn hẹp thì các cột kia co lại trước, tên phim còn đủ chỗ. */
+.ph-name { gap: 0; min-width: clamp(96px, calc(44.5vw - 360px), 248px); }
+.ph-state { padding: 40px var(--space-6); }
+/* Khung cuộn của bảng cắt mất chú giải ở dòng đầu, nên hiện nó bên phải nhãn cho vừa trong một dòng. */
+.ph-list ::ng-deep .cb-rating .cb-tip { top: 50%; bottom: auto; left: calc(100% + 8px); max-width: 320px; transform: translate(0, -50%); }
+
+@media (max-width: 1365px) {
+  /* Lề ngang của ô trong cb-data-table lấy từ --space-4. */
+  .ph-list cb-data-table { --space-4: var(--space-2); }
+}

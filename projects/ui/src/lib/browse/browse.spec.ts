@@ -111,6 +111,22 @@ describe('Duyệt phim', () => {
     expect(el.querySelector('#p2 svg')).toBeNull();
   });
 
+  it('ảnh poster hỏng thì vẽ theo tên, đổi ảnh khác thì thử lại', () => {
+    const f = TestBed.createComponent(PosterComponent);
+    const el = f.nativeElement as HTMLElement;
+    const show = (src: string | null) => {
+      f.componentRef.setInput('src', src);
+      f.detectChanges();
+      return [el.querySelector('img')?.getAttribute('src'), !!el.querySelector('svg')];
+    };
+    f.componentRef.setInput('title', 'Phim');
+    expect(show('/hong.jpg')).toEqual(['/hong.jpg', false]);
+    el.querySelector('img')!.dispatchEvent(new Event('error'));
+    expect(show('/hong.jpg')).toEqual([undefined, true]);
+    expect(show('/moi.jpg')).toEqual(['/moi.jpg', false]);
+    expect(show(null)).toEqual([undefined, true]);
+  });
+
   it('logo', () => {
     expect(initials('Rạp Mây Xanh')).toBe('MX');
     expect(initials('Rạp Hải Đăng')).toBe('HĐ');
