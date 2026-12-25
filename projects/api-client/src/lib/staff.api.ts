@@ -43,7 +43,7 @@ export class StaffApi {
   }
 
   movies(): Observable<MovieView[]> {
-    return this.http.get<MovieView[]>(`${BASE}/movies`).pipe(mapApiError());
+    return timed(this.http.get<MovieView[]>(`${BASE}/movies`), TIMEOUT_MS);
   }
 
   movieStats(): Observable<MovieStats[]> {
@@ -74,7 +74,7 @@ export class StaffApi {
 
   /** Phòng theo thứ tự tạo, kèm sơ đồ ghế (có cả ghế hỏng). */
   rooms(cinemaId: string): Observable<RoomView[]> {
-    return this.http.get<RoomView[]>(`${this.cinema(cinemaId)}/rooms`).pipe(mapApiError());
+    return timed(this.http.get<RoomView[]>(`${this.cinema(cinemaId)}/rooms`), TIMEOUT_MS);
   }
 
   room(id: string): Observable<RoomView> {

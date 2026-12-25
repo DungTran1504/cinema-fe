@@ -1,0 +1,145 @@
+<div class="ad-head">
+  <div class="ad-col pf-title">
+    <a class="ad-link ad-row pf-back" routerLink="/phim"><svg cbIcon name="chevron-left" [size]="16"></svg>Phim</a>
+    <h1 class="ad-h1">{{ heading() }}</h1>
+  </div>
+  @if (badge(); as b) {
+    <cb-status-badge [tone]="b.tone" [icon]="b.icon">{{ b.text }}</cb-status-badge>
+  }
+  @if (view() === 'form') {
+    <span class="ad-spacer"></span>
+    <a cbButton variant="ghost" routerLink="/phim">Hủy</a>
+    <button cbButton variant="primary" icon="check" type="submit" form="pf-form" [disabled]="!canSave()" [loading]="saving()">Lưu thay đổi</button>
+  }
+</div>
+
+@switch (view()) {
+  @case ('form') {
+    @let d = draft();
+    @let err = errors();
+    @if (moved() || failure()) {
+      <div class="ad-banner ad-banner--danger" role="alert">
+        <svg cbIcon name="triangle-alert" [size]="20" class="pf-bad"></svg>
+        <span>
+          @if (moved()) {
+            <b>Phim này vừa được người khác sửa.</b> Lấy bản mới thì ô bạn đã đổi vẫn giữ.
+            <button type="button" class="ad-link pf-take" (click)="takeNew()">Lấy bản mới</button>
+          } @else {
+            {{ failure() }}
+          }
+        </span>
+      </div>
+    }
+    <div class="pf-grid">
+      <section class="ad-card ad-pad ad-col" aria-label="Poster">
+        <span class="pf-label">Poster</span>
+        <div class="pf-poster">
+          <cb-poster [title]="base()?.title ?? ''" [src]="d.posterUrl" />
+          <span class="cb-poster__rating"><cb-age-rating [rating]="d.rating" [tooltip]="false" /></span>
+        </div>
+        <div class="ad-row pf-tools">
+          <input #file type="file" hidden aria-label="Chọn ảnh poster" [accept]="accept" (change)="pickPoster(file)" />
+          <button class="pf-upload" cbButton size="sm" icon="download" aria-describedby="pf-poster-rule" [disabled]="saving()" (click)="file.click()">Tải ảnh khác</button>
+          <button cbButton variant="ghost" size="sm" [disabled]="saving() || (!d.posterUrl && !uploading())" (click)="removePoster()">Xóa</button>
+        </div>
+        @if (posterError(); as text) {
+          <span class="ad-cap pf-bad" role="alert">{{ text }}</span>
+        }
+        <span class="ad-cap pf-note" role="status">{{ uploading() ? 'Đang tải ảnh lên…' : posterNote() }}</span>
+        <span class="ad-cap" id="pf-poster-rule">JPG, PNG hoặc WebP, tỉ lệ 2:3, tối thiểu 600 × 900 px, tối đa 2 MB.</span>
+      </section>
+      <section class="ad-card ad-pad" aria-label="Thông tin phim">
+        <form id="pf-form" class="pf-fields" novalidate (submit)="$event.preventDefault(); submit()">
+          <cb-text-field class="pf-4" label="Tên phim" [required]="true" [error]="err.title">
+            <input #titleBox cbInput type="text" maxlength="120" autocomplete="off" [readOnly]="saving()" [value]="d.title" (input)="set('title', titleBox.value)" (change)="touch('title')" />
+          </cb-text-field>
+          <cb-select class="pf-2" label="Trạng thái" [error]="err.status">
+            <select #status cbInput [disabled]="saving()" (change)="pickStatus(status.value)">
+              @for (s of statuses; track s.value) {
+                <option [value]="s.value" [selected]="s.value === d.status">{{ s.label }}</option>
+              }
+            </select>
+          </cb-select>
+          <div class="ad-col pf-2 pf-minutes">
+            <cb-text-field label="Thời lượng" [error]="err.minutes" [hint]="durationHint()">
+              <input #minutes cbInput type="text" inputmode="numeric" maxlength="3" autocomplete="off" [readOnly]="saving()" [value]="d.minutes" (input)="set('minutes', minutes.value)" (change)="touch('minutes')" />
+              <span cbSuffix>phút</span>
+            </cb-text-field>
+            @if (keptShows(); as n) {
+              <span class="ad-cap" role="status">{{ n }} suất đã xếp giữ nguyên giờ kết thúc cũ.</span>
+            }
+          </div>
+          <cb-text-field class="pf-2" label="Ngày khởi chiếu" prefixIcon="calendar" [error]="err.release">
+            <input #release cbInput type="text" inputmode="numeric" maxlength="10" autocomplete="off" [readOnly]="saving()" [value]="d.release" (input)="set('release', release.value)" (change)="leaveRelease()" />
+          </cb-text-field>
+          <cb-select class="pf-2" label="Ngôn ngữ">
+            <select #language cbInput [disabled]="saving()" (change)="set('language', language.value)">
+              @for (l of languages(); track l) {
+                <option [value]="l" [selected]="l === d.language">{{ l || 'Chưa chọn' }}</option>
+              }
+            </select>
+          </cb-select>
+          <div class="ad-col pf-6 pf-ratings">
+            <span class="pf-label">Phân loại tuổi</span>
+            <div class="ad-row ad-wrap pf-tools" role="radiogroup" aria-label="Phân loại tuổi" [attr.aria-invalid]="err.rating ? 'true' : null" [attr.aria-describedby]="err.rating ? 'pf-rating-error' : null">
+              @for (r of ratings; track r) {
+                <button type="button" role="radio" class="ad-iconbtn pf-rate" [attr.aria-checked]="r === d.rating" [tabindex]="r === d.rating ? 0 : -1" [disabled]="saving()" (click)="set('rating', r)" (keydown)="onRatingKey($event)">
+                  <cb-age-rating [rating]="r" [showText]="true" [tooltip]="false" />
+                </button>
+              }
+            </div>
+            @if (err.rating; as text) {
+              <span class="ad-cap pf-bad" id="pf-rating-error">{{ text }}</span>
+            }
+          </div>
+          <cb-text-field class="pf-3" label="Thể loại" hint="Cách nhau bằng dấu phẩy">
+            <input #genres cbInput type="text" autocomplete="off" [readOnly]="saving()" [value]="d.genres" (input)="set('genres', genres.value)" />
+          </cb-text-field>
+          <cb-text-field class="pf-3" label="Đạo diễn">
+            <input #director cbInput type="text" autocomplete="off" [readOnly]="saving()" [value]="d.director" (input)="set('director', director.value)" />
+          </cb-text-field>
+          <cb-text-field class="pf-6" label="Diễn viên">
+            <input #cast cbInput type="text" autocomplete="off" [readOnly]="saving()" [value]="d.cast" (input)="set('cast', cast.value)" />
+          </cb-text-field>
+          <cb-text-field class="pf-6" label="Mô tả" hint="Hiện trên trang chi tiết phim, nên dưới 400 ký tự">
+            <textarea #description cbInput rows="4" [readOnly]="saving()" [value]="d.description" (input)="set('description', description.value)"></textarea>
+          </cb-text-field>
+        </form>
+      </section>
+    </div>
+  }
+  @case ('loading') {
+    <div class="pf-grid" aria-busy="true">
+      <section class="ad-card ad-pad"><cb-skeleton shape="rect" width="100%" height="357px" /></section>
+      <section class="ad-card ad-pad ad-col">
+        @for (i of [1, 2, 3, 4, 5, 6]; track i) {
+          <cb-skeleton shape="rect" width="100%" height="64px" />
+        }
+      </section>
+    </div>
+  }
+  @case ('missing') {
+    <section class="ad-card pf-state">
+      <cb-error-state kind="notfound" icon="film" title="Không tìm thấy phim" description="Phim này không có trong danh sách của rạp. Kiểm tra lại đường dẫn nhé.">
+        <a cbButton cbActions variant="primary" routerLink="/phim">Về danh sách phim</a>
+      </cb-error-state>
+    </section>
+  }
+  @case ('error') {
+    <section class="ad-card pf-state">
+      <cb-error-state [kind]="loadFailure().kind" [description]="loadFailure().description">
+        <button cbButton cbActions variant="primary" icon="refresh-cw" (click)="open()">Thử lại</button>
+      </cb-error-state>
+    </section>
+  }
+}
+
+@if (stopping()) {
+  <cb-dialog tone="warning" icon="triangle-alert" title="Ngừng chiếu phim này?" (dismiss)="stopping.set(false)"
+    [description]="'Phim còn ' + onSale() + ' suất đang bán. Ngừng chiếu thì khách không thấy phim trên trang bán vé nữa; vé đã bán vẫn dùng được.'">
+    <ng-container cbActions>
+      <button cbButton data-autofocus (click)="stopping.set(false)">Để sau</button>
+      <button cbButton variant="danger" (click)="stopAnyway()">Vẫn ngừng chiếu</button>
+    </ng-container>
+  </cb-dialog>
+}

@@ -25,7 +25,8 @@ import { LiveData } from '../../shared/live-data';
 import { loadFailure } from '../../shared/load-failure';
 import { pollWhileVisible } from '../../shared/poll';
 import { StaleBannerComponent } from '../../shared/stale-banner';
-import { copyNotices, DaySchedule, isOpened, Notice, openNotices, pickShow, roomRows, savedNotice, seatTypes, sellable, showTime, ShowtimeSaved, toTimeline, unsure } from './schedule.model';
+import { unsure } from '../../shared/unsure';
+import { copyNotices, DaySchedule, isOpened, Notice, openNotices, pickShow, roomRows, savedNotice, seatTypes, sellable, showTime, ShowtimeSaved, toTimeline } from './schedule.model';
 import { ShowtimeDrawerComponent } from './showtime-drawer';
 import { ShowtimeFormComponent } from './showtime-form';
 

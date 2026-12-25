@@ -302,6 +302,20 @@ describe('API cho nhân viên', () => {
     expect([codes[9], media.cancelled]).toEqual(['ảnh NETWORK', true]);
   });
 
+  it('danh sách phim, phòng treo quá 15 giây thành NETWORK', () => {
+    vi.useFakeTimers();
+    const { staff, ctrl } = setup();
+    const codes: string[] = [];
+    const error = (e: ApiError) => codes.push(e.code);
+    staff.movies().subscribe({ error });
+    staff.rooms('c1').subscribe({ error });
+    const all = ctrl.match(() => true);
+    vi.advanceTimersByTime(14_999);
+    expect([codes, all.length]).toEqual([[], 2]);
+    vi.advanceTimersByTime(1);
+    expect([codes, all.map((r) => r.cancelled)]).toEqual([['NETWORK', 'NETWORK'], [true, true]]);
+  });
+
   it('báo cáo ngày và doanh thu 7 ngày; lỗi thành ApiError', () => {
     const { report, ctrl } = setup();
     let err: unknown;
