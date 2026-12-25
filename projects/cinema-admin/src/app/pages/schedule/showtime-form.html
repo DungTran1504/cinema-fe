@@ -11,7 +11,7 @@
       </select>
     </cb-select>
     <div class="sf-two">
-      <cb-select label="Phòng">
+      <cb-select label="Phòng" [error]="priceRows().length ? undefined : 'Phòng này chưa có ghế bán được.'">
         <select #roomBox cbInput [disabled]="!!busy()" (change)="pickRoom(roomBox.value)">
           @for (r of roomChoices(); track r.id) {
             <option [value]="r.id" [selected]="r.id === roomId()">{{ r.label }}</option>

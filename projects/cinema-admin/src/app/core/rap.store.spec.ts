@@ -124,6 +124,27 @@ describe('RapStore', () => {
     });
   });
 
+  describe('putCinema', () => {
+    const NEW = { id: 'c0', name: 'Thử 6b', address: null, openingHours: null, roomCount: 0 };
+
+    it('cụm mới đứng cuối như thứ tự server, cụm đã có thì thay tại chỗ; giữ cụm đang chọn', async () => {
+      const { rap } = await loaded();
+      rap.putCinema(NEW);
+      rap.putCinema({ ...CINEMAS[0], name: 'Tên mới' });
+      expect(rap.cinemas().map((c) => c.name)).toEqual(['Tên mới', CINEMAS[1].name, 'Thử 6b']);
+      expect(rap.cinema()!.id).toBe('c1');
+    });
+
+    it('lượt tải đọc trước khi lưu về muộn thì không đè', async () => {
+      const { rap, ctrl } = await loaded();
+      const old = rap.refreshCinemas();
+      rap.putCinema(NEW);
+      ctrl.expectOne(CINEMAS_URL).flush(CINEMAS);
+      await old;
+      expect(rap.cinemas()).toHaveLength(3);
+    });
+  });
+
   it('cùng người thì tải một lần, đổi người thì tải lại', async () => {
     const { rap, ctrl, user } = await loaded();
     await rap.load();

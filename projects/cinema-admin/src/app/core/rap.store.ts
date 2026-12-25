@@ -66,6 +66,12 @@ export class RapStore {
     return cinemas;
   }
 
+  /** Cụm vừa lưu xong: hiện ngay, bỏ lượt tải đang chạy vì có thể đã đọc trước khi lưu. */
+  putCinema(c: AdminCinemaView): void {
+    this.refreshes++;
+    this.cinemasSig.update((all) => (all.some((x) => x.id === c.id) ? all.map((x) => (x.id === c.id ? c : x)) : [...all, c]));
+  }
+
   theme(mode: BrandTheme): void {
     document.documentElement.dataset['theme'] = mode;
     const color = this.tenantSig()?.brandColor;

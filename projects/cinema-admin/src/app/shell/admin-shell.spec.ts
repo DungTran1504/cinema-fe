@@ -21,7 +21,7 @@ class Blank {}
 /** Route thật, riêng trang trong khung để trống: mỗi trang có spec riêng. Thêm một trang con để kiểm menu. */
 const shellOnly = routes.map((r) => ({
   ...r,
-  children: r.children && [...r.children.map((c) => ({ ...c, loadComponent: undefined, component: Blank })), { path: 'phim/moi', component: Blank }],
+  children: r.children && [...r.children.map((c) => ({ ...c, loadComponent: undefined, component: Blank })), { path: 'cum-rap/phong/r1', component: Blank }],
 }));
 
 interface Options {
@@ -87,30 +87,31 @@ describe('AdminShell', () => {
     document.documentElement.removeAttribute('style');
   });
 
-  it('menu: 5 mục đúng thứ tự, chỉ mục có màn', async () => {
+  it('menu: 6 mục đúng thứ tự, chỉ mục có màn', async () => {
     const { $, $$, links } = await setup();
     expect($('nav')!.getAttribute('aria-label')).toBe('Quản trị rạp');
     expect(links().map((a) => [text(a), a.getAttribute('href')])).toEqual([
       ['Tổng quan', '/tong-quan'],
       ['Lịch chiếu', '/lich-chieu'],
       ['Phim', '/phim'],
+      ['Cụm rạp & Phòng chiếu', '/cum-rap'],
       ['Bán tại quầy', '/quay'],
       ['Soát vé', '/soat-ve'],
     ]);
     expect($$('.ad-navlabel').map(text)).toEqual(['Tại rạp']);
-    expect($$('ul.ad-nav').map((ul) => ul.querySelectorAll('li > a').length)).toEqual([3, 2]);
+    expect($$('ul.ad-nav').map((ul) => ul.querySelectorAll('li > a').length)).toEqual([4, 2]);
     for (const label of ['Bảng giá', 'Đơn hàng']) expect(text($('nav'))).not.toContain(label);
     expect(links().every((a) => a.querySelector('svg.cb-icon'))).toBe(true);
   });
 
   it('mọi mục menu đều có route', () => {
-    expect(NAV).toHaveLength(5);
+    expect(NAV).toHaveLength(6);
     for (const it of NAV) expect(paths(routes)).toContain(it.path);
   });
 
   it('menu theo vai trò', () => {
     const labels = (...roles: StaffUser['roles']) => navFor(roles).map((it) => it.label);
-    expect(labels('CINEMA_MANAGER')).toEqual(['Tổng quan', 'Lịch chiếu', 'Phim', 'Bán tại quầy', 'Soát vé']);
+    expect(labels('CINEMA_MANAGER')).toEqual(['Tổng quan', 'Lịch chiếu', 'Phim', 'Cụm rạp & Phòng chiếu', 'Bán tại quầy', 'Soát vé']);
     expect(labels('CASHIER')).toEqual(['Bán tại quầy']);
     expect(labels('TICKET_CHECKER')).toEqual(['Soát vé']);
     expect(labels('CASHIER', 'TICKET_CHECKER')).toEqual(['Bán tại quầy', 'Soát vé']);
@@ -130,6 +131,11 @@ describe('AdminShell', () => {
       await router.navigateByUrl(url);
       await draw();
       expect([router.url, current()]).toEqual([url, ['Phim']]);
+    }
+    for (const url of ['/cum-rap', '/cum-rap/phong/r1']) {
+      await router.navigateByUrl(url);
+      await draw();
+      expect([router.url, current()]).toEqual([url, ['Cụm rạp & Phòng chiếu']]);
     }
     // khung giữ nguyên khi đổi trang
     expect($('app-admin-shell')).toBe(shell);
@@ -156,7 +162,7 @@ describe('AdminShell', () => {
     for (const cinemas of [CINEMAS.slice(0, 1), []]) {
       const { $, links } = await setup({ user: { roles: ['CINEMA_MANAGER'] }, cinemas });
       expect($('select')).toBeNull();
-      expect(links()).toHaveLength(5);
+      expect(links()).toHaveLength(6);
       TestBed.resetTestingModule();
     }
   });

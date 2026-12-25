@@ -26,6 +26,7 @@ export const routes: Routes = [
       { path: 'phim', loadComponent: () => import('./pages/movies/movies.page').then((m) => m.MoviesPage), canActivate: [staffGuard], data: { roles: MANAGERS } },
       { path: 'phim/moi', loadComponent: () => import('./pages/movies/movie-form.page').then((m) => m.MovieFormPage), canActivate: [staffGuard], canDeactivate: [unsavedGuard], data: { roles: MANAGERS } },
       { path: 'phim/:id', loadComponent: () => import('./pages/movies/movie-form.page').then((m) => m.MovieFormPage), canActivate: [staffGuard], canDeactivate: [unsavedGuard], data: { roles: MANAGERS } },
+      { path: 'cum-rap', loadComponent: () => import('./pages/rooms/rooms.page').then((m) => m.RoomsPage), canActivate: [staffGuard], data: { roles: MANAGERS } },
     ],
   },
   { path: '**', component: EmptyPage, canActivate: [staffGuard] },
