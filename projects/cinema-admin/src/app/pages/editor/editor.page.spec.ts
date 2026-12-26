@@ -13,6 +13,7 @@ import { SessionStore } from '../../core/session.store';
 import { FakeResizeObserver } from '../../shared/resize-observer.fixture';
 import { UnsavedChanges } from '../../shared/unsaved-changes';
 import { AdminShell } from '../../shell/admin-shell';
+import { NO_REFUNDS } from '../orders/orders.fixture';
 import { Q1, roomOf, TD } from '../rooms/rooms.fixture';
 import { LAYOUTS } from './editor.fixture';
 import { template, toLayout } from './editor.model';
@@ -81,6 +82,7 @@ async function setup(cinemas: AdminCinemaView[] = [Q1, TD]) {
       ),
       provideHttpClient(),
       provideHttpClientTesting(),
+      NO_REFUNDS,
     ],
   });
   const harness = await RouterTestingHarness.create();

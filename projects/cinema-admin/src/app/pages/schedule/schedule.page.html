@@ -30,6 +30,9 @@
     <span class="ad-row ad-cap lc-legend">
       <span class="ad-row"><svg cbIcon name="pencil" [size]="14"></svg>Nháp</span>
       <span class="ad-row"><svg cbIcon name="ticket" [size]="14"></svg>Đang bán</span>
+      @if (hasCounterOnly()) {
+        <span class="ad-row"><svg cbIcon name="store" [size]="14"></svg>Chỉ bán ở quầy</span>
+      }
       <span class="ad-row"><svg cbIcon name="lock" [size]="14"></svg>Đã đóng</span>
       <span>Phần nhạt cuối khối = 15 phút dọn phòng</span>
     </span>
@@ -51,6 +54,9 @@
           <b>{{ n.lead }}</b>
         }
         {{ n.text }}
+        @if (n.unpriced) {
+          <span class="lc-unpriced">Bạn sửa giá trong từng suất nhé. Suất tạo sau thì lấy sẵn giá từ <a class="ad-link" routerLink="/bang-gia">Bảng giá</a>.</span>
+        }
       </span>
     </div>
   }
@@ -115,7 +121,7 @@
 @if (data(); as d) {
   <!-- Ngăn kéo đứng trước: đóng xong trả focus rồi hộp sửa mới nhớ chỗ để trả. -->
   @if (detail(); as x) {
-    <app-showtime-drawer [show]="x.show" [types]="x.types" [sellable]="x.sellable" [past]="past()" [offline]="offline()" [opening]="work().sending === 'open'" [reload]="reload"
+    <app-showtime-drawer [show]="x.show" [types]="x.types" [sellable]="x.sellable" [counterOnly]="x.counterOnly" [past]="past()" [offline]="offline()" [opening]="work().sending === 'open'" [reload]="reload"
       (edit)="startEdit(x.show)" (open)="openOne(x.show)" (cancelled)="onCancelled($event)" (dismiss)="detailId.set(undefined)" />
   }
   @if (form(); as f) {

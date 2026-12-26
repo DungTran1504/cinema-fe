@@ -21,6 +21,8 @@ import {
   ToastService,
 } from '@cinema/ui';
 import { catchError, from, map, Observable, of, Subscription, switchMap, timeout } from 'rxjs';
+import { SessionStore } from '../../core/session.store';
+import { checkImage, IMAGE_ACCEPT, IMAGE_SIZE, POSTER_RULE } from '../../shared/image-file';
 import { loadFailure } from '../../shared/load-failure';
 import { UnsavedChanges } from '../../shared/unsaved-changes';
 import { attempt, unsure, why } from '../../shared/unsure';
@@ -42,11 +44,12 @@ import {
   validateMovie,
 } from './movie-form.model';
 import { MOVIE_STATUS } from './movies.model';
-import { checkPoster, IMAGE_SIZE, POSTER_ACCEPT } from './poster-file';
 
 const RATING_KEYS = Object.keys(RATINGS) as Rating[];
 /** Hỏi lại số suất trước khi ngừng chiếu: chờ lâu hơn thì dùng số đã biết. */
 const STATS_WAIT_MS = 4000;
+const OWNER_ONLY = 'Chỉ chủ rạp được cho phim ngừng chiếu hoặc chiếu lại.';
+const STATUSES = Object.entries(MOVIE_STATUS).map(([value, { label }]) => ({ value, label }));
 const STEPS: Record<string, number> = { ArrowRight: 1, ArrowDown: 1, ArrowLeft: -1, ArrowUp: -1 };
 
 interface PosterResult {
@@ -85,6 +88,7 @@ export class MovieFormPage {
   private readonly router = inject(Router);
   private readonly toast = inject(ToastService);
   private readonly unsaved = inject(UnsavedChanges);
+  private readonly owner = inject(SessionStore).owner;
   private readonly size = inject(IMAGE_SIZE);
   private readonly injector = inject(Injector);
   private readonly host = inject<ElementRef<HTMLElement>>(ElementRef).nativeElement;
@@ -153,9 +157,12 @@ export class MovieFormPage {
   protected readonly onSale = computed(() => this.stats()?.onSaleShows ?? 0);
   protected readonly languages = computed(() => languageOptions(this.base()?.language ?? '', this.draft().language));
 
-  protected readonly statuses = Object.entries(MOVIE_STATUS).map(([value, { label }]) => ({ value, label }));
+  /** Không phải chủ rạp mà phim đang ngừng chiếu: chỉ xem trạng thái, các ô khác vẫn sửa được. */
+  protected readonly statusLocked = computed(() => !this.owner() && this.base()?.status === 'STOPPED');
+  protected readonly statuses = computed(() => STATUSES.filter((s) => s.value !== 'STOPPED' || this.owner() || this.statusLocked()));
+  protected readonly statusHint = computed(() => (this.owner() ? undefined : OWNER_ONLY));
   protected readonly ratings = RATING_KEYS;
-  protected readonly accept = POSTER_ACCEPT;
+  protected readonly accept = IMAGE_ACCEPT;
 
   constructor() {
     const destroyRef = inject(DestroyRef);
@@ -227,7 +234,7 @@ export class MovieFormPage {
     if (!file) return;
     this.dropUpload();
     this.uploading.set(true);
-    this.upload = from(checkPoster(file, this.size))
+    this.upload = from(checkImage(file, this.size, POSTER_RULE))
       .pipe(switchMap(({ error, note }) => (error ? of<PosterResult>({ error }) : this.sendPoster(file, note))))
       .subscribe(({ url, note, error }) => {
         this.uploading.set(false);
@@ -270,12 +277,19 @@ export class MovieFormPage {
   protected takeNew(): void {
     const now = this.moved();
     if (!now) return;
-    this.draft.update((d) => mergeDraft(d, toDraft(this.base()), toDraft(now)));
-    this.base.set(now);
-    this.forget();
+    // Chủ rạp vừa ngừng chiếu: giữ trạng thái quản lý đã chọn thì lưu lần nào cũng bị từ chối.
+    this.rebase(now, this.owner() || now.status !== 'STOPPED');
     this.moved.set(undefined);
     // Nút vừa bấm sẽ biến mất.
     this.titleBox()?.nativeElement.focus();
+  }
+
+  private rebase(now: MovieView, keepStatus: boolean): void {
+    const base = this.base();
+    const draft = mergeDraft(this.draft(), toDraft(base), toDraft(now));
+    this.draft.set(keepStatus ? draft : { ...draft, status: now.status });
+    this.base.set(now);
+    if (now.version !== base?.version) this.forget();
   }
 
   /** Người khác có thể vừa mở bán: hỏi lại số suất rồi mới quyết định có hỏi người dùng không. */
@@ -331,6 +345,7 @@ export class MovieFormPage {
       if (visit !== this.visit) return undefined;
       // 502 nhưng rõ kết quả: server đã bỏ lần lưu này.
       if (error.code === 'SYNC_FAILED') return this.say('Chưa lưu được, phim vẫn giữ nguyên. Hệ thống đặt vé chưa nhận, bạn thử lại sau nhé.');
+      if (error.code === 'OWNER_ONLY' && base) return this.resetStatus(base, visit);
       const [lost, changed] = [unsure(error), error.code === 'MOVIE_CHANGED'];
       if (!lost && !changed) return this.refuse(error);
       this.sent.push(body);
@@ -349,6 +364,15 @@ export class MovieFormPage {
       // 409 chỉ vì một bản cũ của chính mình: đã có version mới, gửi tiếp một lần.
       if (lost || !again) return this.fail(error);
     }
+  }
+
+  /** Server từ chối đổi trạng thái, chắc chắn chưa lưu: trạng thái về bản của server, ô khác đã sửa thì giữ. */
+  private async resetStatus(base: MovieView, visit: number): Promise<undefined> {
+    const { ok: list } = await attempt(this.staff.movies());
+    if (visit !== this.visit) return undefined;
+    // Chưa tải được thì bản đang có vẫn đúng: server so phiên bản trước rồi mới xét quyền.
+    this.rebase(list?.find((m) => m.id === base.id) ?? base, false);
+    return this.say(OWNER_ONLY);
   }
 
   private body(): MovieInput {

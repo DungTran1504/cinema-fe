@@ -1,5 +1,5 @@
-import { computed, inject, Injectable, signal } from '@angular/core';
-import { AdminCinemaView, CatalogApi, StaffApi, TenantInfo } from '@cinema/api-client';
+import { computed, effect, inject, Injectable, signal, untracked } from '@angular/core';
+import { AdminCinemaView, CatalogApi, StaffApi, StaffUser, TenantInfo } from '@cinema/api-client';
 import { applyBrand, BrandTheme, clearBrand, themeMode } from '@cinema/ui';
 import { firstValueFrom } from 'rxjs';
 import { SessionStore } from './session.store';
@@ -14,6 +14,9 @@ function saved(): string | null {
   }
 }
 
+/** Người đăng nhập và các cụm được giao: khác đi thì danh sách cụm đang có là cũ. */
+const scopeOf = (u: StaffUser) => [u.id, ...[...u.cinemaIds].sort()].join();
+
 /** Rạp và cụm của người đang đăng nhập; rạp suy từ token nên chỉ tải khi đã có phiên. */
 @Injectable({ providedIn: 'root' })
 export class RapStore {
@@ -24,12 +27,21 @@ export class RapStore {
   private readonly cinemasSig = signal<AdminCinemaView[]>([]);
   private readonly picked = signal(saved());
   private refreshes = 0;
-  private loading: { userId: string; done: Promise<void> } | null = null;
+  private tenantTurn = 0;
+  private loading: { userId: string; scope: string; done: Promise<void> } | null = null;
 
   readonly tenant = this.tenantSig.asReadonly();
   readonly cinemas = this.cinemasSig.asReadonly();
   /** Cụm đã lưu mà không còn quyền thì lấy cụm đầu. */
   readonly cinema = computed(() => this.cinemasSig().find((c) => c.id === this.picked()) ?? this.cinemasSig().at(0));
+
+  constructor() {
+    // Chủ rạp vừa đổi cụm được giao: phiên làm mới là biết, màn đang mở không phải tải lại trang.
+    effect(() => {
+      const user = this.session.user();
+      if (user && this.loading?.userId === user.id && this.loading.scope !== scopeOf(user)) untracked(() => void this.load().catch(() => undefined));
+    });
+  }
 
   selectCinema(id: string): void {
     this.picked.set(id);
@@ -40,11 +52,12 @@ export class RapStore {
     }
   }
 
-  /** Mỗi người đăng nhập tải một lần; lỗi thì ném, lần gọi sau tải lại. */
+  /** Mỗi người đăng nhập tải một lần cho tới khi cụm được giao đổi; lỗi thì ném, lần gọi sau tải lại. */
   async load(): Promise<void> {
-    const userId = this.session.user()?.id;
-    if (!userId) return;
-    if (this.loading?.userId !== userId) this.loading = { userId, done: this.fetch(userId) };
+    const user = this.session.user();
+    if (!user) return;
+    const scope = scopeOf(user);
+    if (this.loading?.scope !== scope) this.loading = { userId: user.id, scope, done: this.fetch(scope) };
     const mine = this.loading;
     try {
       await mine.done;
@@ -66,6 +79,15 @@ export class RapStore {
     return cinemas;
   }
 
+  /** Tải lại tên, logo, màu sau khi lưu Cài đặt và áp cho cả khung. */
+  async refreshTenant(): Promise<void> {
+    const [userId, turn] = [this.session.user()?.id, ++this.tenantTurn];
+    const tenant = await firstValueFrom(this.catalog.tenant());
+    if (turn !== this.tenantTurn || this.session.user()?.id !== userId) return;
+    this.tenantSig.set(tenant);
+    this.theme(themeMode());
+  }
+
   /** Cụm vừa lưu xong: hiện ngay, bỏ lượt tải đang chạy vì có thể đã đọc trước khi lưu. */
   putCinema(c: AdminCinemaView): void {
     this.refreshes++;
@@ -78,9 +100,9 @@ export class RapStore {
     if (!color || !applyBrand(color, mode)) clearBrand();
   }
 
-  private async fetch(userId: string): Promise<void> {
+  private async fetch(scope: string): Promise<void> {
     const [tenant, cinemas] = await Promise.all([firstValueFrom(this.catalog.tenant()), firstValueFrom(this.staff.cinemas())]);
-    if (this.loading?.userId !== userId) return;
+    if (this.loading?.scope !== scope) return;
     this.tenantSig.set(tenant);
     this.cinemasSig.set(cinemas);
   }

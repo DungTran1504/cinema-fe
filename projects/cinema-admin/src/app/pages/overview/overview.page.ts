@@ -29,6 +29,7 @@ import {
 import { firstValueFrom } from 'rxjs';
 import { RapStore } from '../../core/rap.store';
 import { SessionStore } from '../../core/session.store';
+import { saveCsv } from '../../shared/csv';
 import { DAY_MS, shiftDay } from '../../shared/day';
 import { LiveData } from '../../shared/live-data';
 import { loadFailure } from '../../shared/load-failure';
@@ -154,12 +155,7 @@ export class OverviewPage {
   protected download(): void {
     const [cinema, d] = [this.cinema(), this.data()];
     if (!cinema || !d) return;
-    const url = URL.createObjectURL(new Blob([toCsv(cinema.name, d.date, d.summary, d.week)], { type: 'text/csv;charset=utf-8' }));
-    const a = document.createElement('a');
-    a.href = url;
-    a.download = `Báo cáo ${cinema.name} ${d.date}.csv`;
-    a.click();
-    setTimeout(() => URL.revokeObjectURL(url));
+    saveCsv(`Báo cáo ${cinema.name} ${d.date}.csv`, toCsv(cinema.name, d.date, d.summary, d.week));
   }
 
   private open(): void {

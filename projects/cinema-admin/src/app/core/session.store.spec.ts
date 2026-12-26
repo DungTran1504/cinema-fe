@@ -2,7 +2,8 @@ import { provideHttpClient } from '@angular/common/http';
 import { HttpTestingController, provideHttpClientTesting, TestRequest } from '@angular/common/http/testing';
 import { TestBed } from '@angular/core/testing';
 import { ApiError } from '@cinema/api-client';
-import { AUTH, KEY, REFUSED, settle, tokens } from './session.fixture';
+import { ToastService } from '@cinema/ui';
+import { AUTH, KEY, PASSWORD_URL, REFUSED, settle, TEMP, tokens } from './session.fixture';
 import { SessionStore } from './session.store';
 
 /** Phiên đã đăng nhập: access A1, refresh R1. */
@@ -283,6 +284,66 @@ describe('SessionStore', () => {
     await expect(p).resolves.toBeUndefined();
   });
 
+  describe('thông báo đang treo', () => {
+    const hang = async () => {
+      const s = await signedIn();
+      const toasts = TestBed.inject(ToastService);
+      const pay = () => void toasts.show({ message: 'Bây giờ bạn trả khách 95.000 ₫', duration: 0 });
+      pay();
+      const signIn = async (id: string) => {
+        const p = s.store.login('a@b.c', 'mat-khau', true);
+        s.ctrl.expectOne(`${AUTH}/login`).flush(tokens(3, { id }));
+        await p;
+      };
+      const expire = async () => {
+        const p = caught(s.store.refresh());
+        s.expectRefresh('R1').flush(...REFUSED);
+        await p;
+      };
+      return { ...s, pay, signIn, expire, left: () => toasts.toasts().length };
+    };
+
+    it('đăng xuất thì xóa hết', async () => {
+      const { store, left } = await hang();
+      void store.logout();
+      expect(left()).toBe(0);
+    });
+
+    it('hiện muộn sau khi đăng xuất: người đó vào lại vẫn đọc được, người khác vào thì xóa', async () => {
+      const { store, pay, signIn, left } = await hang();
+      void store.logout();
+      pay();
+      await signIn('u1');
+      expect(left()).toBe(1);
+      await signIn('u2');
+      expect(left()).toBe(0);
+    });
+
+    it('hết phiên: cùng người vào lại thì còn, người khác vào thì xóa', async () => {
+      const a = await hang();
+      await a.expire();
+      await a.signIn('u1');
+      expect(a.left()).toBe(1);
+      TestBed.resetTestingModule();
+      const b = await hang();
+      await b.expire();
+      await b.signIn('u2');
+      expect(b.left()).toBe(0);
+    });
+
+    it('làm mới phiên mà tab khác đã đăng nhập người khác thì xóa; vẫn người đó thì để nguyên', async () => {
+      const { store, expectRefresh, left } = await hang();
+      const again = store.refresh();
+      expectRefresh('R1').flush(tokens(2));
+      await again;
+      expect(left()).toBe(1);
+      const other = store.refresh();
+      expectRefresh('R2').flush(tokens(4, { id: 'u2' }));
+      await other;
+      expect(left()).toBe(0);
+    });
+  });
+
   it('đăng xuất trong lúc đang làm mới thì không vào lại', async () => {
     const { store, expectRefresh, expectLogout } = await signedIn();
     const p = caught(store.refresh());
@@ -400,5 +461,109 @@ describe('SessionStore', () => {
     void store.logout();
     expectLogout('R2');
     expect(await store.ensure()).toBe('out');
+  });
+
+  describe('đổi mật khẩu', () => {
+    /** Gửi lời gọi đổi mật khẩu; phiên mới là tokens(9). */
+    const change = (s: Awaited<ReturnType<typeof signedIn>>) => {
+      const done = caught(s.store.changePassword('tam', 'mat-khau-moi'));
+      const r = s.ctrl.expectOne(PASSWORD_URL);
+      expect(r.request.body).toEqual({ currentPassword: 'tam', newPassword: 'mat-khau-moi' });
+      return { done, r };
+    };
+
+    it('mật khẩu tạm thì phải đổi; đổi xong dùng cả hai token mới, đủ vai trò, vẫn nhớ máy', async () => {
+      const s = setup();
+      expect(s.store.mustChange()).toBe(false);
+      const p = s.store.login('a@b.c', 'tam', true);
+      s.ctrl.expectOne(`${AUTH}/login`).flush(tokens(1, TEMP));
+      await p;
+      expect([s.store.state(), s.store.mustChange()]).toEqual(['in', true]);
+      const { done, r } = change(s);
+      r.flush(tokens(9));
+      expect(await done).toBeUndefined();
+      expect([s.store.accessToken(), localStorage.getItem(KEY), sessionStorage.getItem(KEY)]).toEqual(['A9', 'R9', null]);
+      expect([s.store.state(), s.store.mustChange(), s.store.user()!.roles]).toEqual(['in', false, ['CASHIER']]);
+      const next = s.store.refresh();
+      s.expectRefresh('R9').flush(tokens(10));
+      expect(await next).toBe('A10');
+    });
+
+    it('không nhớ máy thì token mới vẫn chỉ ở sessionStorage, không đụng token của tab khác', async () => {
+      const s = await signedIn(false);
+      localStorage.setItem(KEY, 'tab-khac');
+      const { done, r } = change(s);
+      r.flush(tokens(9));
+      expect(await done).toBeUndefined();
+      expect([localStorage.getItem(KEY), sessionStorage.getItem(KEY)]).toEqual(['tab-khac', 'R9']);
+    });
+
+    it('server từ chối thì giữ nguyên phiên', async () => {
+      const s = await signedIn();
+      const { done, r } = change(s);
+      r.flush({ code: 'WRONG_PASSWORD', message: 'x', details: {} }, { status: 400, statusText: 'x' });
+      expect((await done)!.code).toBe('WRONG_PASSWORD');
+      expect([s.store.state(), s.store.accessToken(), localStorage.getItem(KEY)]).toEqual(['in', 'A1', 'R1']);
+    });
+
+    it('đang làm mới token mà đổi mật khẩu thì token cũ về muộn không đè', async () => {
+      const s = await signedIn();
+      const old = s.store.refresh();
+      const late = s.expectRefresh('R1');
+      const { done, r } = change(s);
+      r.flush(tokens(9));
+      expect(await done).toBeUndefined();
+      late.flush(tokens(2, TEMP));
+      await settle();
+      expect([localStorage.getItem(KEY), s.store.accessToken(), s.store.mustChange()]).toEqual(['R9', 'A9', false]);
+      // lời gọi đang chờ lượt làm mới đó đi tiếp bằng phiên mới
+      s.expectRefresh('R9').flush(tokens(10));
+      expect(await old).toBe('A10');
+      s.ctrl.verify();
+    });
+
+    it('lượt làm mới bị từ chối trước khi có phản hồi đổi mật khẩu: vẫn nhận phiên mới, đúng chỗ lưu cũ', async () => {
+      const s = await signedIn(false);
+      const old = caught(s.store.refresh());
+      const late = s.expectRefresh('R1');
+      const { done, r } = change(s);
+      late.flush(...REFUSED);
+      expect((await old)!.code).toBe('SESSION_EXPIRED');
+      r.flush(tokens(9));
+      expect(await done).toBeUndefined();
+      expect([s.store.state(), s.store.accessToken(), localStorage.getItem(KEY), sessionStorage.getItem(KEY)]).toEqual(['in', 'A9', null, 'R9']);
+    });
+
+    it('đã đăng xuất trong lúc chờ thì bỏ phiên vừa nhận', async () => {
+      const s = await signedIn();
+      const { done, r } = change(s);
+      void s.store.logout();
+      s.expectLogout('R1').flush(null);
+      r.flush(tokens(9));
+      expect((await done)!.code).toBe('SESSION_EXPIRED');
+      s.expectLogout('R9');
+      expect([s.store.state(), s.store.user(), localStorage.getItem(KEY)]).toEqual(['out', null, null]);
+    });
+
+    it('tab khác cùng nhớ máy dùng tiếp được phiên mới', async () => {
+      const s = await signedIn();
+      const other = TestBed.runInInjectionContext(() => new SessionStore());
+      const opened = other.ensure();
+      s.expectRefresh('R1').flush(tokens(2));
+      expect(await opened).toBe('in');
+      // tab kia làm mới đúng lúc server vừa đổi xong
+      const refused = caught(other.refresh());
+      const { done, r } = change(s);
+      s.expectRefresh('R2').flush(...REFUSED);
+      expect((await refused)!.code).toBe('SESSION_EXPIRED');
+      r.flush(tokens(9));
+      expect(await done).toBeUndefined();
+      expect([other.state(), localStorage.getItem(KEY)]).toEqual(['expired', 'R9']);
+      // hộp hết phiên gọi ensure()
+      const again = other.ensure();
+      s.expectRefresh('R9').flush(tokens(10));
+      expect([await again, other.accessToken(), localStorage.getItem(KEY)]).toEqual(['in', 'A10', 'R10']);
+      s.ctrl.verify();
+    });
   });
 });

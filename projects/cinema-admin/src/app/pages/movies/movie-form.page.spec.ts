@@ -4,15 +4,15 @@ import { Component } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 import { provideRouter, Router, withComponentInputBinding } from '@angular/router';
 import { RouterTestingHarness } from '@angular/router/testing';
-import { MovieInput, MovieStats, MovieView } from '@cinema/api-client';
+import { MovieInput, MovieStats, MovieView, StaffRole } from '@cinema/api-client';
 import { ToastService } from '@cinema/ui';
 import { routes } from '../../app.routes';
 import { AUTH, tokens } from '../../core/session.fixture';
 import { SessionStore } from '../../core/session.store';
+import { IMAGE_SIZE, ImageSize } from '../../shared/image-file';
 import { UnsavedChanges } from '../../shared/unsaved-changes';
 import { MovieFormPage } from './movie-form.page';
 import { movie } from './movies.fixture';
-import { IMAGE_SIZE, ImageSize } from './poster-file';
 
 const LIST = '/api/v1/core/admin/movies';
 const STATS = `${LIST}/stats`;
@@ -40,7 +40,7 @@ const refuse = (r: TestRequest, status: number, code: string, details: object = 
 const changed = (r: TestRequest) => refuse(r, 409, 'MOVIE_CHANGED', {}, 'Phim này vừa được người khác sửa');
 const image = (name: string, type = 'image/png') => new File(['x'], name, { type });
 
-async function setup(size: ImageSize = async () => ({ w: 800, h: 1200 })) {
+async function setup(size: ImageSize = async () => ({ w: 800, h: 1200 }), roles: StaffRole[] = ['TENANT_OWNER']) {
   // Route thật của app, chỉ thay phần tải lazy và guard đăng nhập.
   const pages = routes.flatMap((r) => r.children ?? []).filter((r) => r.path!.startsWith('phim'));
   TestBed.configureTestingModule({
@@ -59,7 +59,7 @@ async function setup(size: ImageSize = async () => ({ w: 800, h: 1200 })) {
   const router = TestBed.inject(Router);
   const unsaved = TestBed.inject(UnsavedChanges);
   const login = TestBed.inject(SessionStore).login('a@b.c', 'mat-khau', true);
-  ctrl.expectOne(`${AUTH}/login`).flush(tokens(1, { roles: ['TENANT_OWNER'] }));
+  ctrl.expectOne(`${AUTH}/login`).flush(tokens(1, { roles }));
   await login;
 
   const root = harness.fixture.nativeElement as HTMLElement;
@@ -677,6 +677,158 @@ describe('MovieFormPage', () => {
     });
   });
 
+  describe('chỉ chủ rạp cho ngừng chiếu, chiếu lại', () => {
+    const PUT = `${LIST}/m5`;
+    const NOTE = 'Chỉ chủ rạp được cho phim ngừng chiếu hoặc chiếu lại.';
+    const STOPPED = { ...RACE, status: 'STOPPED' as const };
+    const as = (...roles: StaffRole[]) => setup(undefined, roles);
+    const refused = (r: TestRequest) => refuse(r, 403, 'OWNER_ONLY', {}, 'Chỉ chủ rạp được cho phim ngừng chiếu hoặc chiếu lại');
+    /** Ô Trạng thái: các lựa chọn, giá trị, có khóa không, dòng nhắc. */
+    const status = ({ control, field }: Awaited<ReturnType<typeof setup>>) => {
+      const el = control('Trạng thái');
+      return [[...el.options].map(text), el.value, el.disabled, text(field('Trạng thái').querySelector('.cb-field__hint'))];
+    };
+
+    it('quản lý, phim chưa ngừng chiếu: không có lựa chọn Ngừng chiếu, vẫn đổi được trạng thái khác', async () => {
+      const t = await as('CINEMA_MANAGER');
+      await t.edit();
+      expect(status(t)).toEqual([['Đang chiếu', 'Sắp chiếu'], 'COMING_SOON', false, NOTE]);
+      await t.type('Trạng thái', 'NOW_SHOWING');
+      await t.save();
+      expect(t.one('PUT', PUT).request.body.status).toBe('NOW_SHOWING');
+      t.ctrl.verify();
+    });
+
+    it('quản lý thêm phim: cũng không có lựa chọn Ngừng chiếu', async () => {
+      const t = await as('CINEMA_MANAGER');
+      await t.go('/phim/moi');
+      expect(status(t)).toEqual([['Đang chiếu', 'Sắp chiếu'], 'COMING_SOON', false, NOTE]);
+    });
+
+    it('quản lý, phim đang ngừng chiếu: khóa ô Trạng thái, sửa tên thì thân gửi vẫn STOPPED', async () => {
+      const t = await as('CINEMA_MANAGER');
+      await t.edit([STOPPED]);
+      expect(status(t)).toEqual([['Đang chiếu', 'Sắp chiếu', 'Ngừng chiếu'], 'STOPPED', true, NOTE]);
+      expect(t.field('Trạng thái').classList).toContain('cb-field--disabled');
+      await t.type('Tên phim', 'Tên mới');
+      await t.save();
+      const r = t.one('PUT', PUT);
+      expect(r.request.body).toMatchObject({ title: 'Tên mới', status: 'STOPPED', version: 2 });
+      await t.after((x) => refuse(x, 502, 'SYNC_FAILED'), r);
+      expect(status(t)[2]).toBe(true);
+      await t.save();
+      const again = t.one('PUT', PUT);
+      await t.reply(again, stored('m5', again.request.body, 3));
+      expect(t.toasts()).toEqual(['Đã lưu Tên mới']);
+      t.ctrl.verify();
+    });
+
+    it.each([[['TENANT_OWNER']], [['CINEMA_MANAGER', 'TENANT_OWNER']]] as StaffRole[][][])('%s: đủ ba lựa chọn, không khóa, không có dòng nhắc', async (roles) => {
+      const t = await as(...roles);
+      await t.edit([STOPPED]);
+      expect(status(t)).toEqual([['Đang chiếu', 'Sắp chiếu', 'Ngừng chiếu'], 'STOPPED', false, '']);
+    });
+
+    it('bị từ chối vì chủ rạp vừa đổi trạng thái: tải lại phim, giữ ô đã sửa, trạng thái theo bản mới, lưu lại được', async () => {
+      const t = await as('CINEMA_MANAGER');
+      await t.edit([STOPPED]);
+      await t.type('Đạo diễn', 'An');
+      await t.save();
+      await t.after(refused, t.one('PUT', PUT));
+      await t.reply(t.one('GET', LIST), [OTHER, { ...RACE, title: 'Tên họ sửa', status: 'NOW_SHOWING', version: 3 }]);
+      expect([t.banner(), t.control('Đạo diễn').value, t.control('Tên phim').value, text(t.$('h1'))]).toEqual([NOTE, 'An', 'Tên họ sửa', 'Tên họ sửa']);
+      expect(status(t)).toEqual([['Đang chiếu', 'Sắp chiếu'], 'NOW_SHOWING', false, NOTE]);
+      expect([t.button('Lưu thay đổi').disabled, document.activeElement === t.button('Lưu thay đổi'), t.toasts(), t.router.url]).toEqual([false, true, [], '/phim/m5']);
+      await t.save();
+      const r = t.one('PUT', PUT);
+      expect([t.banner(), r.request.body]).toEqual(['', expect.objectContaining({ director: 'An', title: 'Tên họ sửa', status: 'NOW_SHOWING', version: 3 })]);
+      await t.reply(r, stored('m5', r.request.body, 4));
+      expect(t.router.url).toBe('/phim');
+      t.ctrl.verify();
+    });
+
+    it('vừa mất quyền chủ rạp mà bấm ngừng chiếu: trạng thái về như server, ô khác còn; chỉ đổi trạng thái thì hết thay đổi', async () => {
+      const t = await as('TENANT_OWNER');
+      await t.edit();
+      const stop = async () => {
+        await t.type('Trạng thái', 'STOPPED');
+        await t.save();
+        await t.reply(t.one('GET', STATS), []);
+        await t.after(refused, t.one('PUT', PUT));
+        await t.reply(t.one('GET', LIST), [RACE]);
+      };
+      await stop();
+      expect([t.banner(), t.control('Trạng thái').value, await t.unsaved.confirm()]).toEqual([NOTE, 'COMING_SOON', true]);
+      await t.type('Đạo diễn', 'An');
+      await stop();
+      expect([t.banner(), t.control('Trạng thái').value, t.control('Đạo diễn').value]).toEqual([NOTE, 'COMING_SOON', 'An']);
+      await t.save();
+      expect(t.one('PUT', PUT).request.body).toMatchObject({ director: 'An', status: 'COMING_SOON', version: 2 });
+    });
+
+    it('bị từ chối mà chưa tải lại được phim: vẫn báo, trạng thái về bản đang có', async () => {
+      const t = await as('TENANT_OWNER');
+      await t.edit();
+      await t.type('Đạo diễn', 'An');
+      await t.type('Trạng thái', 'STOPPED');
+      await t.save();
+      await t.reply(t.one('GET', STATS), []);
+      await t.after(refused, t.one('PUT', PUT));
+      await t.after(lost, t.one('GET', LIST));
+      expect([t.banner(), t.control('Trạng thái').value, t.control('Đạo diễn').value, t.button('Lưu thay đổi').disabled]).toEqual([NOTE, 'COMING_SOON', 'An', false]);
+    });
+
+    it('lần gửi trước mất phản hồi, lần sau bị từ chối: bản trước ghi xong muộn vẫn nhận ra là của mình', async () => {
+      const t = await as('TENANT_OWNER');
+      await t.edit();
+      await t.type('Đạo diễn', 'An');
+      await t.save();
+      const first = t.one('PUT', PUT);
+      await t.after(lost, first);
+      await t.reply(t.one('GET', LIST), [RACE]);
+      await t.type('Trạng thái', 'STOPPED');
+      await t.save();
+      await t.reply(t.one('GET', STATS), []);
+      await t.after(refused, t.one('PUT', PUT));
+      await t.reply(t.one('GET', LIST), [RACE]);
+      await t.type('Diễn viên', 'Bình');
+      await t.save();
+      await t.after(changed, t.one('PUT', PUT));
+      await t.reply(t.one('GET', LIST), [stored('m5', first.request.body, 3)]);
+      expect([t.one('PUT', PUT).request.body, t.banner()]).toEqual([expect.objectContaining({ director: 'An', castNames: 'Bình', version: 3 }), '']);
+    });
+
+    it('quản lý đang đổi trạng thái thì chủ rạp ngừng chiếu: lấy bản mới thì theo bản mới, lưu được', async () => {
+      const t = await as('CINEMA_MANAGER');
+      await t.edit();
+      await t.type('Trạng thái', 'NOW_SHOWING');
+      await t.type('Đạo diễn', 'An');
+      await t.save();
+      await t.after(changed, t.one('PUT', PUT));
+      await t.reply(t.one('GET', LIST), [{ ...STOPPED, version: 3 }]);
+      await t.click('Lấy bản mới');
+      expect(status(t)).toEqual([['Đang chiếu', 'Sắp chiếu', 'Ngừng chiếu'], 'STOPPED', true, NOTE]);
+      await t.save();
+      expect(t.one('PUT', PUT).request.body).toMatchObject({ status: 'STOPPED', director: 'An', version: 3 });
+    });
+
+    it('sang phim khác lúc đang tải lại vì bị từ chối: không đụng tới phim kia', async () => {
+      const t = await as('CINEMA_MANAGER');
+      await t.edit([STOPPED]);
+      await t.type('Đạo diễn', 'An');
+      await t.save();
+      await t.after(refused, t.one('PUT', PUT));
+      const late = t.one('GET', LIST);
+      await t.go('/phim/m2');
+      t.unsaved.answer(true);
+      await t.settle();
+      t.one('GET', STATS).flush([]);
+      await t.reply(t.one('GET', LIST), [OTHER, STOPPED]);
+      await t.reply(late, [OTHER, STOPPED]);
+      expect([t.banner(), t.control('Tên phim').value, t.control('Trạng thái').value]).toEqual(['', 'Mùa Hè Ở Phố Cũ', 'NOW_SHOWING']);
+    });
+  });
+
   describe('dịch vụ bán vé không nhận (502 SYNC_FAILED)', () => {
     const PUT = `${LIST}/m5`;
     const sync = (r: TestRequest) => refuse(r, 502, 'SYNC_FAILED', {}, 'Không đồng bộ được với dịch vụ khác');
@@ -783,6 +935,29 @@ describe('MovieFormPage', () => {
       await after(changed, one('PUT', PUT));
       await reply(one('GET', LIST), [stored('m5', bodies[0], 3)]);
       expect(one('PUT', PUT).request.body).toMatchObject({ director: 'Chi', version: 3 });
+      ctrl.verify();
+    });
+
+    it('đã nhận bản mới làm gốc thì bản gửi trước đó không còn là của mình', async () => {
+      const { edit, type, save, one, after, reply, banner, ctrl } = await setup();
+      await edit();
+      const bodies: MovieInput[] = [];
+      for (const name of ['An', 'Bình']) {
+        await type('Đạo diễn', name);
+        await save();
+        const r = one('PUT', PUT);
+        bodies.push(r.request.body);
+        await after(lost, r);
+        await reply(one('GET', LIST), [RACE]);
+      }
+      await type('Đạo diễn', 'Chi');
+      await save();
+      await after(changed, one('PUT', PUT));
+      await reply(one('GET', LIST), [stored('m5', bodies[1], 3)]);
+      // người khác vừa đặt lại đúng tên của lần gửi đầu
+      await after(changed, one('PUT', PUT));
+      await reply(one('GET', LIST), [stored('m5', bodies[0], 4)]);
+      expect(banner()).toContain(MOVED);
       ctrl.verify();
     });
 

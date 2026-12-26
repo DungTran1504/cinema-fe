@@ -43,6 +43,7 @@ describe('lookup.model', () => {
 
   it('resultMeta: nút mở theo nhóm trạng thái', () => {
     expect(resultMeta(paidOrder({ status: 'PAID_NO_SEAT' })).open).toBe('noseat');
+    expect(resultMeta(paidOrder({ status: 'REFUND_PENDING' })).open).toBe('noseat');
     expect(resultMeta(paidOrder({ status: 'REFUNDED' })).open).toBe('noseat');
     expect(resultMeta(paidOrder({ status: 'CANCELLED' })).open).toBeNull();
     expect(resultMeta(paidOrder({ status: 'EXPIRED' })).open).toBeNull();

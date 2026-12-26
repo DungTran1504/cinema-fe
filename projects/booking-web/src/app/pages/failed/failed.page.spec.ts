@@ -3,6 +3,7 @@ import { HttpTestingController, provideHttpClientTesting } from '@angular/common
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { provideRouter, Router } from '@angular/router';
 import { HoldResult, OrderView } from '@cinema/api-client';
+import { ToastService } from '@cinema/ui';
 import { provideFakeTenant } from '../../core/tenant.store.fake';
 import { loadOrder, saveOrder } from '../../shared/order.store';
 import { loadHold, saveHold } from '../seats/hold.store';
@@ -124,6 +125,73 @@ describe('FailedPage', () => {
     expect([said.includes('vẫn được giữ cho bạn'), said.includes('Đã hết thời gian giữ ghế')]).toEqual([false, false]);
     expect(['Thử thanh toán lại', 'Đổi ghế', 'Chọn lại ghế'].map(link)).toEqual([undefined, undefined, undefined]);
     expect([link('Xem suất khác')?.getAttribute('href'), el.querySelector('.cb-timer')]).toEqual([href, null]);
+  });
+
+  describe('đóng bán thì nhả ghế', () => {
+    const CLOSED = { ...SHOW, status: 'CLOSED' };
+    const releases = (ctrl: HttpTestingController) => ctrl.match((r) => r.method === 'DELETE');
+
+    it('đóng bán: nhả lượt giữ còn hạn', async () => {
+      const { el, boot, ctrl, settle } = setup();
+      await boot(order(), hold(), CLOSED);
+      const rel = releases(ctrl);
+      expect(rel.map((r) => [r.request.url, r.request.headers.get('X-Hold-Token')])).toEqual([[`${B}/holds/h1`, 't1']]);
+      rel[0].flush(null);
+      await settle();
+      expect([loadHold('s1'), el.textContent!.includes('Suất này đã ngừng bán vé online')]).toEqual([null, true]);
+      ctrl.verify();
+    });
+
+    it('nhả lỗi thì bỏ qua: vẫn màn đóng bán, không báo, không thử lại', async () => {
+      const { el, boot, ctrl, settle } = setup();
+      await boot(order(), hold(), CLOSED);
+      releases(ctrl)[0].error(new ProgressEvent('error'), { status: 0 });
+      await settle();
+      expect([el.textContent!.includes('Suất này đã ngừng bán vé online'), el.querySelector('app-offline-state'), TestBed.inject(ToastService).toasts(), releases(ctrl)]).toEqual([true, null, [], []]);
+    });
+
+    it.each([
+      ['lượt giữ đã hết hạn', hold({ status: 'EXPIRED' }), CLOSED],
+      ['lượt giữ đã thành chính đơn này', hold({ status: 'CONVERTED', orderId: 'o1' }), CLOSED],
+      ['suất còn bán', hold(), SHOW],
+    ])('không nhả khi %s', async (_, h, show) => {
+      const { boot, ctrl } = setup();
+      await boot(order(), h, show);
+      expect(releases(ctrl)).toEqual([]);
+    });
+
+    it('không nhả khi lượt giữ đã có đơn mới chờ trả', async () => {
+      const { boot, getOrder, ctrl, settle } = setup();
+      await boot(order(), hold({ status: 'CONVERTED', orderId: 'o2' }), CLOSED);
+      getOrder('o2').flush(order({ id: 'o2', status: 'PENDING_PAYMENT' }));
+      await settle();
+      expect([releases(ctrl), loadHold('s1')?.holdId]).toEqual([[], 'h1']);
+    });
+
+    it('không nhả khi hỏi suất bị lỗi mạng', async () => {
+      const { settle, getOrder, getHold, ctrl } = setup();
+      await settle();
+      getOrder().flush(order());
+      await settle();
+      getHold().flush(hold());
+      await settle();
+      expect(releases(ctrl)).toEqual([]);
+      ctrl.expectOne(SHOWTIME).error(new ProgressEvent('error'), { status: 0 });
+      await settle();
+      expect([releases(ctrl), loadHold('s1')?.holdId]).toEqual([[], 'h1']);
+    });
+
+    it('suất đang có lượt giữ khác: chỉ nhả lượt của đơn này, bản lưu kia để yên', async () => {
+      const H2 = { holdId: 'h2', holdToken: 't2', expiresAt: '2026-12-12T11:09:00Z' };
+      const { boot, ctrl, settle } = setup();
+      saveHold('s1', H2);
+      await boot(order(), hold(), CLOSED);
+      const rel = releases(ctrl);
+      expect(rel.map((r) => r.request.url)).toEqual([`${B}/holds/h1`]);
+      rel[0].flush(null);
+      await settle();
+      expect(loadHold('s1')).toEqual(H2);
+    });
   });
 
   it('hỏi suất bị lỗi mạng thì vẫn cho trả lại', async () => {

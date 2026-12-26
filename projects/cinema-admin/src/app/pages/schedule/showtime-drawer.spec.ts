@@ -2,6 +2,7 @@ import { provideHttpClient } from '@angular/common/http';
 import { HttpTestingController, provideHttpClientTesting, TestRequest } from '@angular/common/http/testing';
 import { Component, signal } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
+import { provideRouter } from '@angular/router';
 import { PriceType, ShowtimeView } from '@cinema/api-client';
 import { show } from './schedule.fixture';
 import { ShowtimeDrawerComponent } from './showtime-drawer';
@@ -14,7 +15,7 @@ const CANCEL = '/api/v1/core/admin/showtimes/s/cancel';
   template: `
     <button id="open" type="button">Suất</button>
     @if (shown()) {
-      <app-showtime-drawer [show]="show()" [types]="types()" [sellable]="sellable()" [past]="past()" [offline]="offline()" [opening]="opening()" [reload]="reload"
+      <app-showtime-drawer [show]="show()" [types]="types()" [sellable]="sellable()" [counterOnly]="counterOnly()" [past]="past()" [offline]="offline()" [opening]="opening()" [reload]="reload"
         (edit)="log.push('edit')" (open)="log.push('open')" (cancelled)="log.push($event)" (dismiss)="shown.set(false)" />
     }
   `,
@@ -24,6 +25,7 @@ class Host {
   readonly show = signal(S);
   readonly types = signal<PriceType[]>(['NORMAL', 'COUPLE']);
   readonly sellable = signal(true);
+  readonly counterOnly = signal(false);
   readonly past = signal(false);
   readonly offline = signal(false);
   readonly opening = signal(false);
@@ -37,7 +39,7 @@ const lost = (r: TestRequest) => r.error(new ProgressEvent('error'));
 const refuse = (r: TestRequest, status: number, code: string, message = 'x') => r.flush({ code, message, details: {} }, { status, statusText: 'x' });
 
 async function setup(init: (h: Host) => void = () => undefined) {
-  TestBed.configureTestingModule({ providers: [provideHttpClient(), provideHttpClientTesting()] });
+  TestBed.configureTestingModule({ providers: [provideRouter([]), provideHttpClient(), provideHttpClientTesting()] });
   const fixture = TestBed.createComponent(Host);
   const host = fixture.componentInstance;
   const root = fixture.nativeElement as HTMLElement;
@@ -92,6 +94,18 @@ describe('ShowtimeDrawerComponent', () => {
       ['Phòng', 'Phòng 1'], ['Dọn phòng đến', '23:32'], ['Định dạng', '2D'], ['Âm thanh', 'Lồng tiếng'], // phòng không có VIP thì không ghi giá VIP
       ['Giá vé', 'Thường\u00a075.000\u00a0₫ · Đôi\u00a0chưa có giá'],
     ]);
+  });
+
+  it('suất chỉ bán ở quầy thì có dòng Bán vé, hết thì bỏ', async () => {
+    const t = await setup((h) => {
+      h.show.set({ ...S, status: 'ON_SALE' });
+      h.counterOnly.set(true);
+    });
+    const row = () => [...t.$('.cb-dl')!.querySelectorAll('dt')].filter((d) => text(d) === 'Bán vé').map((d) => text(d.nextElementSibling));
+    expect(row()).toEqual(['Chỉ ở quầy, vì phim đã ngừng chiếu']);
+    t.host.counterOnly.set(false);
+    await t.settle();
+    expect(row()).toEqual([]);
   });
 
   it.each([
@@ -172,6 +186,29 @@ describe('ShowtimeDrawerComponent', () => {
     await t.press(t.inDialog(), 'Để sau');
     await t.press(t.foot(), 'Hủy suất');
     expect(t.alert()).toBe('');
+  });
+
+  it('HAS_TICKETS kèm link tới đơn của suất; lỗi khác thì không', async () => {
+    const t = await setup((h) => h.show.set({ ...S, status: 'ON_SALE' }));
+    const link = () => t.$('.cb-dialog a')?.getAttribute('href');
+    refuse(await t.cancel(), 409, 'HAS_TICKETS', 'Suất đã có vé hoặc đang có khách thanh toán');
+    await t.settle();
+    expect([link(), text(t.$('.cb-dialog a'))]).toEqual(['/don-hang?suat=s', 'Xem đơn']);
+    await t.press(t.inDialog(), 'Hủy suất');
+    refuse(t.ctrl.expectOne(CANCEL), 403, 'FORBIDDEN', 'Không có quyền');
+    await t.settle();
+    expect([t.alert(), link()]).toEqual(['Không có quyền', undefined]);
+  });
+
+  it.each([
+    ['DRAFT', undefined],
+    ['ON_SALE', '/don-hang?suat=s'],
+    ['CLOSED', '/don-hang?suat=s'],
+    ['CANCELLED', '/don-hang?suat=s'],
+  ])('Xem đơn của suất %s', async (status, href) => {
+    const t = await setup((h) => h.show.set({ ...S, status }));
+    const a = t.$('.cb-drawer__body a');
+    expect([a?.getAttribute('href'), text(a)]).toEqual([href, href ? 'Xem đơn' : '']);
   });
 
   it('hệ thống đặt vé chưa nhận: nói rõ chưa hủy được, bấm lại được', async () => {

@@ -4,7 +4,7 @@ import { ToastService } from '@cinema/ui';
 import { firstValueFrom } from 'rxjs';
 import { latestOrderId, saveOrder } from '../../shared/order.store';
 import { orderStep } from '../../shared/order-step';
-import { clearHold, loadHold, purgeStaleHolds, saveHold, StoredHold } from './hold.store';
+import { clearHold, clearHoldOf, loadHold, purgeStaleHolds, saveHold, StoredHold } from './hold.store';
 
 export const maxSeatsText = (max: number) => `Bạn chỉ chọn được tối đa ${max} ghế mỗi lượt`;
 
@@ -162,6 +162,26 @@ export class SeatSelection {
     return this.drop();
   }
 
+  /** Suất đóng bán hoặc rạp tắt bán online: tab khác có thể vừa tạo đơn từ lượt giữ này nên hỏi lại, chắc còn ACTIVE mới nhả. Lỗi thì để server tự nhả khi hết hạn. */
+  releaseIfActive(): Promise<void> {
+    const s = this.session;
+    const h = s?.hold;
+    if (!s || !h || this.pendingOrderSig()) return Promise.resolve();
+    s.hold = undefined;
+    s.held = new Set();
+    this.mineSig.set(new Set());
+    this.expiresAtSig.set(undefined);
+    return this.enqueue(s, async () => {
+      const r = await firstValueFrom(this.api.getHold(h.holdId, h.holdToken));
+      if (r.status === 'CONVERTED') {
+        await this.reconcileOrder(s, h, r);
+        return;
+      }
+      clearHoldOf(s.showtimeId, h.holdId);
+      if (r.status === 'ACTIVE') await firstValueFrom(this.api.releaseHold(h.holdId, h.holdToken), { defaultValue: undefined });
+    });
+  }
+
   holdId(): string | undefined {
     return this.session?.hold?.holdId;
   }
@@ -227,7 +247,7 @@ export class SeatSelection {
     const orderId = latestOrderId(r, saved.holdId);
     const o = orderId ? await firstValueFrom(this.api.getOrder(orderId, saved.holdToken)) : null;
     if (!o || orderStep(o.status) !== 'wait') {
-      clearHold(s.showtimeId);
+      clearHoldOf(s.showtimeId, saved.holdId);
       return false;
     }
     saveOrder({ orderId: o.id, holdId: saved.holdId, holdToken: saved.holdToken, showtimeId: s.showtimeId, startsAt: o.showtime.startsAt });

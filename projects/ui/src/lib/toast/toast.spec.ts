@@ -65,6 +65,16 @@ describe('Toast', () => {
     expect(toasts().length).toBe(0);
   });
 
+  it('xóa hết, kể cả thông báo không tự ẩn; thông báo sau đó vẫn hiện', () => {
+    svc.show({ message: 'Một', duration: 0 });
+    svc.show({ message: 'Hai' });
+    svc.clear();
+    svc.show({ message: 'Ba', duration: 0 });
+    vi.advanceTimersByTime(4000);
+    f.detectChanges();
+    expect(toasts().map((t) => t.querySelector('.cb-toast__msg')?.textContent)).toEqual(['Ba']);
+  });
+
   it('nhiều toast xếp theo thứ tự', () => {
     ['Một', 'Hai', 'Ba'].forEach((m) => svc.show({ message: m }));
     f.detectChanges();

@@ -260,10 +260,11 @@ export class SeatsPage {
       const d = this.detail();
       if (d) untracked(() => this.dayL.run(() => this.fetchDay(d)));
     });
-    // Server báo rạp vừa tắt bán online: ghi vào bản rạp đã tải rồi sang trang tạm ngưng.
+    // Server báo rạp vừa tắt bán online: nhả ghế cho quầy bán, ghi vào bản rạp đã tải rồi sang trang tạm ngưng.
     effect(() => {
       if (!this.selection.paused()) return;
       untracked(() => {
+        void this.selection.releaseIfActive();
         this.tenantStore.pauseOnlineSales();
         void this.tenantStore.showPaused();
       });
@@ -271,6 +272,10 @@ export class SeatsPage {
     // Đang chọn ghế thì bị đóng bán: hỏi lại suất, phim vừa ngừng chiếu thì link phải đổi.
     effect(() => {
       if (this.selection.salesClosed()) untracked(() => this.refreshDetail());
+    });
+    // Đóng bán khi đang giữ ghế mà chưa có đơn: nhả cho quầy bán. Còn lời gọi dở (khôi phục, hỏi đơn) thì chờ.
+    effect(() => {
+      if (this.closed() && !this.selection.busy()) untracked(() => void this.selection.releaseIfActive());
     });
     // Ghế 409: realtime đã báo không còn trống thì thôi giữ trong taken, lần về AVAILABLE sau hiện đúng.
     effect(() => {

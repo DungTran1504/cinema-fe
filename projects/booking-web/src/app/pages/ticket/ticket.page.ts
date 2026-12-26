@@ -18,7 +18,7 @@ import { firstValueFrom } from 'rxjs';
 import { TenantStore } from '../../core/tenant.store';
 import { OfflineStateComponent } from '../../shared/offline-state';
 import { NO_ACCESS, orderLink, orderStep } from '../../shared/order-step';
-import { lastLookup } from '../../shared/lookup.store';
+import { lastLookup, saveLookup } from '../../shared/lookup.store';
 import { loadOrder } from '../../shared/order.store';
 import { NoSeatComponent } from './no-seat';
 import { TicketImage } from './ticket-image';
@@ -109,6 +109,20 @@ export class TicketPage {
     }
   }
 
+  private show(order: OrderView): void {
+    this.view.set({ kind: order.status === 'PAID' ? 'ticket' : 'noseat', order });
+  }
+
+  /** Bản lưu của Tra cứu có thể đã cũ (rạp vừa hủy đơn): tra lại đúng một lần. Lỗi hay tra cứu quá nhiều thì vẫn dùng bản lưu. */
+  private async recheck(old: OrderView, my: number): Promise<void> {
+    if (!old.phone) return;
+    const now = await firstValueFrom(this.booking.lookup(old.code, old.phone)).catch(() => undefined);
+    // Trong lúc chờ khách đã mở hoặc tra cứu đơn khác.
+    if (!now || my !== this.seq || lastLookup()?.id !== now.id) return;
+    saveLookup(now);
+    if (orderStep(now.status) === 'ticket') this.show(now);
+  }
+
   private async load(id: string): Promise<void> {
     const my = ++this.seq;
     this.view.set({ kind: 'loading' });
@@ -127,7 +141,8 @@ export class TicketPage {
         void this.router.navigate(orderLink(id, step), { replaceUrl: true });
         return;
       }
-      this.view.set(o.status === 'PAID' ? { kind: 'ticket', order: o } : { kind: 'noseat', order: o });
+      this.show(o);
+      if (!stored) void this.recheck(o, my);
     } catch (e) {
       if (my !== this.seq) return;
       const err = toApiError(e);

@@ -3,7 +3,8 @@ import { CinemaView, MovieView, PriceType, RoomView, ServerClock, ShowtimeInput,
 import { ActionsSlotDirective, ButtonComponent, DialogComponent, FieldComponent, FieldInputDirective, FieldSuffixDirective, formatLabel, formatLongDate, formatTime, IconDirective } from '@cinema/ui';
 import { firstValueFrom } from 'rxjs';
 import { DAY_MS } from '../../shared/day';
-import { moneyText, typeMoney } from '../../shared/money';
+import { RapStore } from '../../core/rap.store';
+import { moneyText, PRICE_RANGE, priceOk, typeMoney } from '../../shared/money';
 import { pollWhileVisible } from '../../shared/poll';
 import { unsure } from '../../shared/unsure';
 import { CLEANUP_MIN, findOverlap, isOpened, nextFreeStart, openReason, parseStart, roomRows, sameShow, sameSlot, seatTypes, showTime, ShowtimeSaved, TYPE_LABELS } from './schedule.model';
@@ -53,6 +54,7 @@ export class ShowtimeFormComponent implements OnInit {
 
   private readonly staff = inject(StaffApi);
   private readonly clock = inject(ServerClock);
+  private readonly rap = inject(RapStore);
   private readonly injector = inject(Injector);
   private readonly nowMs = signal(this.serverNow());
   private readonly timeBox = viewChild.required<ElementRef<HTMLInputElement>>('timeBox');
@@ -66,8 +68,16 @@ export class ShowtimeFormComponent implements OnInit {
   /** Trống (null): chưa có giá hoặc vừa xóa. */
   protected readonly prices = signal<Partial<Record<PriceType, number | null>>>({});
   protected readonly priceState = signal<'loading' | 'ready' | 'error'>('ready');
+  /** Ô giá đã gõ: Bảng giá đổi cũng không đè. Xóa trống thì coi như chưa gõ. */
+  private readonly typed = signal<ReadonlySet<PriceType>>(new Set());
+  /** Ô giá đang gõ dở thì chưa nhắc. */
+  protected readonly typing = signal<PriceType | undefined>(undefined);
+  /** Bảng giá vừa đổi giá đang hiện trong hộp. */
+  private readonly repriced = signal(false);
   protected readonly busy = signal<'draft' | 'open' | undefined>(undefined);
 
+  /** Phim đã ngừng chiếu từ trước khi mở hộp: không phải tin mới, nhãn giữ như cũ. */
+  private stoppedBefore: ReadonlySet<string> = new Set();
   /** Người dùng chưa đụng tới giờ: đổi phòng, đổi phim thì gợi ý lại. */
   private autoTime = false;
   /** Rời ô giờ rồi mới nhắc gõ sai. */
@@ -77,6 +87,8 @@ export class ShowtimeFormComponent implements OnInit {
   private readonly failure = signal<string | undefined>(undefined);
   /** Bản đang sửa. Tạo mất phản hồi mà suất đã có thì chuyển sang sửa suất đó. */
   private readonly base = signal<ShowtimeView | undefined>(undefined);
+  /** Bảng giá tải được gần nhất. */
+  private readonly listed = signal<Record<PriceType, number> | undefined>(undefined);
   /** Lần gửi gần nhất bị mất phản hồi; `known`: các suất có trước đó, để nhận ra suất do chính form này tạo. */
   private readonly lost = signal<{ known: ReadonlySet<string>; body: ShowtimeInput } | undefined>(undefined);
 
@@ -85,20 +97,34 @@ export class ShowtimeFormComponent implements OnInit {
   protected readonly dayText = computed(() => `${formatLongDate(new Date(this.dayStartMs()))} · ${this.cinema().name}`);
   protected readonly choices = computed<MovieChoice[]>(() => {
     const edit = this.base();
+    // Phim đang chọn vừa ngừng chiếu vẫn xếp suất bán ở quầy được.
+    const kept = [this.movieId(), edit?.movieId];
+    const tail = (m: MovieView) => (m.status === 'STOPPED' && !this.stoppedBefore.has(m.id) ? ' · đã ngừng chiếu' : '');
     const list = this.movies()
-      .filter((m) => m.status !== 'STOPPED' || m.id === edit?.movieId)
-      .map((m) => ({ id: m.id, minutes: m.durationMinutes, label: `${m.title} · ${m.durationMinutes} phút · ${m.ageRating}` }));
+      .filter((m) => m.status !== 'STOPPED' || kept.includes(m.id))
+      .map((m) => ({ id: m.id, minutes: m.durationMinutes, label: `${m.title} · ${m.durationMinutes} phút · ${m.ageRating}${tail(m)}` }));
     if (!edit || list.some((m) => m.id === edit.movieId)) return list;
     const minutes = (Date.parse(edit.endsAt) - Date.parse(edit.startsAt)) / MINUTE - CLEANUP_MIN;
     return [{ id: edit.movieId, minutes, label: `${edit.movieTitle} · ${minutes} phút` }, ...list];
   });
+  /** Chữ "đã ngừng chiếu" ở cuối tên bị ô chọn cắt mất khi tên phim dài. */
+  protected readonly stopped = computed(() => this.movies().some((m) => m.id === this.movieId() && m.status === 'STOPPED'));
   protected readonly roomChoices = computed(() => roomRows(this.rooms()).map((r) => ({ id: r.id, label: `${r.name} · ${r.sub}` })));
   private readonly movie = computed(() => this.choices().find((m) => m.id === this.movieId()));
   private readonly room = computed(() => this.rooms().find((r) => r.id === this.roomId()));
   protected readonly priceRows = computed(() =>
-    seatTypes(this.room()).map((type) => ({ type, label: TYPE_LABELS[type], text: moneyText(this.prices()[type]), missing: !this.prices()[type] })),
+    seatTypes(this.room()).map((type) => {
+      const value = this.prices()[type];
+      return { type, label: TYPE_LABELS[type], text: moneyText(value), missing: !value, error: value && value !== this.base()?.prices[type] && !priceOk(value) ? PRICE_RANGE : undefined };
+    }),
   );
 
+  /** Giá đang hiện có thể là giá cũ. */
+  private readonly repricing = computed(() => this.priceState() === 'loading' && this.priceRows().some((r) => !this.typed().has(r.type)));
+  protected readonly priceNote = computed(() => {
+    if (this.repricing() && this.listed()) return 'Đang lấy giá mới từ Bảng giá…';
+    return this.repriced() ? 'Vừa lấy giá mới từ Bảng giá, bạn xem lại trước khi mở bán.' : undefined;
+  });
   protected readonly unpriced = computed(() => this.priceState() !== 'loading' && this.priceRows().some((r) => r.missing));
 
   private readonly start = computed(() => parseStart(this.timeText(), this.dayStartMs()));
@@ -144,19 +170,26 @@ export class ShowtimeFormComponent implements OnInit {
     if (s) return `Suất này vừa được người khác sửa thành ${showTime(s)} ${s.movieTitle}, ${s.roomName}, ${formatLabel(s.format, s.language)}. Lấy bản mới thì ô bạn đã đổi vẫn giữ.`;
     return this.closed() ?? this.failure() ?? (this.offline() ? 'Mất kết nối mạng. Nút lưu mở lại khi có mạng.' : undefined);
   });
-  protected readonly canSave = computed(() => !this.busy() && !this.offline() && !this.closed() && !this.moved() && !!this.body() && !this.timeError());
-  protected readonly canOpen = computed(() => this.canSave() && this.priceRows().length > 0 && this.priceRows().every((r) => !r.missing));
+  protected readonly canSave = computed(() => !this.busy() && !this.offline() && !this.closed() && !this.moved() && !!this.body() && !this.timeError() && this.priceRows().every((r) => !r.error));
+  protected readonly canOpen = computed(() => this.canSave() && !this.repricing() && this.priceRows().length > 0 && this.priceRows().every((r) => !r.missing));
 
   constructor() {
-    const stop = pollWhileVisible(() => this.nowMs.set(this.serverNow()), CLOCK_MS);
+    const stops = [
+      pollWhileVisible(() => this.nowMs.set(this.serverNow()), CLOCK_MS),
+      // Quay lại từ tab Bảng giá.
+      pollWhileVisible(() => {
+        if (!this.base() && !this.busy() && this.priceState() !== 'loading') void this.loadPrices();
+      }, DAY_MS),
+    ];
     inject(DestroyRef).onDestroy(() => {
       this.gone = true;
-      stop();
+      stops.forEach((stop) => stop());
     });
   }
 
   ngOnInit(): void {
     const [edit, preset] = [this.edit(), this.preset()];
+    this.stoppedBefore = new Set(this.movies().filter((m) => m.status === 'STOPPED').map((m) => m.id));
     this.roomId.set(edit?.roomId ?? preset?.roomId ?? this.rooms()[0]?.id ?? '');
     if (edit) {
       this.base.set(edit);
@@ -201,18 +234,30 @@ export class ShowtimeFormComponent implements OnInit {
 
   protected typePrice(type: PriceType, el: HTMLInputElement): void {
     const value = typeMoney(el);
+    this.typing.set(type);
+    this.typed.update((all) => new Set([...all, type].filter((t) => t !== type || value !== null)));
+    this.repriced.set(false);
     this.prices.update((p) => ({ ...p, [type]: value }));
+  }
+
+  /** Tab mới mở theo cụm đã lưu, mà tab khác có thể vừa chọn cụm khác. */
+  protected keepCinema(): void {
+    this.rap.selectCinema(this.cinema().id);
   }
 
   protected async loadPrices(): Promise<void> {
     this.priceState.set('loading');
     try {
       const list = await firstValueFrom(this.staff.prices(this.cinema().id));
-      // Giá đã gõ trong lúc chờ thì giữ.
-      this.prices.update((typed) => ({ NORMAL: typed.NORMAL ?? list.NORMAL, VIP: typed.VIP ?? list.VIP, COUPLE: typed.COUPLE ?? list.COUPLE }));
+      const old = this.prices();
+      const take = (t: PriceType) => (this.typed().has(t) ? old[t] : list[t]);
+      const now = { NORMAL: take('NORMAL'), VIP: take('VIP'), COUPLE: take('COUPLE') };
+      this.repriced.set(!!this.listed() && seatTypes(this.room()).some((t) => now[t] !== old[t]));
+      this.listed.set(list);
+      this.prices.set(now);
       this.priceState.set('ready');
     } catch {
-      this.priceState.set('error');
+      this.priceState.set(this.listed() ? 'ready' : 'error');
     }
   }
 
@@ -239,6 +284,7 @@ export class ShowtimeFormComponent implements OnInit {
   }
 
   protected async save(open: boolean): Promise<void> {
+    this.typing.set(undefined);
     this.nowMs.set(this.serverNow());
     const body = this.body();
     if (!body || !(open ? this.canOpen() : this.canSave())) return;
@@ -358,12 +404,12 @@ export class ShowtimeFormComponent implements OnInit {
   }
 
   /**
-   * Giá gửi đi. Tạo: mọi loại ghế phòng có, trừ loại còn trống vì chưa tải được Bảng giá (server tự lấy).
+   * Giá gửi đi. Tạo: mọi loại ghế phòng có, trừ loại chưa gõ khi chưa có Bảng giá mới nhất (server tự lấy).
    * Sửa: chỉ loại đã đổi, để không đè giá người khác vừa sửa.
    */
   private sentPrices(): ShowtimeInput['prices'] {
     const [prices, old] = [this.prices(), this.base()?.prices];
-    const send = (t: PriceType) => (old ? (prices[t] ?? 0) !== (old[t] ?? 0) : prices[t] != null || this.priceState() === 'ready');
+    const send = (t: PriceType) => (old ? (prices[t] ?? 0) !== (old[t] ?? 0) : this.typed().has(t) || this.priceState() === 'ready');
     return Object.fromEntries(seatTypes(this.room()).filter(send).map((t) => [t, prices[t] ?? 0]));
   }
 

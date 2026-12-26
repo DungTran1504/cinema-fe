@@ -6,6 +6,9 @@
       <dd>{{ r[1] }}</dd>
     }
   </dl>
+  @if (!draft()) {
+    <div><a class="ad-link" routerLink="/don-hang" [queryParams]="{ suat: show().id }">Xem đơn</a></div>
+  }
   @if (draft() && !sellable()) {
     <p class="ad-sub">Suất đã quá giờ bán vé nên không mở bán được.</p>
   }
@@ -30,6 +33,9 @@
         <svg cbIcon name="triangle-alert" [size]="20" class="sd-bad"></svg>
         <span>{{ text }}</span>
       </div>
+      @if (hasOrders()) {
+        <p class="sd-orders"><a class="ad-link" routerLink="/don-hang" [queryParams]="{ suat: show().id }">Xem đơn</a></p>
+      }
     }
     <ng-container cbActions>
       <button cbButton [disabled]="sending()" (click)="keep()">Để sau</button>

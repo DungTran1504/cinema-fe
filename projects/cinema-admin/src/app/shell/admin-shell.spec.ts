@@ -1,5 +1,5 @@
 import { provideHttpClient, withInterceptors } from '@angular/common/http';
-import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
+import { HttpTestingController, provideHttpClientTesting, TestRequest } from '@angular/common/http/testing';
 import { Component, DestroyRef, signal } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 import { provideRouter, Router, Routes, withComponentInputBinding } from '@angular/router';
@@ -9,6 +9,7 @@ import { routes } from '../app.routes';
 import { RapStore } from '../core/rap.store';
 import { AUTH, CINEMAS, CINEMAS_URL, settle, TENANT, TENANT_URL, tokens } from '../core/session.fixture';
 import { SessionStore } from '../core/session.store';
+import { ORDERS_URL } from '../pages/orders/orders.fixture';
 import { UnsavedChanges } from '../shared/unsaved-changes';
 import { NAV, navFor } from './nav';
 
@@ -87,7 +88,7 @@ describe('AdminShell', () => {
     document.documentElement.removeAttribute('style');
   });
 
-  it('menu: 6 mục đúng thứ tự, chỉ mục có màn', async () => {
+  it('menu: 10 mục đúng thứ tự', async () => {
     const { $, $$, links } = await setup();
     expect($('nav')!.getAttribute('aria-label')).toBe('Quản trị rạp');
     expect(links().map((a) => [text(a), a.getAttribute('href')])).toEqual([
@@ -95,26 +96,30 @@ describe('AdminShell', () => {
       ['Lịch chiếu', '/lich-chieu'],
       ['Phim', '/phim'],
       ['Cụm rạp & Phòng chiếu', '/cum-rap'],
+      ['Bảng giá', '/bang-gia'],
+      ['Đơn hàng', '/don-hang'],
       ['Bán tại quầy', '/quay'],
       ['Soát vé', '/soat-ve'],
+      ['Nhân viên', '/nhan-vien'],
+      ['Cài đặt rạp', '/cai-dat'],
     ]);
-    expect($$('.ad-navlabel').map(text)).toEqual(['Tại rạp']);
-    expect($$('ul.ad-nav').map((ul) => ul.querySelectorAll('li > a').length)).toEqual([4, 2]);
-    for (const label of ['Bảng giá', 'Đơn hàng']) expect(text($('nav'))).not.toContain(label);
+    expect($$('.ad-navlabel').map(text)).toEqual(['Tại rạp', 'Quản lý']);
+    expect($$('ul.ad-nav').map((ul) => ul.querySelectorAll('li > a').length)).toEqual([6, 2, 2]);
     expect(links().every((a) => a.querySelector('svg.cb-icon'))).toBe(true);
   });
 
   it('mọi mục menu đều có route', () => {
-    expect(NAV).toHaveLength(6);
+    expect(NAV).toHaveLength(10);
     for (const it of NAV) expect(paths(routes)).toContain(it.path);
   });
 
   it('menu theo vai trò', () => {
     const labels = (...roles: StaffUser['roles']) => navFor(roles).map((it) => it.label);
-    expect(labels('CINEMA_MANAGER')).toEqual(['Tổng quan', 'Lịch chiếu', 'Phim', 'Cụm rạp & Phòng chiếu', 'Bán tại quầy', 'Soát vé']);
-    expect(labels('CASHIER')).toEqual(['Bán tại quầy']);
+    expect(labels('TENANT_OWNER').slice(-2)).toEqual(['Nhân viên', 'Cài đặt rạp']);
+    expect(labels('CINEMA_MANAGER')).toEqual(['Tổng quan', 'Lịch chiếu', 'Phim', 'Cụm rạp & Phòng chiếu', 'Bảng giá', 'Đơn hàng', 'Bán tại quầy', 'Soát vé']);
+    expect(labels('CASHIER')).toEqual(['Đơn hàng', 'Bán tại quầy']);
     expect(labels('TICKET_CHECKER')).toEqual(['Soát vé']);
-    expect(labels('CASHIER', 'TICKET_CHECKER')).toEqual(['Bán tại quầy', 'Soát vé']);
+    expect(labels('CASHIER', 'TICKET_CHECKER')).toEqual(['Đơn hàng', 'Bán tại quầy', 'Soát vé']);
   });
 
   it('đánh dấu mục đang mở, kể cả khi địa chỉ có ngày hoặc ở trang con', async () => {
@@ -162,7 +167,7 @@ describe('AdminShell', () => {
     for (const cinemas of [CINEMAS.slice(0, 1), []]) {
       const { $, links } = await setup({ user: { roles: ['CINEMA_MANAGER'] }, cinemas });
       expect($('select')).toBeNull();
-      expect(links()).toHaveLength(6);
+      expect(links()).toHaveLength(8);
       TestBed.resetTestingModule();
     }
   });
@@ -190,10 +195,13 @@ describe('AdminShell', () => {
     expect(text($('.ad-top .ad-num'))).toBe('CN · 13/12/2026');
   });
 
-  it('rời khung thì hết nhịp đồng hồ', async () => {
+  it('rời khung thì hết nhịp đồng hồ và nhịp hỏi số đơn chờ hoàn tiền', async () => {
     vi.useFakeTimers({ toFake: ['setInterval', 'clearInterval'] });
-    const { harness } = await setup();
-    expect(vi.getTimerCount()).toBe(1);
+    const { harness, ctrl, draw } = await setup();
+    // lời gọi còn chờ thì có thêm đồng hồ quá giờ của nó
+    ctrl.expectOne((r) => r.url === ORDERS_URL).flush({ items: [], total: 0, tickets: 0 });
+    await draw();
+    expect(vi.getTimerCount()).toBe(2);
     await harness.navigateByUrl('/khong-co-quyen');
     expect(vi.getTimerCount()).toBe(0);
   });
@@ -255,6 +263,34 @@ describe('AdminShell', () => {
     expect(account().getAttribute('aria-expanded')).toBe('false');
   });
 
+  it('Đổi mật khẩu nằm trên Đăng xuất, mở màn đổi mật khẩu và nhớ trang đang mở', async () => {
+    const { $, $$, router, openMenu, draw } = await setup({ url: '/lich-chieu?ngay=2026-12-25' });
+    await openMenu();
+    expect($$('#tai-khoan a, #tai-khoan button').map(text)).toEqual(['Đổi mật khẩu', 'Đăng xuất']);
+    expect($('#tai-khoan a svg.cb-icon')).not.toBeNull();
+    $('#tai-khoan a')!.click();
+    await draw();
+    expect(router.url).toBe('/doi-mat-khau?tiep=%2Flich-chieu%3Fngay%3D2026-12-25');
+    expect($('app-password-page')).not.toBeNull();
+    expect($('app-admin-shell')).toBeNull();
+  });
+
+  it('đổi mật khẩu lúc có thay đổi chưa lưu cũng hỏi, Ở lại thì trả focus về nút tài khoản', async () => {
+    const { harness, $, $$, router, account, openMenu, draw } = await setup({ url: '/phim/moi' });
+    TestBed.inject(UnsavedChanges).track(signal(true), TestBed.inject(DestroyRef));
+    await openMenu();
+    $('#tai-khoan a')!.focus();
+    $('#tai-khoan a')!.click();
+    // đang hỏi thì lần chuyển trang còn treo, whenStable() không xong
+    await settle();
+    harness.detectChanges();
+    expect(text($('.cb-dialog__title'))).toBe('Bạn có thay đổi chưa lưu');
+    $$<HTMLButtonElement>('.cb-dialog__actions button').find((b) => text(b) === 'Ở lại')!.click();
+    await draw();
+    expect([$('.cb-dialog'), router.url]).toEqual([null, '/phim/moi']);
+    expect(document.activeElement).toBe(account());
+  });
+
   it('đăng xuất: bấm đúp chỉ gửi một lần, về Đăng nhập', async () => {
     const { ctrl, router, session, logout, openMenu, draw } = await setup();
     await openMenu();
@@ -267,9 +303,43 @@ describe('AdminShell', () => {
     expect(router.url).toBe('/dang-nhap');
   });
 
+  describe('đăng xuất khi quầy còn lượt giữ đã lưu', () => {
+    const HOLD = '/api/v1/booking/holds/h1';
+    const PLAIN = { showtimeId: 's1', holdId: 'h1' };
+    const start = async (saved: object) => {
+      const t = await setup({ url: '/don-hang' });
+      sessionStorage.setItem('cb-pos-hold', JSON.stringify(saved));
+      await t.openMenu();
+      t.logout()!.click();
+      await t.draw();
+      return { ...t, kept: () => JSON.parse(sessionStorage.getItem('cb-pos-hold') ?? 'null') as unknown };
+    };
+
+    it.each<[string, (r: TestRequest) => void]>([
+      ['nhả được', (r) => r.flush(null)],
+      ['mất mạng', (r) => r.error(new ProgressEvent('error'))],
+    ])('nhả ghế trước khi bỏ phiên (%s)', async (_name, reply) => {
+      const { ctrl, session, router, draw, kept } = await start(PLAIN);
+      expect(session.state()).toBe('in');
+      reply(ctrl.expectOne((r) => r.method === 'DELETE' && r.url === HOLD));
+      await draw();
+      ctrl.expectOne(`${AUTH}/logout`);
+      expect([session.state(), router.url, kept()]).toEqual(['out', '/dang-nhap', null]);
+    });
+
+    it('đang chưa rõ đã thu tiền: không nhả vì có thể đã thành đơn, giữ bản lưu cho người đó quay lại', async () => {
+      const unsure = { ...PLAIN, unsure: { userId: 'u1', method: 'CASH', given: 200000, seats: ['g9'] } };
+      const { ctrl, session, router, kept } = await start(unsure);
+      ctrl.expectNone((r) => r.url === HOLD);
+      ctrl.expectOne(`${AUTH}/logout`);
+      expect([session.state(), router.url, kept()]).toEqual(['out', '/dang-nhap', unsure]);
+    });
+  });
+
   it('đăng xuất cũng hỏi', async () => {
     const { $, $$, ctrl, router, session, account, logout, openMenu, draw } = await setup();
     const dirty = signal(true);
+    sessionStorage.setItem('cb-pos-hold', JSON.stringify({ showtimeId: 's1', holdId: 'h1' }));
     TestBed.inject(UnsavedChanges).track(dirty, TestBed.inject(DestroyRef));
     const press = async (label: string) => {
       $$<HTMLButtonElement>('.cb-dialog__actions button').find((b) => text(b) === label)!.click();
@@ -287,13 +357,73 @@ describe('AdminShell', () => {
     expect([$$('.cb-dialog').length, text(document.activeElement)]).toEqual([1, 'Ở lại']);
     await press('Ở lại');
     ctrl.expectNone(`${AUTH}/logout`);
+    ctrl.expectNone((r) => r.method === 'DELETE');
     expect([$('.cb-dialog'), session.state(), router.url]).toEqual([null, 'in', '/tong-quan']);
     // nút Đăng xuất đã mất cùng menu
     expect(document.activeElement).toBe(account());
     await askLogout();
     await press('Rời trang');
+    ctrl.expectOne((r) => r.method === 'DELETE').flush(null);
+    await draw();
     ctrl.expectOne(`${AUTH}/logout`);
     expect([$('.cb-dialog'), session.state(), router.url]).toEqual([null, 'out', '/dang-nhap']);
+  });
+
+  describe('số đơn chờ hoàn tiền ở menu Đơn hàng', () => {
+    const calls = (ctrl: HttpTestingController) => ctrl.match((r) => r.url === ORDERS_URL).filter((r) => !r.cancelled);
+    const orders = (links: () => HTMLAnchorElement[]) => links().find((a) => a.getAttribute('href') === '/don-hang')!;
+    const page = (total: number) => ({ items: [], total, tickets: 0 });
+
+    it.each<StaffUser['roles'][number]>(['TENANT_OWNER', 'CINEMA_MANAGER'])('%s: hiện số kèm nhãn đọc, hỏi lại mỗi phút, hết đơn thì ẩn', async (role) => {
+      vi.useFakeTimers({ toFake: ['setInterval', 'clearInterval'] });
+      const { ctrl, links, draw } = await setup({ user: { roles: [role] } });
+      expect(text(orders(links))).toBe('Đơn hàng');
+      const [first, ...more] = calls(ctrl);
+      expect([more.length, first.request.params.toString()]).toEqual([0, 'cinemaId=c1&status=PAID_NO_SEAT,REFUND_PENDING&page=0&size=1']);
+      first.flush(page(3));
+      await draw();
+      const badge = orders(links).querySelector('.ad-count')!;
+      expect([text(badge), badge.getAttribute('role'), badge.getAttribute('aria-label')]).toEqual(['3', 'img', '3 đơn đang chờ hoàn tiền']);
+      vi.advanceTimersByTime(60_000);
+      calls(ctrl)[0].flush(page(0));
+      await draw();
+      expect(orders(links).querySelector('.ad-count')).toBeNull();
+    });
+
+    it('hỏi lỗi thì ẩn số, lần sau hỏi được thì hiện lại', async () => {
+      vi.useFakeTimers({ toFake: ['setInterval', 'clearInterval'] });
+      const { ctrl, links, draw } = await setup();
+      calls(ctrl)[0].flush(page(2));
+      await draw();
+      vi.advanceTimersByTime(60_000);
+      calls(ctrl)[0].flush({ code: 'X', message: 'x', details: {} }, { status: 503, statusText: 'x' });
+      await draw();
+      expect(orders(links).querySelector('.ad-count')).toBeNull();
+      vi.advanceTimersByTime(60_000);
+      calls(ctrl)[0].flush(page(1));
+      await draw();
+      expect(text(orders(links).querySelector('.ad-count'))).toBe('1');
+    });
+
+    it('đổi cụm thì hỏi lại, không giữ số của cụm cũ', async () => {
+      const { ctrl, links, rap, draw } = await setup();
+      calls(ctrl)[0].flush(page(2));
+      await draw();
+      rap.selectCinema('c2');
+      await draw();
+      expect(orders(links).querySelector('.ad-count')).toBeNull();
+      const [r] = calls(ctrl);
+      expect(r.request.params.get('cinemaId')).toBe('c2');
+      r.flush(page(5));
+      await draw();
+      expect(text(orders(links).querySelector('.ad-count'))).toBe('5');
+    });
+
+    it('thu ngân không hỏi, và chỉ thấy Đơn hàng với Bán tại quầy', async () => {
+      const { ctrl, links } = await setup({ user: { roles: ['CASHIER'] }, url: '/don-hang' });
+      expect(calls(ctrl)).toHaveLength(0);
+      expect(links().map((a) => a.getAttribute('href'))).toEqual(['/don-hang', '/quay']);
+    });
   });
 
   it('Bỏ qua menu: điểm dừng Tab đầu tiên, nhảy tới nội dung mà không đổi địa chỉ', async () => {

@@ -8,6 +8,7 @@ export * from './lib/loader';
 export * from './lib/auth.api';
 export * from './lib/staff.api';
 export * from './lib/report.api';
+export * from './lib/order-admin.api';
 export * from './lib/counter.api';
 export * from './lib/checkin.api';
 export * from './lib/staff-auth';

@@ -36,6 +36,11 @@ export class ToastService {
     this.items.update((list) => list.filter((t) => t.id !== id));
   }
 
+  /** Xoá hết, kể cả thông báo không tự ẩn. */
+  clear(): void {
+    this.items.set([]);
+  }
+
   act(id: number): void {
     this.items().find((t) => t.id === id)?.onAction?.();
     this.dismiss(id);

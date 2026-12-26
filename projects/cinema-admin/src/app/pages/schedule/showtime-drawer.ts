@@ -1,4 +1,5 @@
 import { ChangeDetectionStrategy, Component, computed, DestroyRef, inject, input, output, signal } from '@angular/core';
+import { RouterLink } from '@angular/router';
 import { PriceType, ShowtimeView, StaffApi, toApiError } from '@cinema/api-client';
 import {
   ActionsSlotDirective,
@@ -24,8 +25,8 @@ const BADGES: Record<string, string> = { DRAFT: 'draft', ON_SALE: 'on_sale', CAN
 @Component({
   selector: 'app-showtime-drawer',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [ActionsSlotDirective, ButtonComponent, DialogComponent, DrawerComponent, FooterSlotDirective, IconDirective, StatusBadgeComponent],
-  styles: ':host { display: contents; } .sd-bad { color: var(--danger); }',
+  imports: [ActionsSlotDirective, ButtonComponent, DialogComponent, DrawerComponent, FooterSlotDirective, IconDirective, RouterLink, StatusBadgeComponent],
+  styles: ':host { display: contents; } .sd-bad { color: var(--danger); } .sd-orders { margin: var(--space-3) 0 0; }',
   templateUrl: './showtime-drawer.html',
 })
 export class ShowtimeDrawerComponent {
@@ -33,6 +34,8 @@ export class ShowtimeDrawerComponent {
   /** Loại ghế phòng này bán được. */
   readonly types = input.required<PriceType[]>();
   readonly sellable = input.required<boolean>();
+  /** Đang bán mà khách không mua online được, vì phim đã ngừng chiếu. */
+  readonly counterOnly = input(false);
   /** Ngày của suất đã qua: không còn giờ nào để sửa sang. */
   readonly past = input(false);
   readonly offline = input(false);
@@ -64,6 +67,7 @@ export class ShowtimeDrawerComponent {
         ['Định dạng', s.format],
         ['Âm thanh', formatLabel('', s.language, '')],
         ['Giá vé', prices.join(' · ')],
+        ...(this.counterOnly() ? [['Bán vé', 'Chỉ ở quầy, vì phim đã ngừng chiếu']] : []),
       ],
     };
   });
@@ -71,6 +75,8 @@ export class ShowtimeDrawerComponent {
   protected readonly asking = signal(false);
   protected readonly sending = signal(false);
   protected readonly error = signal<string | undefined>(undefined);
+  /** Không hủy được vì đã có đơn: kèm lối tới các đơn đó. */
+  protected readonly hasOrders = signal(false);
   protected readonly askTitle = computed(() => `Hủy suất ${showTime(this.show())} ${this.show().movieTitle}?`);
 
   constructor() {
@@ -79,6 +85,7 @@ export class ShowtimeDrawerComponent {
 
   protected ask(): void {
     this.error.set(undefined);
+    this.hasOrders.set(false);
     this.asking.set(true);
   }
 
@@ -91,11 +98,13 @@ export class ShowtimeDrawerComponent {
     const id = this.show().id;
     this.sending.set(true);
     this.error.set(undefined);
+    this.hasOrders.set(false);
     let done: ShowtimeView | undefined;
     try {
       done = await firstValueFrom(this.staff.cancelShowtime(id));
     } catch (err) {
       const e = toApiError(err);
+      this.hasOrders.set(e.code === 'HAS_TICKETS');
       if (e.code === 'SYNC_FAILED') this.error.set('Chưa hủy được, suất vẫn giữ nguyên. Hệ thống đặt vé chưa nhận, bạn thử lại sau nhé.');
       else if (unsure(e)) {
         const fresh = await this.reload()();

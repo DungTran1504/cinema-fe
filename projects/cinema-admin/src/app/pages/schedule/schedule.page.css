@@ -15,6 +15,7 @@
 .lc-notice > .is-success { color: var(--success); }
 .lc-notice > .is-warning { color: var(--warning); }
 .lc-notice > .is-danger { color: var(--danger); }
+.lc-unpriced { display: block; }
 
 .lc-card { padding: 4px 0 0; overflow: hidden; }
 .lc-card.is-old { opacity: 0.6; }

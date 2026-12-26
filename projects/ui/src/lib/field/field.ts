@@ -27,6 +27,9 @@ export class FieldSuffixDirective {}
       @if (prefixIcon(); as p) {
         <span class="cb-field__affix"><svg cbIcon [name]="p" [size]="18"></svg></span>
       }
+      @if (prefix(); as p) {
+        <span class="cb-field__affix">{{ p }}</span>
+      }
       <ng-content select="[cbInput]" />
       @if (suffix()) {
         <span class="cb-field__affix"><ng-content select="[cbSuffix]" /></span>
@@ -52,6 +55,8 @@ export class FieldComponent {
   readonly required = input(false);
   readonly size = input<'sm' | 'md' | 'lg'>('md');
   readonly prefixIcon = input<IconName>();
+  /** Tiền tố bằng chữ, vd. "#" của mã màu. */
+  readonly prefix = input<string>();
 
   protected readonly control = contentChild(FieldInputDirective);
   protected readonly suffix = contentChild(FieldSuffixDirective);

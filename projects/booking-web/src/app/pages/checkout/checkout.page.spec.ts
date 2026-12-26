@@ -1,5 +1,5 @@
 import { provideHttpClient } from '@angular/common/http';
-import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
+import { HttpTestingController, provideHttpClientTesting, TestRequest } from '@angular/common/http/testing';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { provideRouter, Router } from '@angular/router';
 import { HoldResult, MovieView, OrderView, SeatMapSnapshot, SeatStateDto, ServerClock, ShowtimeDetail } from '@cinema/api-client';
@@ -380,6 +380,7 @@ describe('CheckoutPage', () => {
   describe('phim ngừng chiếu', () => {
     // Backend: suất báo CLOSED, sơ đồ ghế vẫn ON_SALE vì quầy còn bán.
     const STOPPED: ShowtimeDetail = { ...DETAIL, status: 'CLOSED', movie: { ...MOVIE, status: 'STOPPED' } };
+    const LATE: ShowtimeDetail = { ...DETAIL, status: 'CLOSED' };
     const HOME = '/?cum=c1&ngay=2026-12-12';
     const CLOSED = 'Suất này đã ngừng bán vé online';
     const title = (el: HTMLElement) => el.querySelector('.cb-state__title')?.textContent?.trim() ?? '';
@@ -387,6 +388,13 @@ describe('CheckoutPage', () => {
     const getOrder = (ctrl: HttpTestingController) => ctrl.expectOne((r) => r.method === 'GET' && r.url === `${B}/orders/o1`);
     const refuse = (ctrl: HttpTestingController) =>
       ctrl.expectOne((r) => r.method === 'POST' && r.url === `${B}/orders`).flush({ code: 'SALES_CLOSED', message: 'Suất chiếu đã ngừng bán', details: {} }, { status: 409, statusText: 'Conflict' });
+    const releases = (ctrl: HttpTestingController) => ctrl.match((r) => r.method === 'DELETE');
+    /** Tới giờ `at`, đồng hồ đếm ngược kịp chạy. */
+    const pass = async (f: ComponentFixture<CheckoutPage>, at: string) => {
+      vi.setSystemTime(new Date(at));
+      await new Promise((r) => setTimeout(r, 1100));
+      await f.whenStable();
+    };
 
     it('chưa có đơn: đóng bán ngay, link về trang chủ, không còn form và đồng hồ', async () => {
       const { el, boot } = setup();
@@ -439,12 +447,162 @@ describe('CheckoutPage', () => {
       expect(posts().length).toBe(1);
     });
 
-    it('đóng bán vì quá giờ thì như trước: có đơn chờ trả vẫn là màn đóng bán, đồng hồ của đơn còn chạy', async () => {
-      const { el, boot, ctrl, settle } = setup();
-      await boot(hold({ status: 'CONVERTED', orderId: 'o1' }), snap({ salesStatus: 'CLOSED' }), { ...DETAIL, status: 'CLOSED' });
+    it('suất quá giờ bán mà đơn chờ trả thì vẫn trả tiếp', async () => {
+      const { el, boot, ctrl, settle, f, input, payBtn, redirect } = setup();
+      await boot(hold({ status: 'CONVERTED', orderId: 'o1' }), snap({ salesStatus: 'CLOSED' }), LATE);
       getOrder(ctrl).flush(order());
       await settle();
-      expect([title(el), link(el), el.querySelector('.cb-timer') !== null]).toEqual([CLOSED, '/phim/m1?ngay=2026-12-12', true]);
+      f.detectChanges();
+      expect([title(el), input('name').readOnly, el.querySelector('.cb-timer')?.textContent?.includes('12:00')]).toEqual(['', true, true]);
+      payBtn().click();
+      ctrl.expectOne((r) => r.method === 'POST' && r.url === `${B}/orders`).flush(order());
+      await settle();
+      expect(redirect).toHaveBeenCalledWith('http://localhost:18084/pay/PM1');
+      expect(releases(ctrl)).toEqual([]);
+    });
+
+    it('suất bị hủy thì đóng bán kể cả khi có đơn', async () => {
+      const { el, boot, ctrl, settle, f } = setup();
+      await boot(hold({ status: 'CONVERTED', orderId: 'o1' }), snap({ salesStatus: 'CANCELLED' }));
+      getOrder(ctrl).flush(order());
+      await settle();
+      expect([title(el), link(el), el.querySelector('.cb-timer')]).toEqual([CLOSED, '/phim/m1?ngay=2026-12-12', null]);
+      await pass(f, '2026-12-12T11:30:00Z');
+      expect([title(el), el.querySelector('.cb-dialog'), releases(ctrl)]).toEqual([CLOSED, null, []]);
+    });
+
+    it('suất quá giờ bán, đơn chờ trả hết hạn ngay trên màn: đóng bán, không mời chọn lại ghế, không nhả', async () => {
+      const { el, boot, ctrl, settle, f } = setup();
+      // Chi tiết tải ngay trước giờ đóng bán, sơ đồ ngay sau.
+      await boot(hold({ status: 'CONVERTED', orderId: 'o1' }), snap({ salesStatus: 'CLOSED' }));
+      getOrder(ctrl).flush(order());
+      await settle();
+      expect(title(el)).toBe('');
+      await pass(f, '2026-12-12T11:30:00Z');
+      expect([title(el), el.querySelector('.cb-dialog'), el.querySelector('.cb-timer')]).toEqual([CLOSED, null, null]);
+      // Đơn có thể vừa được trả ở cổng: để server tự nhả.
+      expect(releases(ctrl)).toEqual([]);
+    });
+
+    it('quá giờ bán, chưa có đơn: nhả ghế một lần', async () => {
+      const { el, boot, ctrl, settle, f, toasts } = setup();
+      await boot(hold(), snap({ salesStatus: 'CLOSED' }), LATE);
+      expect(title(el)).toBe(CLOSED);
+      const [r, ...more] = releases(ctrl);
+      expect([r?.request.url, r?.request.headers.get('X-Hold-Token'), more]).toEqual([`${B}/holds/h1`, 't1', []]);
+      r.flush(null);
+      await settle();
+      expect(loadHold('s1')).toBeNull();
+      await pass(f, '2026-12-12T11:08:00Z');
+      expect([title(el), el.querySelector('.cb-dialog'), toasts(), releases(ctrl)]).toEqual([CLOSED, null, [], []]);
+      ctrl.verify();
+    });
+
+    it('nhả ghế bị lỗi: vẫn màn đóng bán, không báo, không thử lại', async () => {
+      const { el, boot, ctrl, settle, toasts } = setup();
+      await boot(hold(), snap(), STOPPED);
+      releases(ctrl)[0].error(new ProgressEvent('error'), { status: 0 });
+      await settle();
+      expect([title(el), toasts(), releases(ctrl), loadHold('s1')]).toEqual([CLOSED, [], [], null]);
+    });
+
+    it('nhả ghế không xoá bản lưu của lượt giữ mới hơn (tab khác)', async () => {
+      const H2 = { holdId: 'h2', holdToken: 't2', expiresAt: '2026-12-12T11:09:00Z' };
+      const { boot, ctrl, settle } = setup();
+      await boot(hold(), snap(), STOPPED);
+      saveHold('s1', H2);
+      releases(ctrl)[0].flush(null);
+      await settle();
+      expect(loadHold('s1')).toEqual(H2);
+    });
+
+    it('bấm Thanh toán bị báo đóng bán: nhả ghế', async () => {
+      const { el, boot, fill, payBtn, ctrl, settle } = setup();
+      await boot();
+      expect(releases(ctrl)).toEqual([]);
+      fill();
+      payBtn().click();
+      refuse(ctrl);
+      await settle();
+      const rel = releases(ctrl);
+      expect(rel.map((r) => [r.request.url, r.request.headers.get('X-Hold-Token')])).toEqual([[`${B}/holds/h1`, 't1']]);
+      ctrl.expectOne(`${CORE}/showtimes/s1`).flush(STOPPED);
+      await settle();
+      rel[0].flush(null);
+      await settle();
+      expect([title(el), releases(ctrl), loadHold('s1')]).toEqual([CLOSED, [], null]);
+    });
+
+    it('mất phản hồi lúc tạo đơn, bấm lại bị SALES_CLOSED: server chắc không có đơn chờ nên nhả', async () => {
+      const { boot, fill, payBtn, ctrl, settle, f } = setup();
+      await boot();
+      fill();
+      payBtn().click();
+      ctrl.expectOne((r) => r.method === 'POST' && r.url === `${B}/orders`).error(new ProgressEvent('error'), { status: 0 });
+      await settle();
+      f.detectChanges();
+      expect(releases(ctrl)).toEqual([]);
+      payBtn().click();
+      refuse(ctrl);
+      await settle();
+      expect(releases(ctrl).length).toBe(1);
+    });
+
+    it('đơn trước đã hủy: hỏi xong đơn mới nhả', async () => {
+      const { boot, ctrl, settle } = setup();
+      await boot(hold({ orderId: 'o1' }), snap(), STOPPED);
+      expect(releases(ctrl)).toEqual([]);
+      getOrder(ctrl).flush(order({ status: 'CANCELLED', paymentStatus: 'FAILED' }));
+      await settle();
+      expect(releases(ctrl).length).toBe(1);
+    });
+
+    it.each([
+      ['tab khác vừa tạo đơn chờ trả', (r: TestRequest) => r.flush(order())],
+      ['tab khác vừa trả xong', (r: TestRequest) => r.flush(order({ status: 'PAID' }))],
+      ['không đọc được đơn', (r: TestRequest) => r.error(new ProgressEvent('error'), { status: 0 })],
+    ])('đóng bán, lượt giữ báo ACTIVE nhưng %s: không nhả', async (_, answer) => {
+      const { boot, ctrl, settle } = setup();
+      await boot(hold({ orderId: 'o1' }), snap(), STOPPED);
+      answer(getOrder(ctrl));
+      await settle();
+      expect([releases(ctrl), loadHold('s1')?.holdId]).toEqual([[], 'h1']);
+    });
+
+    it('đóng bán, đơn đã trả ở tab khác: sang vé, không nhả', async () => {
+      const { boot, ctrl, settle, nav } = setup();
+      await boot(hold({ status: 'CONVERTED', orderId: 'o1' }), snap(), STOPPED);
+      getOrder(ctrl).flush(order({ status: 'PAID' }));
+      await settle();
+      expect(nav).toHaveBeenCalledWith(['/don', 'o1', 've'], { replaceUrl: true });
+      expect(releases(ctrl)).toEqual([]);
+    });
+
+    it('chi tiết suất tải lỗi: không phải đóng bán nên không nhả', async () => {
+      const { ctrl, settle } = setup();
+      await settle();
+      ctrl.expectOne(`${B}/showtimes/s1/seats`).flush(snap({ salesStatus: 'CLOSED' }));
+      ctrl.expectOne((r) => r.method === 'GET' && r.url === `${B}/holds/h1`).flush(hold());
+      await settle();
+      expect(releases(ctrl)).toEqual([]);
+      ctrl.expectOne(`${CORE}/showtimes/s1`).error(new ProgressEvent('error'), { status: 0 });
+      await settle();
+      expect([releases(ctrl), loadHold('s1')?.holdId]).toEqual([[], 'h1']);
+    });
+
+    it('mất phản hồi lúc tạo đơn rồi mở lại gặp đóng bán: đơn đã có thì trả tiếp, không nhả', async () => {
+      const { el, boot, fill, payBtn, ctrl, settle, f } = setup();
+      await boot();
+      fill();
+      payBtn().click();
+      ctrl.expectOne((r) => r.method === 'POST' && r.url === `${B}/orders`).error(new ProgressEvent('error'), { status: 0 });
+      await settle();
+      window.dispatchEvent(new PageTransitionEvent('pageshow', { persisted: true }));
+      await boot(hold({ status: 'CONVERTED', orderId: 'o1' }), snap({ salesStatus: 'CLOSED' }), LATE);
+      getOrder(ctrl).flush(order());
+      await settle();
+      f.detectChanges();
+      expect([title(el), !!payBtn(), releases(ctrl), loadHold('s1')?.holdId]).toEqual(['', true, [], 'h1']);
     });
 
     it('bấm Thanh toán bị SALES_CLOSED: màn đóng bán, hỏi lại suất để link dùng được, hết giờ giữ cũng không hiện hộp chọn lại', async () => {
@@ -455,6 +613,7 @@ describe('CheckoutPage', () => {
       refuse(ctrl);
       await settle();
       expect([title(el), el.querySelector('.cb-timer'), toasts()]).toEqual([CLOSED, null, []]);
+      ctrl.expectOne((r) => r.method === 'DELETE' && r.url === `${B}/holds/h1`).flush(null);
       ctrl.expectOne(`${CORE}/showtimes/s1`).flush(STOPPED);
       await settle();
       expect([title(el), link(el)]).toEqual([CLOSED, HOME]);
@@ -477,6 +636,18 @@ describe('CheckoutPage', () => {
       expect([title(el), el.querySelector('.cb-dialog'), el.querySelector('.cb-timer')]).toEqual([CLOSED, null, null]);
     });
 
+    it('đơn chờ trả vừa hết hạn trên server, bấm Thanh toán bị HOLD_EXPIRED: đóng bán, không mời chọn lại ghế', async () => {
+      const { el, boot, ctrl, settle, f, payBtn } = setup();
+      await boot(hold({ status: 'CONVERTED', orderId: 'o1' }), snap(), STOPPED);
+      getOrder(ctrl).flush(order());
+      await settle();
+      f.detectChanges();
+      payBtn().click();
+      ctrl.expectOne((r) => r.method === 'POST' && r.url === `${B}/orders`).flush({ code: 'HOLD_EXPIRED', message: 'x', details: {} }, { status: 410, statusText: 'Gone' });
+      await settle();
+      expect([title(el), el.querySelector('.cb-dialog'), el.querySelector('.cb-timer'), releases(ctrl)]).toEqual([CLOSED, null, null, []]);
+    });
+
     it('đơn đã hủy ở tab khác rồi bấm Thanh toán: SALES_CLOSED nghĩa là hết đơn chờ, thôi đếm giờ', async () => {
       const { el, boot, ctrl, settle, f, payBtn } = setup();
       await boot(hold({ status: 'CONVERTED', orderId: 'o1' }), snap(), STOPPED);
@@ -487,6 +658,18 @@ describe('CheckoutPage', () => {
       refuse(ctrl);
       await settle();
       expect([title(el), el.querySelector('.cb-timer'), el.querySelector('.co-state')!.getAttribute('role')]).toEqual([CLOSED, null, 'alert']);
+    });
+
+    it('đơn chờ trả không còn mà bấm Thanh toán bị SALES_CLOSED: có thể vừa trả ở tab khác nên không nhả', async () => {
+      const { boot, ctrl, settle, f, payBtn } = setup();
+      await boot(hold({ status: 'CONVERTED', orderId: 'o1' }), snap(), STOPPED);
+      getOrder(ctrl).flush(order());
+      await settle();
+      f.detectChanges();
+      payBtn().click();
+      refuse(ctrl);
+      await settle();
+      expect([releases(ctrl), loadHold('s1')?.holdId]).toEqual([[], 'h1']);
     });
 
     it('SALES_CLOSED mà hỏi lại suất bị lỗi: vẫn màn đóng bán, link về trang phim', async () => {

@@ -1,5 +1,6 @@
 import { computed, inject, Injectable, signal } from '@angular/core';
 import { ApiError, AuthApi, AuthSession, StaffUser, toApiError, TokenResponse } from '@cinema/api-client';
+import { ToastService } from '@cinema/ui';
 import { firstValueFrom } from 'rxjs';
 
 export type SessionState = 'unknown' | 'in' | 'out' | 'expired' | 'error';
@@ -16,6 +17,7 @@ const expiredError = () => new ApiError(401, 'SESSION_EXPIRED', 'Phiên đăng n
 @Injectable({ providedIn: 'root' })
 export class SessionStore implements AuthSession {
   private readonly api = inject(AuthApi);
+  private readonly toasts = inject(ToastService);
   private readonly stateSig = signal<SessionState>('unknown');
   private readonly userSig = signal<StaffUser | null>(null);
   private access: { token: string; until: number } | null = null;
@@ -24,12 +26,16 @@ export class SessionStore implements AuthSession {
   /** Tăng khi đăng nhập/đăng xuất: lần làm mới bắt đầu trước đó không được ghi vào phiên hiện tại. */
   private epoch = 0;
   private refreshing: Promise<string> | null = null;
+  /** Người dùng gần nhất của tab, nhớ cả sau khi đăng xuất. */
+  private last?: string;
 
   readonly state = this.stateSig.asReadonly();
   /** Hết phiên vẫn giữ, để màn đang xem phía sau hộp thoại không trống. */
   readonly user = this.userSig.asReadonly();
   /** Chủ rạp: người duy nhất thêm được cụm. */
   readonly owner = computed(() => !!this.userSig()?.roles.includes('TENANT_OWNER'));
+  /** Đang dùng mật khẩu tạm: chưa có vai trò nào cho tới khi đổi. */
+  readonly mustChange = computed(() => !!this.userSig()?.mustChangePassword);
 
   async login(email: string, password: string, remember: boolean): Promise<void> {
     const r = await firstValueFrom(this.api.login(email, password));
@@ -77,9 +83,24 @@ export class SessionStore implements AuthSession {
   async logout(): Promise<void> {
     const token = this.read();
     this.reset();
+    this.toasts.clear();
     this.userSig.set(null);
     this.stateSig.set('out');
     if (token) await this.revoke(token);
+  }
+
+  /** Server thu hồi mọi phiên cũ và trả phiên mới, nên thay cả hai token. */
+  async changePassword(current: string, next: string): Promise<void> {
+    const epoch = this.epoch;
+    // Nhớ trước: lượt làm mới đang chạy có thể bị từ chối và xóa token cũ trước khi có phản hồi.
+    const store = this.holder();
+    const r = await firstValueFrom(this.api.changePassword(current, next));
+    if (epoch !== this.epoch) {
+      this.revoke(r.refreshToken);
+      throw expiredError();
+    }
+    this.replace(r.refreshToken, store);
+    this.accept(r);
   }
 
   /** Mỗi refresh token chỉ dùng được một lần, nên đọc token bên trong khóa: tab khác có thể vừa đổi. */
@@ -136,6 +157,9 @@ export class SessionStore implements AuthSession {
   }
 
   private accept(r: TokenResponse): void {
+    // Lời dặn còn treo (vd. trả tiền cho khách) là của người trước.
+    if (this.last && this.last !== r.user.id) this.toasts.clear();
+    this.last = r.user.id;
     this.access = { token: r.accessToken, until: Date.now() + r.expiresIn * 1000 };
     this.userSig.set(r.user);
     this.stateSig.set('in');
@@ -160,10 +184,18 @@ export class SessionStore implements AuthSession {
     }
   }
 
-  /** Ghi token mới vào đúng chỗ của token cũ. */
-  private replace(token: string): void {
+  /** Nơi đang giữ token; storage bị chặn hoặc chưa có token thì undefined. */
+  private holder(): Storage | undefined {
     try {
-      const store = STORES.map((s) => s()).find((s) => s.getItem(KEY) !== null);
+      return STORES.map((s) => s()).find((s) => s.getItem(KEY) !== null);
+    } catch {
+      return undefined;
+    }
+  }
+
+  /** Ghi token mới vào đúng chỗ của token cũ. */
+  private replace(token: string, store = this.holder()): void {
+    try {
       if (store) store.setItem(KEY, token);
       else this.memory = token;
     } catch {

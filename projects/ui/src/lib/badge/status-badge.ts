@@ -9,6 +9,7 @@ export const STATUSES: Record<string, [Tone, IconName, string]> = {
   paid: ['success', 'circle-check', 'Đã thanh toán'],
   expired: ['neutral', 'hourglass', 'Hết hạn'],
   cancelled: ['neutral', 'circle-x', 'Đã hủy'],
+  refund_pending: ['warning', 'clock', 'Đang hoàn tiền'],
   refunded: ['info', 'rotate-ccw', 'Đã hoàn tiền'],
   paid_no_seat: ['danger', 'triangle-alert', 'Không giữ được ghế (đã hoàn)'],
   draft: ['info', 'pencil', 'Nháp'],

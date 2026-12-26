@@ -3,10 +3,10 @@ import { HttpTestingController, provideHttpClientTesting } from '@angular/common
 import { TestBed } from '@angular/core/testing';
 import { provideRouter, Router, withComponentInputBinding } from '@angular/router';
 import { RouterTestingHarness } from '@angular/router/testing';
-import { AUTH_SESSION, staffAuthInterceptor, StaffRole } from '@cinema/api-client';
+import { AUTH_SESSION, staffAuthInterceptor, StaffRole, StaffUser } from '@cinema/api-client';
 import { routes } from '../app.routes';
 import { FakeResizeObserver } from '../shared/resize-observer.fixture';
-import { AUTH, CINEMAS_URL, flushRap, flushStart, KEY, settle, TENANT, TENANT_URL, tokens } from './session.fixture';
+import { AUTH, CINEMAS_URL, flushRap, flushStart, KEY, settle, TEMP, TENANT, TENANT_URL, tokens } from './session.fixture';
 import { SessionStore } from './session.store';
 import { homeOf, internalPath } from './staff.guard';
 
@@ -27,11 +27,11 @@ async function setup() {
 }
 
 /** Mở url với token đã lưu của người có các vai trò này; allowed=false: bị chặn trước khi tải rạp. */
-async function open(url: string, roles: StaffRole[], allowed = true) {
+async function open(url: string, roles: StaffRole[], allowed = true, over: Partial<StaffUser> = {}) {
   localStorage.setItem(KEY, 'R1');
   const s = await setup();
   const nav = s.harness.navigateByUrl(url);
-  await flushStart(s.ctrl, roles);
+  await flushStart(s.ctrl, roles, over);
   if (allowed) await flushRap(s.ctrl);
   await nav;
   return s;
@@ -60,6 +60,10 @@ describe('internalPath', () => {
 
   it('không quay lại chính màn Đăng nhập', () => {
     for (const p of ['/dang-nhap', '/dang-nhap?tiep=%2Fquay']) expect(internalPath(p)).toBeNull();
+  });
+
+  it('không quay lại màn Đổi mật khẩu', () => {
+    for (const p of ['/doi-mat-khau', '/doi-mat-khau?tiep=%2Fquay', '/doi-mat-khau#x']) expect(internalPath(p)).toBeNull();
   });
 });
 
@@ -181,5 +185,64 @@ describe('staffGuard', () => {
       const c = await open(url, ['TENANT_OWNER']);
       expect(c.router.url).toBe('/tong-quan');
     }
+  });
+
+  it('mật khẩu tạm: mở màn nào cũng về đổi mật khẩu, nhớ địa chỉ', async () => {
+    for (const [url, to] of [
+      ['/quay?suat=s1', '/doi-mat-khau?tiep=%2Fquay%3Fsuat%3Ds1'],
+      ['/soat-ve', '/doi-mat-khau?tiep=%2Fsoat-ve'],
+      ['/lich-chieu?ngay=2026-12-25', '/doi-mat-khau?tiep=%2Flich-chieu%3Fngay%3D2026-12-25'],
+      // chưa biết vai trò nên chưa biết màn nào là màn đầu
+      ['/', '/doi-mat-khau'],
+      ['/khong/co', '/doi-mat-khau'],
+    ]) {
+      const { harness, ctrl, router } = await open(url, [], false, TEMP);
+      expect(router.url).toBe(to);
+      expect(harness.fixture.nativeElement.querySelector('app-password-page'), url).not.toBeNull();
+      ctrl.verify(); // không tải rạp
+      TestBed.resetTestingModule();
+    }
+  });
+
+  it('F5 ở màn đổi mật khẩu thì vẫn ở đó', async () => {
+    for (const [roles, over] of [[[], TEMP], [['CASHIER'], {}]] as [StaffRole[], Partial<StaffUser>][]) {
+      const { harness, ctrl, router } = await open('/doi-mat-khau?tiep=%2Fquay', roles, false, over);
+      expect(router.url).toBe('/doi-mat-khau?tiep=%2Fquay');
+      expect(harness.fixture.nativeElement.querySelector('app-password-page')).not.toBeNull();
+      ctrl.verify();
+      TestBed.resetTestingModule();
+    }
+  });
+
+  it('chưa đăng nhập mà mở đổi mật khẩu thì sang Đăng nhập, chỉ mang theo trang trong app', async () => {
+    for (const [url, to] of [
+      ['/doi-mat-khau', '/dang-nhap'],
+      ['/doi-mat-khau?tiep=%2Fquay', '/dang-nhap?tiep=%2Fquay'],
+      ['/doi-mat-khau?tiep=%2F%2Fevil.example', '/dang-nhap'],
+    ]) {
+      const { harness, ctrl, router } = await setup();
+      await harness.navigateByUrl(url);
+      expect(router.url).toBe(to);
+      ctrl.verify();
+      TestBed.resetTestingModule();
+    }
+  });
+
+  it('mở đổi mật khẩu lúc mất mạng: có Thử lại, xong vẫn phải đổi và còn nhớ địa chỉ', async () => {
+    localStorage.setItem(KEY, 'R1');
+    const { harness, ctrl, router, text } = await setup();
+    const nav = harness.navigateByUrl('/doi-mat-khau?tiep=%2Fquay');
+    for (let i = 0; i < 2; i++) {
+      await settle();
+      ctrl.expectOne(`${AUTH}/refresh`).error(new ProgressEvent('error'));
+    }
+    await nav;
+    harness.detectChanges();
+    expect(text()).toContain('Mất kết nối mạng');
+    (harness.fixture.nativeElement.querySelector('.cb-state__actions button') as HTMLButtonElement).click();
+    await flushStart(ctrl, [], TEMP);
+    await harness.fixture.whenStable();
+    expect(router.url).toBe('/doi-mat-khau?tiep=%2Fquay');
+    ctrl.verify();
   });
 });

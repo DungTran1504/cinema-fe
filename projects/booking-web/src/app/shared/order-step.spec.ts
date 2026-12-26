@@ -5,6 +5,7 @@ describe('orderStep', () => {
     expect(orderStep('PENDING_PAYMENT')).toBe('wait');
     expect(orderStep('PAID')).toBe('ticket');
     expect(orderStep('PAID_NO_SEAT')).toBe('ticket');
+    expect(orderStep('REFUND_PENDING')).toBe('ticket');
     expect(orderStep('REFUNDED')).toBe('ticket');
     expect(orderStep('CANCELLED')).toBe('failed');
     expect(orderStep('EXPIRED')).toBe('failed');

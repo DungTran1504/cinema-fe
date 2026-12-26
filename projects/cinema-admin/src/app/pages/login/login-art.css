@@ -1,0 +1,18 @@
+/* Bố cục chép từ style viết thẳng trong d4-Login.dc.html. */
+:host { display: contents; }
+.lg-art { position: relative; overflow: hidden; display: flex; flex-direction: column; justify-content: space-between; padding: 48px 56px; background: var(--surface); color: var(--ink); }
+.lg-mark { display: grid; place-items: center; width: 40px; height: 40px; border-radius: 10px; background: var(--ink); color: var(--surface); font-weight: 800; }
+.lg-platform { font-size: 18px; }
+.lg-seats { position: absolute; left: 56px; right: 56px; top: 50%; transform: translateY(-58%); display: grid; grid-template-columns: repeat(14, 1fr); gap: 8px; opacity: 0.9; }
+.lg-seat { display: block; aspect-ratio: 1; border-radius: 6px; }
+.lg-seat--mine { background: var(--brand); }
+.lg-seat--held { background: repeating-linear-gradient(135deg, var(--seat-held-stripe) 0 3px, transparent 3px 7px) var(--seat-held); }
+.lg-seat--sold { background: var(--seat-sold); }
+.lg-seat--free { border: 1.5px solid var(--seat-available-line); }
+.lg-pitch { gap: 10px; max-width: 460px; }
+.lg-pitch__title { margin: 0; font-size: 34px; line-height: 40px; font-weight: 800; letter-spacing: -0.02em; }
+.lg-pitch__sub { margin: 0; color: var(--ink-muted); }
+
+@media (max-width: 959px) {
+  .lg-art { display: none; }
+}

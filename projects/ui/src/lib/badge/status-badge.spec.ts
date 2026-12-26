@@ -9,6 +9,7 @@ import { StatusBadgeComponent } from './status-badge';
     <div id="b2"><cb-status-badge status="cancelled" /></div>
     <div id="b3"><cb-status-badge status="online">Web</cb-status-badge></div>
     <div id="b4"><cb-status-badge status="paid" [icon]="null" /></div>
+    <div id="b5"><cb-status-badge status="refund_pending" /></div>
   `,
 })
 class Host {}
@@ -25,6 +26,11 @@ describe('StatusBadgeComponent', () => {
     expect(b.classList.contains('cb-badge--success')).toBe(true);
     expect(b.querySelector('svg')).not.toBeNull();
     expect(b.textContent?.trim()).toBe('Đã thanh toán');
+  });
+
+  it('đơn đã hủy, chưa hoàn tiền xong', () => {
+    const b = badge('b5');
+    expect([b.classList.contains('cb-badge--warning'), b.querySelector('svg') !== null, b.textContent?.trim()]).toEqual([true, true, 'Đang hoàn tiền']);
   });
 
   it('neutral không thêm class tone', () => {

@@ -32,12 +32,19 @@ Node **20.19.0** (`.nvmrc`). Luôn gọi CLI bằng `npx ng` (bản trong `node_
   | `/phim`, `/phim/moi`, `/phim/:id` | chủ rạp, quản lý cụm | trong khung; phim dùng chung cho mọi cụm |
   | `/cum-rap` | chủ rạp, quản lý cụm | trong khung; chỉ chủ rạp thêm được cụm |
   | `/cum-rap/phong/:roomId`, `/cum-rap/:cinemaId/phong-moi` | chủ rạp, quản lý cụm | Trình vẽ sơ đồ ghế, trong khung |
+  | `/bang-gia` | chủ rạp, quản lý cụm | trong khung; giá chỉ áp cho suất tạo sau khi lưu |
+  | `/don-hang` | chủ rạp, quản lý cụm, thu ngân | trong khung; bộ lọc nằm ở địa chỉ (`ngay`, `suat`, `kenh`, `tt`, `tim`, `trang`), `?don=<id>` mở ngăn kéo |
+  | `/nhan-vien`, `/cai-dat` | chủ rạp | trong khung |
+  | `/doi-mat-khau` | mọi người đã đăng nhập | toàn màn; `?tiep=` là nơi về sau khi đổi |
   | `/quay` | chủ rạp, quản lý cụm, thu ngân | toàn màn; `?suat=<id suất>` |
   | `/soat-ve` | chủ rạp, quản lý cụm, soát vé | toàn màn |
 
   - Màn mới trong khung: thêm route con ở `app.routes.ts` kèm `data.roles`, một dòng ở `shell/nav.ts`; tải dữ liệu bằng `LiveData` (`shared/live-data.ts`).
   - Trang có form: gọi `UnsavedChanges.track(dirty, destroyRef)` (`shared/unsaved-changes.ts`) trong constructor và thêm `canDeactivate: [unsavedGuard]` ở route. Lưu xong phải đưa `dirty` về `false` trước khi chuyển trang.
   - Tài khoản mẫu: `chu-rap@`, `quan-ly@`, `thu-ngan@`, `soat-ve@` + `may-xanh.example.com` hoặc `hai-dang.example.com`; mật khẩu là `SEED_STAFF_PASSWORD` trong `scripts/seed-dev.example.env`. Sai 5 lần trong 15 phút thì bị khoá.
+  - Mật khẩu tạm: tạo nhân viên hoặc `Cấp lại` thì server trả mật khẩu tạm đúng một lần, hiệu lực 48 giờ. Người dùng nó có `roles` rỗng và `mustChangePassword`, mở màn nào cũng về `/doi-mat-khau`. Không lưu mật khẩu này vào storage, địa chỉ, log.
+  - Hủy vé hoàn tiền: đơn đang hoàn là `REFUND_PENDING`, xong là `REFUNDED`. Đơn không giữ được ghế cũng ra `REFUNDED` nhưng `paidAt` trống. Chỉ dặn trả tiền mặt khi server xác nhận chính lần gửi này đã hủy đơn.
+  - Quầy: lần thu tiền chưa rõ kết quả nằm ở `sessionStorage` (`shared/saved-hold.ts`); đang chưa rõ thì không bao giờ nhả ghế.
   - In vé: thu tiền xong tự mở hộp thoại in, khổ giấy 80 mm do trang tự đặt. Chạy Chrome với `--kiosk-printing` để in thẳng, không hỏi.
   - Camera ở `/soat-ve` chỉ mở được trên `localhost` hoặc HTTPS; không có camera thì bấm `Nhập mã tay`.
 - `proxy.conf.json` chuyển `/api/v1/core` → 18081, `/api/v1/booking` → 18082, `/ws` → 18083 (Docker Compose của `cinema-be`). Mở Docker Desktop phải hỏi người dùng trước.

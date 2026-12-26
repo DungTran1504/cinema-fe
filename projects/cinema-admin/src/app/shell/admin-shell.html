@@ -15,7 +15,7 @@
         <ul class="ad-nav">
           @for (it of g.items; track it.path) {
             <li>
-              <a [routerLink]="it.path" routerLinkActive ariaCurrentWhenActive="page"><svg cbIcon [name]="it.icon" [size]="20"></svg>{{ it.label }}</a>
+              <a [routerLink]="it.path" routerLinkActive ariaCurrentWhenActive="page"><svg cbIcon [name]="it.icon" [size]="20"></svg>{{ it.label }}@if (it.path === '/don-hang' && refunds(); as n) {<span class="ad-count" role="img" [attr.aria-label]="n + ' đơn đang chờ hoàn tiền'">{{ n }}</span>}</a>
             </li>
           }
         </ul>
@@ -46,7 +46,8 @@
         </button>
         @if (menu()) {
           <div class="ad-account__menu" id="tai-khoan">
-            <button cbButton class="ad-account__out" variant="ghost" icon="log-out" [disabled]="loggingOut()" (click)="logout()">Đăng xuất</button>
+            <a cbButton class="ad-account__item" variant="ghost" icon="lock" routerLink="/doi-mat-khau" [queryParams]="{ tiep: router.url }" (click)="close()">Đổi mật khẩu</a>
+            <button cbButton class="ad-account__item" variant="ghost" icon="log-out" [disabled]="loggingOut()" (click)="logout()">Đăng xuất</button>
           </div>
         }
       </div>
@@ -56,7 +57,7 @@
 </div>
 
 @if (unsaved.asking()) {
-  <cb-dialog tone="warning" icon="triangle-alert" title="Bạn có thay đổi chưa lưu" description="Rời trang này thì mất các thay đổi vừa làm." (dismiss)="unsaved.answer(false)">
+  <cb-dialog tone="warning" icon="triangle-alert" title="Bạn có thay đổi chưa lưu" [description]="unsaved.text()" (dismiss)="unsaved.answer(false)">
     <ng-container cbActions>
       <button cbButton data-autofocus (click)="unsaved.answer(false)">Ở lại</button>
       <button cbButton variant="danger" (click)="unsaved.answer(true)">Rời trang</button>

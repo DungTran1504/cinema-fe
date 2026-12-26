@@ -5,7 +5,7 @@ import { TestBed } from '@angular/core/testing';
 import { StaffUser } from '@cinema/api-client';
 import { deriveBrand } from '@cinema/ui';
 import { RapStore } from './rap.store';
-import { CINEMAS, CINEMAS_URL, flushRap, staffUser, TENANT, TENANT_URL } from './session.fixture';
+import { CINEMAS, CINEMAS_URL, flushRap, settle, staffUser, TENANT, TENANT_URL } from './session.fixture';
 import { SessionStore } from './session.store';
 
 const SAVED = 'cb-admin-cinema';
@@ -124,6 +124,58 @@ describe('RapStore', () => {
     });
   });
 
+  describe('refreshTenant', () => {
+    const NOW = { ...TENANT, name: 'Mây Xanh Cinema', logoUrl: '/logo', brandColor: '#f2542d' };
+
+    it('tải lại tên, logo, màu và áp màu mới cho cả khung, không tải lại cụm', async () => {
+      const { rap, ctrl } = await loaded();
+      const p = rap.refreshTenant();
+      ctrl.expectOne(TENANT_URL).flush(NOW);
+      await p;
+      ctrl.verify();
+      expect([rap.tenant(), brand()]).toEqual([NOW, deriveBrand('#f2542d', 'light')['brand-ink']]);
+      const none = rap.refreshTenant();
+      ctrl.expectOne(TENANT_URL).flush({ ...NOW, brandColor: null });
+      await none;
+      expect(brand()).toBe('');
+    });
+
+    it('đang ở màn nền tối thì áp màu nền tối', async () => {
+      const { rap, ctrl } = await loaded();
+      rap.theme('dark');
+      const p = rap.refreshTenant();
+      ctrl.expectOne(TENANT_URL).flush(NOW);
+      await p;
+      expect([root.dataset['theme'], brand()]).toEqual(['dark', deriveBrand('#f2542d', 'dark')['brand-ink']]);
+    });
+
+    it('lỗi thì ném, rạp và màu cũ còn nguyên', async () => {
+      const { rap, ctrl } = await loaded();
+      const p = rap.refreshTenant();
+      ctrl.expectOne(TENANT_URL).error(new ProgressEvent('error'));
+      await expect(p).rejects.toMatchObject({ code: 'NETWORK' });
+      expect([rap.tenant()!.name, brand()]).toEqual(['Rạp Mây Xanh', deriveBrand('#2f80ed', 'light')['brand-ink']]);
+    });
+
+    it('lượt cũ về muộn, đã đổi người hoặc đã đăng xuất: không đè', async () => {
+      const { rap, ctrl, user } = await loaded();
+      const old = rap.refreshTenant();
+      const latest = rap.refreshTenant();
+      const [a, b] = ctrl.match(TENANT_URL);
+      b.flush(NOW);
+      a.flush(TENANT);
+      await Promise.all([old, latest]);
+      expect([rap.tenant()!.name, brand()]).toEqual(['Mây Xanh Cinema', deriveBrand('#f2542d', 'light')['brand-ink']]);
+      for (const next of [staffUser({ id: 'u2' }), null]) {
+        const mine = rap.refreshTenant();
+        user.set(next);
+        ctrl.expectOne(TENANT_URL).flush(TENANT);
+        await mine;
+        expect([rap.tenant()!.name, brand()]).toEqual(['Mây Xanh Cinema', deriveBrand('#f2542d', 'light')['brand-ink']]);
+      }
+    });
+  });
+
   describe('putCinema', () => {
     const NEW = { id: 'c0', name: 'Thử 6b', address: null, openingHours: null, roomCount: 0 };
 
@@ -142,6 +194,64 @@ describe('RapStore', () => {
       ctrl.expectOne(CINEMAS_URL).flush(CINEMAS);
       await old;
       expect(rap.cinemas()).toHaveLength(3);
+    });
+  });
+
+  describe('chủ rạp đổi cụm được giao', () => {
+    const NEW = { id: 'c3', name: 'Mây Xanh Gò Vấp', address: null, openingHours: null, roomCount: 2 };
+
+    it('đăng nhập lại ở cùng tab: tải lại cụm', async () => {
+      const { rap, ctrl, user } = await loaded();
+      user.set(null);
+      user.set(staffUser({ cinemaIds: ['c3'] }));
+      const p = rap.load();
+      ctrl.expectOne(TENANT_URL).flush(TENANT);
+      ctrl.expectOne(CINEMAS_URL).flush([NEW]);
+      await p;
+      expect(rap.cinema()!.id).toBe('c3');
+    });
+
+    it('phiên làm mới lúc đang mở màn: tự tải lại, không cần chuyển trang', async () => {
+      const { rap, ctrl, user } = await loaded();
+      rap.selectCinema('c2');
+      TestBed.tick();
+      ctrl.verify();
+      user.set(staffUser({ cinemaIds: ['c3'] }));
+      TestBed.tick();
+      ctrl.expectOne(TENANT_URL).flush(TENANT);
+      ctrl.expectOne(CINEMAS_URL).flush([NEW]);
+      await settle();
+      expect([rap.cinemas(), rap.cinema()!.id]).toEqual([[NEW], 'c3']);
+    });
+
+    it('cụm vẫn thế, khác thứ tự: không tải lại', async () => {
+      const { rap, ctrl, user } = await loaded();
+      user.set(staffUser({ cinemaIds: ['c2', 'c1'] }));
+      TestBed.tick();
+      await rap.load();
+      ctrl.verify();
+    });
+
+    it('tải lại lỗi: giữ danh sách cũ, lần chuyển trang sau tải lại', async () => {
+      const { rap, ctrl, user } = await loaded();
+      user.set(staffUser({ cinemaIds: ['c3'] }));
+      TestBed.tick();
+      ctrl.expectOne(TENANT_URL).flush(TENANT);
+      ctrl.expectOne(CINEMAS_URL).error(new ProgressEvent('error'));
+      await settle();
+      expect(rap.cinemas()).toHaveLength(2);
+      const p = rap.load();
+      ctrl.expectOne(TENANT_URL).flush(TENANT);
+      ctrl.expectOne(CINEMAS_URL).flush([NEW]);
+      await p;
+      expect(rap.cinema()!.id).toBe('c3');
+    });
+
+    it('người khác đăng nhập thì chờ màn cần rạp mới tải', async () => {
+      const { ctrl, user } = await loaded();
+      user.set(staffUser({ id: 'u2', cinemaIds: ['c3'], roles: [] }));
+      TestBed.tick();
+      ctrl.verify();
     });
   });
 

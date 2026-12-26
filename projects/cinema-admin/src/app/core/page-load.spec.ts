@@ -22,7 +22,7 @@ describe('không tải được mã của màn', () => {
   function app() {
     TestBed.configureTestingModule({ imports: [App], providers: [...appConfig.providers, provideHttpClientTesting(), provideLocationMocks()] });
     const router = TestBed.inject(Router);
-    router.resetConfig([{ path: 'dang-xem', component: SeenPage }, { path: 'dang-nhap', component: SeenPage }, { path: 'tai-sau', loadComponent: () => load() }, ...routes]);
+    router.resetConfig([{ path: 'dang-xem', component: SeenPage }, { path: 'dang-nhap', component: SeenPage }, { path: 'doi-mat-khau', component: SeenPage }, { path: 'tai-sau', loadComponent: () => load() }, ...routes]);
     const f = TestBed.createComponent(App);
     const el = f.nativeElement as HTMLElement;
     const go = async (url: string) => {
@@ -73,6 +73,16 @@ describe('không tải được mã của màn', () => {
   it('vừa đăng nhập xong thì hiện trang mất mạng, không bắt đăng nhập lại', async () => {
     const { el, go, retry } = app();
     await go('/dang-nhap?tiep=%2Ftai-sau');
+    expect(await go('/tai-sau')).toBeNull();
+    expect(el.textContent).toContain('Mất kết nối mạng');
+    load = () => Promise.resolve(LatePage);
+    await retry();
+    expect(el.textContent).toContain('Màn tải sau');
+  });
+
+  it('vừa đổi mật khẩu xong thì hiện trang mất mạng, không để lại form cũ', async () => {
+    const { el, go, retry } = app();
+    await go('/doi-mat-khau');
     expect(await go('/tai-sau')).toBeNull();
     expect(el.textContent).toContain('Mất kết nối mạng');
     load = () => Promise.resolve(LatePage);

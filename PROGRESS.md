@@ -233,7 +233,7 @@
     - Thu tiền khi access token hết hạn: server từ chối token hết hạn thật sau 16 phút, 401 giả một lần, và token hết hạn theo đồng hồ máy ⇒ cả ba tự làm mới, đơn tạo đúng một lần, in một lần.
     - Hết phiên thật (refresh token bị thu hồi) khi đang giữ ghế, và đúng lúc bấm Xác nhận: hộp thoại hết phiên, không tạo đơn; đăng nhập lại về đúng suất, ghế còn trong giỏ (ca đang giữ ghế đã bán tiếp được).
     - Dừng `realtime-gateway`: dải `Đang kết nối lại…`, không chọn được ghế mới bằng chuột hay bàn phím, ghế đã giữ vẫn thu tiền và in được. Bật lại ⇒ tự nối, sơ đồ đúng.
-    - Tải lại trang quầy: giỏ còn ghế ⇒ ghế và đồng hồ còn nguyên, ô Khách đưa trống; đang chờ phản hồi thu tiền ⇒ hiện lại đúng đơn, không tự in; đang ở màn đã thanh toán ⇒ đơn còn (không hiện lại tiền thối), không tự in, `In lại` được, kể cả khi lệnh in vừa lỗi hoặc đã hết suất bán; bấm Đơn mới, chọn ghế mới, đổi suất, đổi cụm hoặc đăng xuất thì thôi.
+    - Tải lại trang quầy: giỏ còn ghế ⇒ ghế và đồng hồ còn nguyên, ô Khách đưa trống; đang chờ phản hồi thu tiền ⇒ hiện lại đúng đơn, không tự in (từ 6c: server chưa ghi thì vẫn là màn chưa rõ, còn ghế, cách trả và tiền khách đưa); đang ở màn đã thanh toán ⇒ đơn còn (không hiện lại tiền thối), không tự in, `In lại` được, kể cả khi lệnh in vừa lỗi hoặc đã hết suất bán; bấm Đơn mới, chọn ghế mới, đổi suất, đổi cụm hoặc đăng xuất thì thôi.
     - Kéo một vùng mà một ghế vừa mất: báo đúng ghế đó, giữ các ghế còn lại.
     - Quản lý cụm đi quầy ⇄ soát vé: ghế được nhả khi rời quầy, đơn vừa thu còn khi quay lại, theme đổi tối/sáng đúng. Thu ngân mở `/soat-ve`, người soát vé mở `/quay` ⇒ trang không có quyền.
     - Suất sau 0 giờ: từ 20:00 hiện ở quầy và soát vé kèm `ngày mai`, bán và soát được trước nửa đêm; vé in đúng ngày của suất.
@@ -246,11 +246,11 @@
     3. Bỏ `Quầy 2`, `Cửa 1` khỏi chữ vì backend không có quầy, cửa.
     4. Mã vé là `<mã đơn>-<số thứ tự>`. Nhập tay nhận cả mã đơn (cả nhóm vào) lẫn mã vé (một ghế).
     5. Đọc QR bằng `jsqr` 1.4.0, chỉ tải ở màn Soát vé. Chưa thử điện thoại thật (cần HTTPS trong mạng LAN).
-    6. Hủy vé, hoàn tiền tại quầy: không làm ở bước 5, quyết khi làm màn Đơn hàng (bước 6).
+    6. Hủy vé, hoàn tiền tại quầy: không làm ở bước 5; từ 6c làm ở màn Đơn hàng, chỉ chủ rạp và quản lý.
   - Chênh lệch còn lại so với ảnh: các điểm "Khác nguồn" ghi ở ba mục trên; vé in của suất mở bán trước cinema-be 4b thiếu phân loại tuổi và định dạng.
   - Minor để sau:
     - Tab khác đăng nhập bằng người khác thì tab này tự đổi sang người đó ở lần làm mới token kế tiếp, danh sách cụm vẫn của người cũ.
-    - Đang chưa rõ kết quả thu tiền mà người khác đăng nhập trên tab đó thì mất dấu đơn (không báo).
+    - Đang chưa rõ kết quả thu tiền mà người khác đăng nhập trên tab đó: họ không thấy gì; họ bắt đầu bán, hoặc đóng tab, thì mất dấu đơn (không báo).
     - Đăng xuất có thể chớp hộp thoại hết phiên; hết phiên đúng lúc bấm Xác nhận thì vừa có hộp thoại vừa có toast cùng câu.
     - Hết phiên rồi đăng nhập lại ở Soát vé thì về suất gần giờ nhất, không giữ suất đã chọn.
     - Đổi cụm đúng lúc đang kiểm vé có thể báo `Vé này vừa quét xong` dù chưa có kết quả.
@@ -264,7 +264,7 @@
 - [x] Khung chung: thanh bên theo vai trò, thanh trên
   - `/tong-quan`, `/lich-chieu` nằm trong khung (chủ rạp, quản lý cụm); `/quay`, `/soat-ve` vẫn toàn màn và có nút `Về trang quản trị`.
   - Khác nguồn `d4-Nav`, `d4-Top`:
-    - Menu chỉ có mục đã có màn: Tổng quan, Lịch chiếu, Phim, Cụm rạp & Phòng chiếu (hai mục sau từ 6b), Bán tại quầy, Soát vé. 4 mục còn lại và số đếm ở Đơn hàng thêm ở 6c.
+    - Menu chỉ có mục đã có màn: Tổng quan, Lịch chiếu, Phim, Cụm rạp & Phòng chiếu (hai mục sau từ 6b), Bán tại quầy, Soát vé. Bảng giá, Đơn hàng kèm số đếm, Nhân viên, Cài đặt rạp có từ 6c.
     - Bỏ ô tìm nhanh, chuông thông báo, `Tất cả cụm rạp`; ô chọn cụm chỉ hiện khi có từ 2 cụm.
     - Thêm link `Bỏ qua menu` (chỉ thấy khi Tab tới) và menu tài khoản có `Đăng xuất` (nguồn chỉ vẽ mũi tên). Thanh bên đứng yên khi cuộn trang dài.
   - Không tải được mã của màn (rớt mạng khi bấm sang màn chưa mở lần nào, hoặc rạp vừa lên bản mới): đang ở một màn thì ở lại và có thông báo; mới mở trang hoặc vừa đăng nhập thì hiện trang mất mạng có `Thử lại`. Chữ thông báo tự đặt.
@@ -290,7 +290,7 @@
   - Tự hỏi lại mỗi 15 giây (`summary` + `revenue-7d`); suất ngày mai và phòng chỉ hỏi khi mở trang, đổi cụm, sang ngày, hoặc hiện lại tab. Qua 0 giờ tự sang ngày mới.
   - Cách tính: doanh thu và vé theo ngày trả tiền; lấp đầy = ghế đã bán / ghế bán được của các suất trong ngày; so với cùng thứ tuần trước tới cùng giờ. Cột Doanh thu trong bảng là của cả suất nên cộng lại không bằng thẻ Doanh thu.
   - Khác nguồn `d4-Overview`, `d5-State`:
-    - Chưa có link `Xem` (đơn không giữ được ghế), chờ màn Đơn hàng (6c). Link `Sửa` (ghế hỏng) có từ 6b, mở đúng phòng trong Trình vẽ.
+    - Link `Xem` (đơn không giữ được ghế) có từ 6c, mở Đơn hàng. Link `Sửa` (ghế hỏng) có từ 6b, mở đúng phòng trong Trình vẽ.
     - `Xuất báo cáo` tải CSV của số đang hiện, tạo ngay trên trình duyệt.
     - Phân loại tuổi trong bảng không có chú giải khi rê chuột: khung cuộn của bảng cắt mất ở dòng đầu, và mỗi dòng thêm một lần Tab.
     - Khi đang kết nối lại vẫn giữ giờ cập nhật và nút `Xuất báo cáo` ở đầu trang.
@@ -309,7 +309,7 @@
   - Mất phản hồi khi tạo, sửa, hủy: tải lại lịch, thấy đã xong thì coi là xong; chưa rõ thì giữ nguyên hộp, bấm lại không ra suất thứ hai, kể cả khi đã đổi giá hay giờ trước lúc bấm lại (sửa tiếp suất đã tạo).
   - Hai người cùng sửa một suất nháp: trước khi gửi form xem lại lịch, thấy phòng, phim, giờ, định dạng hoặc âm thanh đã bị đổi thì khóa lưu và báo, `Lấy bản mới` theo bản mới mà giữ ô mình đã đổi. Còn khe hở giữa lúc xem lịch và lúc gửi (dưới 1 giây): muốn kín phải kiểm phiên bản ở `cinema-be`.
   - Hộp tạo, sửa không đóng khi bấm ra nền; Esc và nút đóng vẫn đóng. Bấm đúp nút mở không làm hộp thoại hay ngăn kéo đóng lại ngay (sửa ở `cb-dialog`, `cb-drawer`).
-  - Lịch tự hỏi lại mỗi 60 giây; phòng và phim chỉ hỏi khi mở trang, đổi cụm hoặc hiện lại tab. Một phần tải lỗi thì cả trang báo lỗi kèm `Thử lại`, không vẽ lịch thiếu phòng.
+  - Lịch và phim tự hỏi lại mỗi 60 giây (từ 6c, để suất của phim vừa ngừng chiếu có dấu `Chỉ bán ở quầy`); phòng chỉ hỏi khi mở trang, đổi cụm, hiện lại tab hoặc gặp suất ở phòng lạ. Một phần tải lỗi thì cả trang báo lỗi kèm `Thử lại`, không vẽ lịch thiếu phòng.
   - `?ngay=` giữ ngày đang xem; không có thì là hôm nay theo giờ server, qua 0 giờ tự sang ngày mới.
   - Kết quả mở bán, chép gắn với đúng cụm và ngày đã gửi: đổi ngày lúc đang gửi thì quay lại mới thấy. Mất phản hồi thì đối chiếu lịch mới tải rồi mới báo.
   - Khác nguồn `d4-Schedule`:
@@ -350,7 +350,7 @@
     5. Doanh thu theo ngày trả tiền, so với cùng thứ tuần trước tới cùng giờ; lấp đầy không tính suất hủy và ghế hỏng.
     6. Refresh token vừa xoay dùng lại được trong 20 giây, dùng muộn hơn thì thu hồi cả phiên.
     7. Quầy tự sinh mã lượt giữ và gửi kèm.
-  - Chênh lệch còn lại so với ảnh: các điểm "Khác nguồn" ở ba mục trên. `trang-thai.trong.png` có 3 bước dẫn sang Trình vẽ, Phim, Bảng giá: 6a chỉ có chữ; 6b đã gắn nút `Thêm cụm rạp`, `Thêm phòng` (Tổng quan, Lịch chiếu), phần Bảng giá chờ 6c.
+  - Chênh lệch còn lại so với ảnh: các điểm "Khác nguồn" ở ba mục trên. `trang-thai.trong.png` có 3 bước dẫn sang Trình vẽ, Phim, Bảng giá: 6a chỉ có chữ; 6b đã gắn nút `Thêm cụm rạp`, `Thêm phòng` (Tổng quan, Lịch chiếu); 6c gắn `Xem bảng giá` ở bảng suất trống của Tổng quan.
   - Minor để sau:
     - Suất đã hủy vẫn chiếm chỗ trên lịch: bấm vào đó mở chi tiết, muốn xếp suất khác thì dùng nút `Tạo suất` hoặc bấm khe trống bên cạnh.
     - Trang khách cũng không có phản ứng khi rớt mạng rồi bấm sang màn chưa tải; có mạng thì bấm lại được.
@@ -433,17 +433,63 @@
     - `/public/cinemas` chỉ trả cụm đã từng mở bán. Rạp chưa có cụm nào như vậy: trang chủ bỏ ô chọn cụm, trang chủ và trang phim báo `Rạp chưa mở bán suất nào`. `?cum=` trỏ tới cụm đã ẩn thì về cụm đầu.
     - Phim ngừng chiếu: `GET /public/showtimes/{id}` trả `CLOSED`, còn sơ đồ ghế vẫn `ON_SALE` vì quầy dùng chung. Màn chọn ghế và thanh toán theo `status` của suất nên đóng bán ngay từ lần tải đầu. `Xem suất khác` và nút về dẫn tới trang chủ (trang phim đã 404).
     - Đang giữ ghế mà bị `SALES_CLOSED` (thêm ghế, tạo đơn): màn đóng bán, hỏi lại suất một lần để link đúng; màn thanh toán thôi đếm giờ và không mời chọn lại ghế.
-    - Có đơn chờ trả thì màn thanh toán không chặn, trả xong vẫn ra vé; màn chọn ghế vẫn có hộp `Tiếp tục thanh toán`. Đóng bán vì quá giờ thì giữ như trước: có đơn chờ trả vẫn là màn đóng bán.
+    - Có đơn chờ trả thì màn thanh toán không chặn, trả xong vẫn ra vé; màn chọn ghế vẫn có hộp `Tiếp tục thanh toán`. Đóng bán vì quá giờ cũng vậy (từ 6c); đơn hết hạn ngay trên màn thì về màn đóng bán. Suất bị hủy thì đóng bán kể cả khi có đơn.
+    - Đang giữ ghế mà chưa có đơn, gặp màn đóng bán (chọn ghế, thanh toán, thanh toán thất bại) thì nhả ghế ngay cho quầy bán (từ 6c). Màn chọn ghế hỏi lại lượt giữ trước khi nhả, vì tab khác có thể vừa tạo đơn. Không chắc (mất mạng, đơn không đọc được) thì không nhả, ghế tự về khi hết hạn giữ. Rạp tắt bán online lúc khách đang chọn ghế cũng nhả như vậy; ở màn thanh toán thì chưa.
+    - Vé bị rạp hủy (đơn `REFUND_PENDING`, hoặc `REFUNDED` có `paidAt`): trang vé báo `Rạp đã hủy đơn vé này`, Tra cứu ghi `Đang hoàn tiền` hoặc `Đã hoàn tiền` (từ 6c). Trang vé đang mở sẵn không tự đổi, phải tải lại. Vé mở từ Tra cứu hiện ngay bản đã lưu rồi tra lại một lần; mất mạng hoặc tra cứu quá nhiều (10 lần mỗi phút mỗi IP) thì giữ bản đã lưu.
   - Quản trị, form phim:
     - Chuyển sang Ngừng chiếu thì hỏi lại số suất đang bán ngay lúc bấm lưu (chờ tối đa 4 giây, lỗi thì theo số lúc mở form). Hộp hỏi ghi rõ khách không mua online được nữa, quầy vẫn bán.
     - `502 SYNC_FAILED`: báo chưa lưu, giữ phần đã nhập, bấm lại được.
   - Kiểm bằng `playwright-core` trên backend thật (Hải Đăng, 1440 và 375): mở thẳng địa chỉ; ngừng chiếu lúc khách ở màn thanh toán và lúc đang giữ ghế; đơn chờ trả vẫn ra vé; quầy vẫn bán; mở bán thêm suất sau khi mở form. Giả bằng route: 502, rạp chưa có cụm nào mở bán.
     - Ở màn chọn ghế đã đóng bán, hộp đơn chờ trả nói rõ hủy đơn thì không chọn lại ghế được, nút chỉ ghi `Hủy đơn` và nhả ghế luôn. Màn Không giữ được ghế và màn Thanh toán thất bại không mời trả lại hay chọn lại ghế của suất đã đóng bán.
     - Lịch chiếu: mở bán suất của phim đã ngừng chiếu thì báo suất đó chỉ bán ở quầy.
-- [ ] Bảng giá
-- [ ] Đơn hàng (+ ngăn kéo chi tiết)
-- [ ] Nhân viên (+ mời)
-- [ ] Cài đặt rạp (xem trước màu)
+- [x] Đổi mật khẩu (`/doi-mat-khau`) — thiết kế không có màn này, dựng theo khung Đăng nhập (từ 6c)
+  - Mật khẩu tạm: `roles` rỗng nên mở màn nào cũng về đây, nhớ địa chỉ ở `?tiep=`, không tải rạp. Người đã có mật khẩu vào từ menu tài khoản trong khung.
+  - Đổi xong mọi phiên khác của tài khoản bị thu hồi: tab cùng nhớ máy dùng tiếp phiên mới, máy khác và tab không nhớ máy phải đăng nhập lại.
+  - Mất phản hồi thì không tự gửi lại, dặn đăng nhập bằng mật khẩu mới trước.
+  - Màn ghi rõ đang đổi cho tài khoản nào: đăng nhập người khác ở tab khác cùng trình duyệt thì phiên của tab này đổi theo.
+  - Quầy và Soát vé không có menu tài khoản nên có nút hình ổ khóa ở đầu màn. Ở quầy đang có ghế trong giỏ thì nhả, như khi sang màn khác.
+- [x] Bảng giá (`/bang-gia`, chủ rạp và quản lý cụm) (từ 6c)
+  - Cụm đang xem là cụm ở thanh trên; bản đang sửa giữ riêng từng cụm, rời trang thì hỏi và nói rõ cụm nào chưa lưu. Tự hỏi lại mỗi 60 giây: ô chưa sửa theo giá mới, ô đang sửa thì giữ.
+  - Giá ngoài 1.000–10.000.000 ₫ thì không lưu được, ở đây và ở hộp tạo suất. Ô tiền hiểu số dán từ Excel, sao kê (`85.000,00`, `85 000,0`, `85'000.00`).
+  - Lưu chỉ gửi loại đã đổi. Mất phản hồi thì đọc lại rồi đối chiếu từng loại vừa gửi; không kiểm phiên bản nên hai người cùng sửa một loại thì người lưu sau thắng.
+  - Khác ảnh: `Suất có giá khác bảng giá` thay cho `Suất đang có giá riêng`, mỗi dòng mở Lịch chiếu đúng ngày; suất chưa có giá ghi `0`, phòng không có loại ghế đó ghi `—`. Dưới 1280px hai cột xếp dọc, nhiều cụm thì tab xuống dòng.
+  - Lối vào: dải báo mở bán lỗi vì chưa đặt giá (dặn sửa giá trong suất, vì Bảng giá chỉ áp cho suất tạo sau), dòng `Lấy từ Bảng giá…` ở hộp tạo suất (mở tab mới đúng cụm ghi trên link; quay lại thì ô chưa gõ lấy giá vừa đặt và có dòng báo, giá mới chưa về thì chưa mở bán được), chỗ trống ở bảng suất của Tổng quan.
+- [x] Đơn hàng (`/don-hang`, chủ rạp, quản lý cụm, thu ngân) + ngăn kéo chi tiết, hộp hủy (từ 6c)
+  - Bộ lọc nằm hết ở địa chỉ: `ngay`, `suat`, `kenh`, `tt`, `tim`, `trang`, `don`; giá trị lạ về mặc định. Tự hỏi lại mỗi 30 giây; đổi trang giữ dòng cũ tới khi trang mới về; trang vượt cuối tự về trang cuối.
+  - Đang tìm thì bỏ mọi bộ lọc và cụm: bốn chip khóa lại, có dòng nói đang tìm ở mọi ngày, mọi cụm được giao; `Bỏ tìm` thì về bộ lọc cũ. Phải gõ đủ mã đơn, mã vé hoặc số điện thoại.
+  - Thu ngân chỉ thấy đơn mình bán, tìm đúng mã thì ra mọi đơn ở cụm được giao. Vào từ nút ở đầu quầy; ghế trong giỏ còn giữ để quay lại bán tiếp, không quay lại thì tự nhả khi hết hạn giữ; đăng xuất từ khung thì nhả ngay.
+  - Về quầy: đang chưa rõ đã thu tiền thì hiện lại đúng màn đó và không bao giờ tự nhả ghế; giỏ hết giờ giữ hoặc bị nhả vì đổi cụm thì báo; giỏ trống thì mở lại suất đang xem nếu còn bán.
+  - `Xuất CSV` chỉ chủ rạp: theo bộ lọc lúc bấm, từng trang 100 đơn, tối đa 5.000 đơn, không có email. Đơn rời bộ lọc giữa chừng thì đọc lại trang trước để không sót; mất mạng thì không cho ra file.
+  - Số ở menu Đơn hàng là đơn còn nợ tiền khách của cụm đang chọn, hỏi lại mỗi phút và ngay sau khi hủy đơn, chỉ chủ rạp và quản lý. Có đơn như vậy thì trên bảng có dòng `N đơn đang chờ hoàn tiền · Xem`.
+  - Ngăn kéo theo `?don=`, mở được cả khi đơn không nằm trong trang đang xem; tự đọc lại mỗi 30 giây. `In vé` cho mọi vai trò, chỉ đơn đã thanh toán, bỏ vé đã hủy, vẫn in vé đã soát; địa chỉ theo cụm của đơn.
+  - `Hủy và hoàn tiền` chỉ chủ rạp và quản lý: khóa khi có vé đã soát, và với quản lý khi tới giờ chiếu (theo giờ server). Hủy cả đơn, bắt nhập lý do.
+  - Đơn quầy: chỉ dặn trả tiền khi server xác nhận chính lần gửi này đã hủy đơn (đúng tên, đúng lý do, không sớm hơn lúc gửi). Người khác đã hủy trước, hoặc mất phản hồi mà không đọc lại được, thì dặn đừng trả. Mở lại đơn đã hủy không dặn trả lần nữa.
+  - Khác ảnh ở ngăn kéo: không có hai bước `Chuyển sang cổng thanh toán`, `Cổng báo thanh toán thành công` (API không có); đơn ở cụm khác ghi thêm tên cụm; đơn quầy có `Hình thức` thay cho `Cổng`, `Mã giao dịch`.
+  - Lối vào: Tổng quan (`Xem` ở đơn không giữ được ghế), ngăn kéo suất ở Lịch chiếu (`Xem đơn`, cả khi hủy suất bị từ chối vì đã có vé).
+  - Quầy tìm lại đơn dở mà đơn đã bị hủy thì báo, không hiện như vừa bán xong và không in vé.
+  - Khác ảnh: 20 dòng mỗi trang; đơn không tạo hôm nay ghi thêm ngày; dưới tên phim có ngày chiếu nếu không phải hôm nay, tên cụm nếu ở cụm khác. Dưới khoảng 1200px bảng cuộn ngang trong khung.
+- [x] Nhân viên (`/nhan-vien`, chỉ chủ rạp) + hộp mời, sửa (từ 6c)
+  - Không gửi email mời: tạo xong hiện mật khẩu tạm một lần để chủ rạp tự gửi. Không mời thêm chủ rạp được; hộp có thêm `Họ tên` và `Mọi cụm`.
+  - Khác ảnh: không có `Đang trực tuyến · Quầy 2`; dòng của chủ rạp không có `Sửa`; người chờ đổi mật khẩu có cả `Cấp lại mật khẩu tạm` lẫn `Sửa`. Hộp sửa có thêm `Khóa tài khoản` và `Cấp lại mật khẩu tạm` (cho người quên mật khẩu).
+  - Tạo mất phản hồi thì đối chiếu danh sách theo email: có rồi thì mời cấp lại mật khẩu tạm, không tự gửi lại. Đã đóng hộp rồi mời lại đúng email đó cũng vậy, miễn là người đó chưa đăng nhập lần nào. Rời trang lúc đang tạo, cấp lại, khóa thì kết quả hiện thành thông báo giữ tới khi bấm đóng.
+  - Đổi cụm của người đang mở máy: tab của họ tự sang cụm mới ở lần làm mới phiên kế tiếp (chậm nhất 15 phút), không phải tải lại trang.
+  - Dưới 1280px cột Hoạt động nằm dưới Trạng thái để bảng không cuộn ngang.
+- [x] Cài đặt rạp (`/cai-dat`, chỉ chủ rạp) (từ 6c)
+  - Đổi màu, logo thì khung xem trước đổi ngay, khung quản trị chỉ đổi sau khi lưu. Bấm lưu thì đọc lại cài đặt trước, nên tab mở từ lâu chỉ ghi ô vừa đổi và không bật lại bán online.
+  - Tắt bán online thì hỏi lại. Trang khách chuyển hết sang `Rạp tạm ngưng`, chỉ còn Tra cứu vé; quầy vẫn bán, đơn đang chờ vẫn trả được. Lịch chiếu mở bán lúc đó thì báo khách chưa mua được.
+  - Khác ảnh: logo nhận PNG, JPG, WebP (không SVG), tối đa 2 MB, có nút `Xóa`; thêm ô bảng màu của trình duyệt; chỉ nhận mã màu đủ 6 ký tự; logo ngang dài giới hạn 120 px. Dưới 1200px một cột. Mất mạng thì không có dải báo, bấm lưu mới báo.
+  - `502 SYNC_FAILED` (hệ thống đặt vé chưa nhận): báo chưa lưu, giữ phần đã đổi.
+- [x] Bước 6c: kiểm tổng (26/12)
+  - Bảy câu đã chốt theo đề xuất: chủ rạp và quản lý hủy được cả đơn, qua giờ chiếu thì chỉ chủ rạp; hoàn tiền trừ vào ngày đã bán; thu ngân vào được Đơn hàng; không mời thêm chủ rạp; logo không nhận SVG; `Suất có giá khác bảng giá` tính theo Bảng giá hiện tại; CSV chỉ chủ rạp.
+  - Vòng demo trên backend thật (Hải Đăng, `playwright-core`): thêm cụm và phòng ⇒ đặt giá ⇒ xếp suất, mở bán ⇒ mời quản lý và thu ngân bằng mật khẩu tạm ⇒ thu ngân bán 2 vé ⇒ khách mua online 2 vé ⇒ thu ngân tìm số điện thoại, in lại vé ⇒ quản lý hủy đơn online, chủ rạp hủy đơn quầy ⇒ khách khác mua lại đúng ghế ⇒ Tổng quan chỉ còn doanh thu của đơn cuối.
+  - Ca biên trên backend thật: quyền theo vai trò, đơn của cụm khác, hết phiên lúc mở ngăn kéo rồi về đúng bộ lọc và đơn, mất mạng ở bốn màn, máy ở Los Angeles và Kiritimati, thu tiền mất phản hồi (server đã ghi và chưa ghi). Giả bằng route: rạp chưa có cụm nào, lời gọi trả 401.
+  - Chưa kiểm: Safari, Firefox, trình đọc màn hình, mở CSV bằng Excel thật, máy in thật, điện thoại thật.
+  - Minor để sau (đủ danh sách trong mô tả PR 6c):
+    - Phim `Sắp chiếu` đã mở bán suất: trang chủ chỉ có thẻ phim không giờ chiếu, khách phải vào trang phim (có từ 4a).
+    - Rạp hủy đơn thì khách không được báo, chỉ biết khi mở trang vé hoặc Tra cứu.
+    - Đơn quầy hiện `Đã hoàn tiền` ngay khi hủy dù tiền có thể chưa tới tay khách.
+    - Hai người cùng sửa một loại giá, hoặc cùng lưu Cài đặt đúng một lúc, thì người lưu sau thắng.
+    - Đăng nhập người khác ở tab khác cùng trình duyệt: tab cũ mang phiên của người mới, menu có thể trống tới khi tải lại.
 - [ ] Trạng thái chung: đang tải, trống, lỗi, mất mạng, không có quyền, hết phiên, kết nối lại
 
 ## Bước 7 — platform-admin và nút vặn sự cố

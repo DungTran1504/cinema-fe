@@ -1,6 +1,6 @@
 import { Component } from '@angular/core';
 import { Routes } from '@angular/router';
-import { CHECKERS, MANAGERS, SELLERS, staffGuard } from './core/staff.guard';
+import { CHECKERS, MANAGERS, OWNERS, passwordGuard, SELLERS, staffGuard } from './core/staff.guard';
 import { BlockedPage } from './pages/blocked/blocked.page';
 import { unsavedGuard } from './shared/unsaved-changes';
 
@@ -10,6 +10,7 @@ class EmptyPage {}
 
 export const routes: Routes = [
   { path: 'dang-nhap', loadComponent: () => import('./pages/login/login.page').then((m) => m.LoginPage) },
+  { path: 'doi-mat-khau', loadComponent: () => import('./pages/password/password.page').then((m) => m.PasswordPage), canActivate: [passwordGuard] },
   { path: 'quay', loadComponent: () => import('./pages/pos/pos.page').then((m) => m.PosPage), canActivate: [staffGuard], data: { roles: SELLERS } },
   { path: 'soat-ve', loadComponent: () => import('./pages/gate/gate.page').then((m) => m.GatePage), canActivate: [staffGuard], data: { roles: CHECKERS } },
   // Không tải lazy: lúc mất mạng cũng phải hiện được.
@@ -29,6 +30,10 @@ export const routes: Routes = [
       { path: 'cum-rap', loadComponent: () => import('./pages/rooms/rooms.page').then((m) => m.RoomsPage), canActivate: [staffGuard], data: { roles: MANAGERS } },
       { path: 'cum-rap/phong/:roomId', loadComponent: () => import('./pages/editor/editor.page').then((m) => m.EditorPage), canActivate: [staffGuard], canDeactivate: [unsavedGuard], data: { roles: MANAGERS } },
       { path: 'cum-rap/:cinemaId/phong-moi', loadComponent: () => import('./pages/editor/editor.page').then((m) => m.EditorPage), canActivate: [staffGuard], canDeactivate: [unsavedGuard], data: { roles: MANAGERS } },
+      { path: 'bang-gia', loadComponent: () => import('./pages/prices/prices.page').then((m) => m.PricesPage), canActivate: [staffGuard], canDeactivate: [unsavedGuard], data: { roles: MANAGERS } },
+      { path: 'don-hang', loadComponent: () => import('./pages/orders/orders.page').then((m) => m.OrdersPage), canActivate: [staffGuard], data: { roles: SELLERS } },
+      { path: 'nhan-vien', loadComponent: () => import('./pages/staff/staff.page').then((m) => m.StaffPage), canActivate: [staffGuard], data: { roles: OWNERS } },
+      { path: 'cai-dat', loadComponent: () => import('./pages/settings/settings.page').then((m) => m.SettingsPage), canActivate: [staffGuard], canDeactivate: [unsavedGuard], data: { roles: OWNERS } },
     ],
   },
   { path: '**', component: EmptyPage, canActivate: [staffGuard] },

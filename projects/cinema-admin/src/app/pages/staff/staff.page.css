@@ -1,0 +1,26 @@
+/* Phần viết thẳng trong d4-Staff; bố cục chung ở styles/admin.css. */
+:host { display: contents; }
+.nv-title { gap: 2px; }
+.nv-list { overflow: hidden; }
+.is-old { opacity: 0.6; }
+.nv-who { gap: 10px; }
+/* Tên và email dài thì xuống dòng, nhưng cột không bị các cột khác ép quá hẹp. */
+.nv-name { gap: 0; min-width: 170px; overflow-wrap: anywhere; }
+.nv-roles { flex-wrap: wrap; gap: 4px; }
+.nv-clusters { overflow-wrap: anywhere; }
+.nv-acts { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 4px; }
+.nv-state { padding: 40px var(--space-6); }
+.nv-role { gap: 6px; padding: var(--space-4); align-items: flex-start; }
+.nv-role > .ad-cap { color: var(--ink); }
+
+@media (max-width: 1279px) {
+  .ad-head { flex-wrap: nowrap; }
+  .nv-title { min-width: 0; }
+  .nv-name { min-width: 136px; }
+  /* Lề ngang của ô trong cb-data-table lấy từ --space-4. */
+  .nv-list cb-data-table { --space-4: var(--space-2); }
+  /* Bảng không đủ chỗ: cột Hoạt động chuyển xuống dưới trạng thái. */
+  .nv-list ::ng-deep :is(th, td):nth-child(5) { display: none; }
+  .nv-status { display: flex; flex-direction: column; align-items: flex-start; gap: 4px; }
+  .nv-status::after { content: attr(data-last); color: var(--ink-muted); font-size: 13px; line-height: 18px; }
+}

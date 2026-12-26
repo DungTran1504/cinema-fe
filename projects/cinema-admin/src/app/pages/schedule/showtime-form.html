@@ -1,6 +1,6 @@
 <cb-dialog icon="calendar-clock" [title]="edit() ? 'Sửa suất' : 'Tạo suất chiếu'" [description]="dayText()" [dismissible]="!busy()" [backdropDismiss]="false" (dismiss)="close()">
   <form id="sf-form" class="sf-form" (submit)="$event.preventDefault(); save(false)">
-    <cb-select label="Phim" [error]="choices().length ? undefined : 'Rạp chưa có phim nào đang chiếu hoặc sắp chiếu.'">
+    <cb-select label="Phim" [error]="choices().length ? undefined : 'Rạp chưa có phim nào đang chiếu hoặc sắp chiếu.'" [hint]="stopped() ? 'Phim này đã ngừng chiếu, suất chỉ bán được ở quầy.' : undefined">
       <select #movieBox cbInput data-autofocus [disabled]="!!busy()" (change)="pickMovie(movieBox.value)">
         @if (!movieId()) {
           <option value="" selected>Chọn phim</option>
@@ -61,18 +61,24 @@
             Chưa tải được Bảng giá. Bạn thử lại hoặc nhập tay nhé.
             <button type="button" class="ad-link sf-link" (click)="loadPrices()">Thử lại</button>
           </span>
+        } @else if (edit()) {
+          <span class="ad-cap">Giá riêng của suất này.</span>
         } @else {
-          <span class="ad-cap">{{ edit() ? 'Giá riêng của suất này.' : 'Lấy từ Bảng giá ' + cinema().name + ', sửa riêng cho suất này được.' }}</span>
+          <!-- Tab mới: rời trang này thì mất phần đang điền. -->
+          <span class="ad-cap">Lấy từ <a class="ad-link" href="/bang-gia" target="_blank" rel="noopener" title="Mở ở tab mới" (click)="keepCinema()" (auxclick)="keepCinema()">Bảng giá {{ cinema().name }}</a>, sửa riêng cho suất này được.</span>
         }
       </div>
       <div class="sf-three">
         @for (p of priceRows(); track p.type) {
-          <cb-text-field size="sm" [label]="p.label">
-            <input #money cbInput [mono]="true" type="text" inputmode="numeric" autocomplete="off" [readOnly]="!!busy()" [value]="p.text" (input)="typePrice(p.type, money)" />
+          <cb-text-field size="sm" [label]="p.label" [error]="typing() === p.type ? undefined : p.error">
+            <input #money cbInput [mono]="true" type="text" inputmode="numeric" autocomplete="off" [readOnly]="!!busy()" [value]="p.text" (input)="typePrice(p.type, money)" (blur)="typing.set(undefined)" />
             <span cbSuffix>₫</span>
           </cb-text-field>
         }
       </div>
+      @if (priceNote(); as t) {
+        <span class="ad-cap" role="status">{{ t }}</span>
+      }
       @if (unpriced()) {
         <span class="ad-cap">Loại ghế chưa có giá thì chỉ lưu nháp được.</span>
       }

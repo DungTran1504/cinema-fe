@@ -18,6 +18,8 @@ export interface TimelineShow {
   color: number;
   status: 'draft' | 'on_sale' | 'closed' | 'cancelled';
   format: string;
+  /** Suất đang bán mà khách không mua online được. */
+  counterOnly?: boolean;
 }
 
 const DAY_MIN = 1440;
@@ -173,12 +175,12 @@ export class ScheduleTimelineComponent {
       id: s.id,
       title: s.title,
       status: s.status,
-      icon: STATUS_ICON[s.status],
+      icon: s.counterOnly ? 'store' : STATUS_ICON[s.status],
       left: this.x(s.start),
       width: this.px(s.duration),
       color: `var(--movie-${s.color})`,
       time: `${from}–${to}${s.format ? ' · ' + s.format : ''}${s.status === 'draft' ? ' · Nháp' : ''}`,
-      aria: `${s.title}, ${roomName}, ${from} đến ${to}, ${STATUS_TEXT[s.status]}`,
+      aria: `${s.title}, ${roomName}, ${from} đến ${to}, ${STATUS_TEXT[s.status]}${s.counterOnly ? ', chỉ bán ở quầy' : ''}`,
     };
   }
 

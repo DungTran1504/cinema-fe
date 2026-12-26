@@ -3,16 +3,9 @@ import { Router } from '@angular/router';
 import { toApiError } from '@cinema/api-client';
 import { ButtonComponent, clearBrand, FieldComponent, FieldInputDirective, FieldSuffixDirective, IconDirective, IconName, SwitchComponent } from '@cinema/ui';
 import { SessionStore } from '../../core/session.store';
-import { homeOf, internalPath } from '../../core/staff.guard';
-
-/** Hình ghế trang trí ở cột trái: 6 hàng × 14 cột, chừa 2 lối đi. */
-const SEATS = Array.from({ length: 84 }, (_, i) => {
-  const [r, c] = [Math.floor(i / 14), i % 14];
-  const k = (r * 7 + c * 3) % 11;
-  if (c === 3 || c === 10) return 'aisle';
-  if (r === 2 && c > 4 && c < 7) return 'mine';
-  return k === 1 ? 'held' : k % 3 === 0 ? 'sold' : 'free';
-});
+import { internalPath } from '../../core/staff.guard';
+import { landing } from '../../shell/nav';
+import { LoginArtComponent } from './login-art';
 
 const ROLES: { icon: IconName; role: string; home: string }[] = [
   { icon: 'layout-dashboard', role: 'Chủ rạp, Quản lý cụm', home: 'Tổng quan' },
@@ -20,11 +13,11 @@ const ROLES: { icon: IconName; role: string; home: string }[] = [
   { icon: 'scan-line', role: 'Soát vé', home: 'Soát vé' },
 ];
 
-/** Đăng nhập nhân viên, chung mọi vai trò; xong thì về `tiep` hoặc màn theo vai trò. */
+/** Đăng nhập nhân viên, chung mọi vai trò; xong thì về `tiep` hoặc màn theo vai trò; mật khẩu tạm thì đổi trước đã. */
 @Component({
   selector: 'app-login-page',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [ButtonComponent, FieldComponent, FieldInputDirective, FieldSuffixDirective, IconDirective, SwitchComponent],
+  imports: [ButtonComponent, FieldComponent, FieldInputDirective, FieldSuffixDirective, IconDirective, LoginArtComponent, SwitchComponent],
   templateUrl: './login.page.html',
   styleUrl: './login.page.css',
 })
@@ -37,7 +30,6 @@ export class LoginPage {
   private readonly injector = inject(Injector);
   private readonly host = inject<ElementRef<HTMLElement>>(ElementRef).nativeElement;
 
-  protected readonly seats = SEATS;
   protected readonly roles = ROLES;
   protected readonly email = signal('');
   protected readonly password = signal('');
@@ -66,7 +58,10 @@ export class LoginPage {
     this.busy.set(true);
     try {
       await this.session.login(email, password, this.remember());
-      await this.router.navigateByUrl(internalPath(this.tiep()) ?? homeOf(this.session.user()?.roles ?? []), { replaceUrl: true });
+      const next = this.session.mustChange()
+        ? this.router.createUrlTree(['/doi-mat-khau'], { queryParams: { tiep: internalPath(this.tiep()) } })
+        : landing(this.tiep(), this.session.user()?.roles ?? []);
+      await this.router.navigateByUrl(next, { replaceUrl: true });
     } catch (e) {
       this.failed.set(toApiError(e).message);
       afterNextRender(() => this.focus('lg-password'), { injector: this.injector });

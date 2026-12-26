@@ -8,7 +8,7 @@ import { Connection, SeatSocket, SeatsLive, SnapshotMsg } from '@cinema/realtime
 import { formatVND, ToastService } from '@cinema/ui';
 import { TenantStore } from '../../core/tenant.store';
 import { provideFakeTenant } from '../../core/tenant.store.fake';
-import { saveHold } from './hold.store';
+import { loadHold, saveHold } from './hold.store';
 import { SeatSelection } from './seat-selection';
 import { SeatsPage } from './seats.page';
 
@@ -424,6 +424,9 @@ describe('SeatsPage', () => {
       await settle();
       expect([title(el), other(el).getAttribute('href')]).toEqual([CLOSED, HOME]);
       expect(el.querySelector('a[href="/suat/s2/chon-ghe"]')).toBeNull();
+      ctrl.expectOne((r) => r.method === 'GET' && r.url === `${B}/holds/h1`).flush({ holdId: 'h1', holdToken: null, expiresAt: '2026-12-12T11:10:00Z', seatIds: ['a1'], status: 'ACTIVE' });
+      await settle();
+      ctrl.expectOne((r) => r.method === 'DELETE' && r.url === `${B}/holds/h1`).flush(null);
       ctrl.verify();
     });
 
@@ -459,6 +462,211 @@ describe('SeatsPage', () => {
       late.flush(stopped());
       await settle();
       expect([title(el), el.querySelector('.cb-seatmap') !== null]).toEqual(['', true]);
+    });
+  });
+
+  describe('đóng bán thì nhả ghế', () => {
+    const CLOSED = 'Suất này đã ngừng bán vé online';
+    const EXP = '2026-12-12T11:10:00Z';
+    const held = (extra: object = {}) => ({ holdId: 'h1', holdToken: null, expiresAt: EXP, seatIds: ['a1'], status: 'ACTIVE', ...extra });
+    const title = (el: HTMLElement) => text(el.querySelector('.cb-state__title'));
+    const releases = (ctrl: HttpTestingController) => ctrl.match((r) => r.method === 'DELETE');
+    const getHold = (ctrl: HttpTestingController, id = 'h1') => ctrl.expectOne((r) => r.method === 'GET' && r.url === `${B}/holds/${id}`);
+    const pendingOrder = {
+      id: 'o1', code: 'MX-7K3Q9P', status: 'PENDING_PAYMENT', seats: [{ seatId: 'a1', label: 'A1', price: 75000, type: null }], showtime: { startsAt: '2026-12-12T12:30:00Z' },
+    };
+
+    /** Mở lại màn khi trình duyệt đã lưu lượt giữ h1 của suất. */
+    async function reopened(d = detail(), s = snap()) {
+      saveHold('s1', { holdId: 'h1', holdToken: 't1', expiresAt: EXP });
+      const t = setup();
+      await t.boot(d, s);
+      return t;
+    }
+    /** Đang giữ A1 trên sơ đồ sống. */
+    async function holding() {
+      const t = await reopened();
+      getHold(t.ctrl).flush(held());
+      await t.settle();
+      await t.goLive();
+      return t;
+    }
+    /** Realtime báo suất vừa quá giờ bán. */
+    const closeLive = async (t: Awaited<ReturnType<typeof holding>>) => {
+      t.feeds[0].snapshot.set({ ...wsSnap(), salesStatus: 'CLOSED' });
+      await t.settle();
+    };
+
+    it('đóng bán lúc đang giữ ghế: nhả', async () => {
+      const t = await holding();
+      expect([title(t.el), releases(t.ctrl)]).toEqual(['', []]);
+      await closeLive(t);
+      expect(title(t.el)).toBe(CLOSED);
+      getHold(t.ctrl).flush(held());
+      await t.settle();
+      const rel = releases(t.ctrl);
+      expect(rel.map((r) => [r.request.url, r.request.headers.get('X-Hold-Token')])).toEqual([[`${B}/holds/h1`, 't1']]);
+      rel[0].flush(null);
+      await t.settle();
+      expect([loadHold('s1'), t.selection().mine().size, t.selection().expiresAt(), t.messages()]).toEqual([null, 0, undefined, []]);
+      // Trạng thái còn đổi tiếp thì cũng không nhả lần nữa.
+      await closeLive(t);
+      t.ctrl.verify();
+    });
+
+    describe('rạp tắt bán online lúc đang giữ ghế', () => {
+      const paused = async () => {
+        const t = await holding();
+        t.seatEl('a2').click();
+        await t.settle();
+        t.ctrl.expectOne(`${B}/holds/h1/seats`).flush({ code: 'ONLINE_SALES_PAUSED', message: 'x', details: {} }, { status: 409, statusText: 'x' });
+        await t.settle();
+        expect(t.nav).toHaveBeenCalledWith(['/rap-tam-ngung'], { skipLocationChange: true });
+        // sang trang tạm ngưng thì màn này không còn
+        t.f.destroy();
+        return t;
+      };
+
+      it('nhả ghế cho quầy bán', async () => {
+        const { ctrl, settle, messages } = await paused();
+        getHold(ctrl).flush(held());
+        await settle();
+        const [rel, ...more] = releases(ctrl);
+        expect([rel.request.url, rel.request.headers.get('X-Hold-Token'), more.length]).toEqual([`${B}/holds/h1`, 't1', 0]);
+        rel.flush(null);
+        await settle();
+        expect([loadHold('s1'), messages()]).toEqual([null, []]);
+        ctrl.verify();
+      });
+
+      it('tab khác vừa tạo đơn chờ trả từ lượt giữ này: không nhả, còn lối trả tiếp', async () => {
+        const { ctrl, settle } = await paused();
+        getHold(ctrl).flush(held({ status: 'CONVERTED', orderId: 'o1' }));
+        await settle();
+        ctrl.expectOne(`${B}/orders/o1`).flush(pendingOrder);
+        await settle();
+        expect([releases(ctrl), loadHold('s1')?.holdId]).toEqual([[], 'h1']);
+        ctrl.verify();
+      });
+
+      it('không hỏi lại được: không chắc nên không nhả', async () => {
+        const { ctrl, settle, messages } = await paused();
+        getHold(ctrl).error(new ProgressEvent('error'), { status: 0 });
+        await settle();
+        expect([releases(ctrl), loadHold('s1')?.holdId, messages()]).toEqual([[], 'h1', []]);
+      });
+    });
+
+    it('mở lại màn thì suất đã đóng bán: nhả lượt giữ đã lưu', async () => {
+      const { el, ctrl, settle } = await reopened(detail('s1', { status: 'CLOSED' }));
+      expect(title(el)).toBe(CLOSED);
+      getHold(ctrl).flush(held());
+      await settle();
+      expect(releases(ctrl)).toEqual([]);
+      getHold(ctrl).flush(held());
+      await settle();
+      expect(releases(ctrl).length).toBe(1);
+    });
+
+    it('nhả lỗi thì bỏ qua: không báo, không thử lại', async () => {
+      const t = await holding();
+      await closeLive(t);
+      getHold(t.ctrl).flush(held());
+      await t.settle();
+      releases(t.ctrl)[0].error(new ProgressEvent('error'), { status: 0 });
+      await t.settle();
+      expect([title(t.el), t.messages(), loadHold('s1')]).toEqual([CLOSED, [], null]);
+      t.ctrl.verify();
+    });
+
+    it('đóng bán mà có đơn chờ trả: không nhả', async () => {
+      const { el, ctrl, settle } = await reopened(detail('s1', { status: 'CLOSED' }));
+      getHold(ctrl).flush(held({ status: 'CONVERTED', orderId: 'o1' }));
+      await settle();
+      // Còn đang hỏi đơn.
+      expect(releases(ctrl)).toEqual([]);
+      ctrl.expectOne(`${B}/orders/o1`).flush(pendingOrder);
+      await settle();
+      expect([text(el.querySelector('.cb-dialog__title')), loadHold('s1')?.holdId]).toEqual(['Bạn đang có đơn chờ thanh toán', 'h1']);
+      ctrl.verify();
+    });
+
+    it('tab khác vừa lấy lượt giữ này tạo đơn: không nhả, hiện hộp trả tiếp', async () => {
+      const t = await holding();
+      await closeLive(t);
+      getHold(t.ctrl).flush(held({ status: 'CONVERTED', orderId: 'o1' }));
+      await t.settle();
+      t.ctrl.expectOne(`${B}/orders/o1`).flush(pendingOrder);
+      await t.settle();
+      expect([text(t.el.querySelector('.cb-dialog__title')), loadHold('s1')?.holdId]).toEqual(['Bạn đang có đơn chờ thanh toán', 'h1']);
+      t.ctrl.verify();
+    });
+
+    it('tab khác vừa trả xong bằng lượt giữ này: không nhả', async () => {
+      const t = await holding();
+      await closeLive(t);
+      getHold(t.ctrl).flush(held({ status: 'CONVERTED', orderId: 'o1' }));
+      await t.settle();
+      t.ctrl.expectOne(`${B}/orders/o1`).flush({ ...pendingOrder, status: 'PAID' });
+      await t.settle();
+      expect(title(t.el)).toBe(CLOSED);
+      t.ctrl.verify();
+    });
+
+    it('không hỏi lại được lượt giữ: không chắc nên không nhả, không báo, không hỏi mãi', async () => {
+      const t = await holding();
+      await closeLive(t);
+      getHold(t.ctrl).error(new ProgressEvent('error'), { status: 0 });
+      await t.settle();
+      expect([title(t.el), t.messages(), loadHold('s1')?.holdId]).toEqual([CLOSED, [], 'h1']);
+      t.ctrl.verify();
+    });
+
+    it('chưa khôi phục được lượt giữ (mất mạng) mà suất đóng bán: không nhả', async () => {
+      const { el, ctrl, settle } = await reopened(detail('s1', { status: 'CLOSED' }));
+      getHold(ctrl).error(new ProgressEvent('error'), { status: 0 });
+      await settle();
+      expect([title(el), loadHold('s1')?.holdId]).toEqual([CLOSED, 'h1']);
+      ctrl.verify();
+    });
+
+    it.each([['ACTIVE'], ['RELEASED'], ['CONVERTED']])('lượt giữ cũ báo %s: không xoá bản lưu của lượt giữ mới hơn', async (status) => {
+      const H2 = { holdId: 'h2', holdToken: 't2', expiresAt: EXP };
+      const t = await holding();
+      saveHold('s1', H2);
+      await closeLive(t);
+      getHold(t.ctrl).flush(held({ status, orderId: null }));
+      await t.settle();
+      const rel = releases(t.ctrl);
+      expect(rel.map((r) => r.request.url)).toEqual(status === 'ACTIVE' ? [`${B}/holds/h1`] : []);
+      rel.forEach((r) => r.flush(null));
+      await t.settle();
+      expect(loadHold('s1')).toEqual(H2);
+    });
+
+    it('chi tiết suất chậm hoặc lỗi: không phải đóng bán nên không nhả', async () => {
+      saveHold('s1', { holdId: 'h1', holdToken: 't1', expiresAt: EXP });
+      const { el, ctrl, settle } = setup();
+      await settle();
+      getHold(ctrl).flush(held());
+      ctrl.expectOne(`${B}/showtimes/s1/seats`).flush(snap({ salesStatus: 'CLOSED' }));
+      await settle();
+      ctrl.expectOne(`${CORE}/showtimes/s1`).error(new ProgressEvent('error'), { status: 0 });
+      await settle();
+      expect([el.querySelector('app-offline-state') !== null, loadHold('s1')?.holdId]).toEqual([true, 'h1']);
+      ctrl.verify();
+    });
+
+    it('từ suất đã đóng bán sang suất đang giữ ghế: ghế suất kia còn nguyên', async () => {
+      const { f, el, ctrl, settle, boot } = setup();
+      await boot(detail('s1', { status: 'CLOSED' }));
+      expect(title(el)).toBe(CLOSED);
+      saveHold('s2', { holdId: 'h2', holdToken: 't2', expiresAt: EXP });
+      f.componentRef.setInput('id', 's2');
+      await boot(detail('s2', { startsAt: '2026-12-12T14:45:00Z' }), snap({ showtimeId: 's2' }));
+      getHold(ctrl, 'h2').flush(held({ holdId: 'h2' }));
+      await settle();
+      expect([title(el), releases(ctrl), loadHold('s2')?.holdId]).toEqual(['', [], 'h2']);
     });
   });
 

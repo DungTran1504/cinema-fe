@@ -7,7 +7,7 @@ import { Router } from '@angular/router';
 import { ServerClock } from '@cinema/api-client';
 import { App } from './app';
 import { appConfig } from './app.config';
-import { AUTH, KEY, REFUSED, settle, tokens } from './core/session.fixture';
+import { AUTH, KEY, REFUSED, settle, TEMP, tokens } from './core/session.fixture';
 import { SessionStore } from './core/session.store';
 
 describe('App', () => {
@@ -96,5 +96,16 @@ describe('App', () => {
     expect([session.state(), localStorage.getItem(KEY)]).toEqual(['in', 'R8']);
     expect(dialog()).toBeNull();
     expect(go).not.toHaveBeenCalled();
+  });
+
+  it('tab khác vừa đăng nhập lại bằng mật khẩu tạm thì Đăng nhập lại đưa sang đổi mật khẩu', async () => {
+    const { ctrl, go, draw, dialog, relogin } = await expiredApp();
+    localStorage.setItem(KEY, 'R7');
+    relogin().click();
+    await settle();
+    ctrl.expectOne(`${AUTH}/refresh`).flush(tokens(8, TEMP));
+    await draw();
+    expect(dialog()).toBeNull();
+    expect(go.mock.calls.map(([url]) => url.toString())).toEqual(['/doi-mat-khau?tiep=%2Fquay%3Fsuat%3Ds1']);
   });
 });

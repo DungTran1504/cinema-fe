@@ -7,14 +7,21 @@ interface Question {
   resolve: (leave: boolean) => void;
 }
 
+interface Tracked {
+  dirty: Signal<boolean>;
+  note?: Signal<string | undefined>;
+}
+
 /** Thay đổi chưa lưu của trang đang mở. Hộp hỏi vẽ một lần ở AdminShell. */
 @Injectable({ providedIn: 'root' })
 export class UnsavedChanges {
-  private readonly tracked = signal<readonly Signal<boolean>[]>([]);
-  private readonly dirty = computed(() => this.tracked().some((d) => d()));
+  private readonly tracked = signal<readonly Tracked[]>([]);
+  private readonly dirty = computed(() => this.tracked().some((t) => t.dirty()));
   private readonly question = signal<Question | null>(null);
 
   readonly asking = computed(() => this.question() !== null);
+  /** Lời trong hộp hỏi, kèm chỗ chưa lưu nếu trang có nói. */
+  readonly text = computed(() => [...this.tracked().map((t) => t.dirty() && t.note?.()), 'Rời trang này thì mất các thay đổi vừa làm.'].filter(Boolean).join(' '));
 
   constructor() {
     // Bấm Back rồi Forward lúc đang hỏi: đã về lại trang này, không còn gì để hỏi.
@@ -23,16 +30,16 @@ export class UnsavedChanges {
     });
   }
 
-  /** Gọi trong constructor của trang; trang đóng thì tự thôi theo dõi. */
-  track(dirty: Signal<boolean>, destroyRef: DestroyRef): void {
+  /** Gọi trong constructor của trang; trang đóng thì tự thôi theo dõi. `note`: câu nói rõ chỗ chưa lưu không thấy trên màn. */
+  track(dirty: Signal<boolean>, destroyRef: DestroyRef, note?: Signal<string | undefined>): void {
     const warn = (e: Event) => {
       if (dirty()) e.preventDefault();
     };
-    this.tracked.update((all) => [...all, dirty]);
+    this.tracked.update((all) => [...all, { dirty, note }]);
     window.addEventListener('beforeunload', warn);
     destroyRef.onDestroy(() => {
       window.removeEventListener('beforeunload', warn);
-      this.tracked.update((all) => all.filter((d) => d !== dirty));
+      this.tracked.update((all) => all.filter((t) => t.dirty !== dirty));
       // Trang đã đóng mà câu hỏi còn đó (vd. hết phiên lúc đang hỏi) thì bỏ, để không hiện lại sau khi đăng nhập.
       if (!this.dirty()) this.answer(true);
     });

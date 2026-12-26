@@ -1,8 +1,8 @@
 export type OrderStep = 'wait' | 'ticket' | 'failed';
 
-/** Đơn đang ở bước nào của luồng khách: chờ trả, xem vé (cả khi không giữ được ghế), thất bại. */
+/** Đơn đang ở bước nào của luồng khách: chờ trả, xem vé (cả khi không giữ được ghế hoặc rạp đã hủy), thất bại. */
 export function orderStep(status: string): OrderStep {
-  if (['PAID', 'PAID_NO_SEAT', 'REFUNDED'].includes(status)) return 'ticket';
+  if (['PAID', 'PAID_NO_SEAT', 'REFUND_PENDING', 'REFUNDED'].includes(status)) return 'ticket';
   if (['CANCELLED', 'EXPIRED'].includes(status)) return 'failed';
   return 'wait';
 }

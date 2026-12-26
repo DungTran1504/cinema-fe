@@ -20,11 +20,13 @@ class ListPage {}
 @Component({ template: '<h1>Đăng nhập</h1>' })
 class SignInPage {}
 
+const where = signal<string | undefined>(undefined);
+
 @Component({ template: '<h1>Form</h1><input aria-label="Tên" (input)="dirty.set(true)" />' })
 class FormPage {
   protected readonly dirty = signal(false);
   constructor() {
-    inject(UnsavedChanges).track(this.dirty, inject(DestroyRef));
+    inject(UnsavedChanges).track(this.dirty, inject(DestroyRef), where);
   }
 }
 
@@ -96,6 +98,7 @@ describe('hỏi trước khi rời trang chưa lưu', () => {
   beforeEach(() => {
     localStorage.clear();
     sessionStorage.clear();
+    where.set(undefined);
   });
   afterEach(() => document.body.replaceChildren());
 
@@ -124,6 +127,15 @@ describe('hỏi trước khi rời trang chưa lưu', () => {
     await asked();
     press('Rời trang');
     await at('Tổng quan', '/tong-quan');
+  });
+
+  it('trang nói thêm được chỗ nào chưa lưu', async () => {
+    const { $, asked, type, link } = await setup();
+    where.set('Bảng giá Mây Xanh Quận 1 chưa lưu.');
+    type();
+    link('Tổng quan').click();
+    await asked();
+    expect(text($('.cb-dialog__desc'))).toBe('Bảng giá Mây Xanh Quận 1 chưa lưu. Rời trang này thì mất các thay đổi vừa làm.');
   });
 
   it.each([

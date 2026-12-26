@@ -761,14 +761,24 @@ describe('GatePage: vào và rời trang', () => {
   });
 
   it('người soát vé không có link quầy', async () => {
-    const { $, ctrl, button, click, router, session, boot } = await setup();
+    const { $$, ctrl, button, click, router, session, boot } = await setup();
     await boot();
-    expect($('.gt-bar a')).toBeNull();
+    expect($$('.gt-bar a').map((a) => a.getAttribute('aria-label'))).toEqual(['Đổi mật khẩu']);
     expect(button('Đăng xuất')).toBeDefined();
     await click('Đăng xuất');
     ctrl.expectOne(`${AUTH}/logout`);
     expect(session.state()).toBe('out');
     expect(router.url).toBe('/dang-nhap');
+  });
+
+  it('có lối Đổi mật khẩu, nhớ màn đang mở', async () => {
+    const { $, router, settle, boot } = await setup();
+    await boot();
+    const link = $<HTMLAnchorElement>('.gt-bar a[aria-label="Đổi mật khẩu"]')!;
+    expect(link.querySelector('svg.cb-icon')).not.toBeNull();
+    link.click();
+    await settle();
+    expect([router.url, $('video')]).toEqual(['/doi-mat-khau?tiep=%2Fsoat-ve', null]);
   });
 
   it('nút lùi theo vai trò: quản lý về trang quản trị, thu ngân kiêm soát vé về quầy; không có nút Đăng xuất', async () => {
@@ -780,7 +790,7 @@ describe('GatePage: vào và rời trang', () => {
     for (const [roles, label, path] of cases) {
       const { $$, button, goto } = await setup({ user: { roles } });
       await goto();
-      expect($$('.gt-bar a').map((a) => [a.getAttribute('aria-label'), a.getAttribute('href')])).toEqual([[label, path]]);
+      expect($$('.gt-bar a').map((a) => [a.getAttribute('aria-label'), a.getAttribute('href')])).toEqual([[label, path], ['Đổi mật khẩu', '/doi-mat-khau?tiep=%2Fsoat-ve']]);
       expect(button('Đăng xuất')).toBeUndefined();
       TestBed.resetTestingModule();
     }

@@ -128,7 +128,10 @@ export class FailedPage {
       const heldUntil = await this.resolveHold(o, stored.holdId, stored.holdToken, stored.startsAt);
       if (my !== this.seq || heldUntil === undefined) return;
       const closed = await this.closedTo(o);
-      if (my === this.seq) this.view.set({ kind: 'ready', order: o, heldUntil, closed });
+      if (my !== this.seq) return;
+      this.view.set({ kind: 'ready', order: o, heldUntil, closed });
+      // Lượt giữ còn ACTIVE tức là không có đơn chờ trả.
+      if (closed && heldUntil !== null) void this.releaseHold(o.showtime.id, stored.holdId, stored.holdToken);
     } catch (e) {
       if (my !== this.seq) return;
       const err = toApiError(e);
@@ -179,6 +182,16 @@ export class FailedPage {
     }
     clearHoldOf(sid, holdId);
     return null;
+  }
+
+  /** Đóng bán: nhả ghế ngay cho quầy bán; lỗi thì server tự nhả khi hết hạn. */
+  private async releaseHold(sid: string, holdId: string, token: string): Promise<void> {
+    try {
+      await firstValueFrom(this.booking.releaseHold(holdId, token), { defaultValue: undefined });
+    } catch {
+      // bỏ qua
+    }
+    clearHoldOf(sid, holdId);
   }
 
   /** Không ghi đè lượt giữ khác của suất nếu nó còn hạn. */

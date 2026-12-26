@@ -27,6 +27,15 @@ describe('schedule.model', () => {
     expect([1, 2, 3, 4, 5, 6]).toContain(colors('lạ'));
   });
 
+  it('chỉ suất đang bán của phim đã ngừng chiếu mới có dấu chỉ bán ở quầy', () => {
+    const marked = (status: string, movie: MovieView['status']) => toTimeline([show('a', '09:00', 1, 2, { status })], [MOVIES[0], { ...MOVIES[1], status: movie }], at('00:00'))[0].counterOnly;
+    expect(marked('ON_SALE', 'STOPPED')).toBe(true);
+    expect([...['DRAFT', 'CLOSED', 'CANCELLED'].map((s) => marked(s, 'STOPPED')), marked('ON_SALE', 'NOW_SHOWING'), marked('ON_SALE', 'COMING_SOON')].filter(Boolean)).toEqual([]);
+    // phim khác ngừng chiếu, hoặc phim chưa có trong danh sách
+    const others = MOVIES.filter((m) => m.id !== 'm2').map((m) => ({ ...m, status: 'STOPPED' as const }));
+    expect(toTimeline([show('a', '09:00', 1, 2, { status: 'ON_SALE' })], others, at('00:00'))[0].counterOnly).toBeFalsy();
+  });
+
   it('phòng chỉ đếm ghế không hỏng', () => {
     expect(roomRows(ROOMS)).toEqual([
       { id: 'r1', name: 'Phòng 1', sub: '2 ghế' },
@@ -129,8 +138,9 @@ describe('schedule.model', () => {
     expect(openNotices([a, b], [ok('a'), ok('b')], MOVIES)).toEqual([done(2)]);
     expect(openNotices([a, b, c], [ok('a'), bad('b', 'PRICE_MISSING'), bad('c', 'SYNC_FAILED')], MOVIES)).toEqual([
       done(1),
-      { tone: 'danger', lead: 'Chưa mở bán được 2 suất:', text: '18:30 Mùa Hè Ở Phố Cũ (chưa đặt giá ghế), 20:45 Bóng Đêm Thứ Bảy (hệ thống đặt vé chưa nhận, thử lại sau)' },
+      { tone: 'danger', lead: 'Chưa mở bán được 2 suất:', text: '18:30 Mùa Hè Ở Phố Cũ (chưa đặt giá ghế), 20:45 Bóng Đêm Thứ Bảy (hệ thống đặt vé chưa nhận, thử lại sau)', unpriced: true },
     ]);
+    expect(openNotices([a], [bad('a', 'SYNC_FAILED')], MOVIES)[0].unpriced).toBeUndefined();
     const unsure = { tone: 'warning', lead: 'Chưa rõ đã mở bán xong chưa.', text: 'Suất nào còn Nháp bên dưới thì bạn mở bán lại nhé.' };
     expect(openNotices([a, b], [ok('a'), bad('b', 'NETWORK')], MOVIES, true)).toEqual([done(1), unsure]);
     expect(openNotices([a], [ok('a')], MOVIES, true)).toEqual([done(1)]);
@@ -203,10 +213,23 @@ describe('schedule.model', () => {
     expect(sameShow({ ...s, status: 'CANCELLED' }, sent)).toBe(false);
   });
 
+  it('rạp đang tạm ngưng bán online: không nói khách thấy ngay', () => {
+    const [a, b] = [show('a', '21:45', 1, 4), show('b', '10:00', 2, 3)];
+    const ok = [a, b].map((s) => ({ id: s.id, ok: true, code: null }));
+    const stopped = (...shows: ShowtimeView[]) => MOVIES.map((m) => (shows.some((s) => s.movieId === m.id) ? { ...m, status: 'STOPPED' as const } : m));
+    const said = (movies: MovieView[]) => openNotices([a, b], ok, movies, false, true)[0].text;
+    const PAUSED = 'Đã mở bán 2 suất. Rạp đang tạm ngưng bán online nên khách chưa mua được, quầy bán được ngay.';
+    expect(said(MOVIES)).toBe(PAUSED);
+    expect(said(stopped(a))).toBe(`${PAUSED} Trong đó 1 suất của phim đã ngừng chiếu: chỉ bán ở quầy.`);
+    expect(said(stopped(a, b))).toBe('Đã mở bán 2 suất. Phim đã ngừng chiếu nên chỉ bán ở quầy, khách không thấy trên trang bán vé.');
+    expect(savedNotice({ show: a, opened: true, openError: null }, MOVIES, true).text).toContain('Rạp đang tạm ngưng bán online');
+  });
+
   it('savedNotice: lưu nháp, mở bán luôn, lưu được mà chưa mở bán được', () => {
     const s = show('a', '21:45', 1, 4);
     expect(savedNotice({ show: s, opened: false, openError: null }, MOVIES)).toEqual({ tone: 'success', text: 'Đã lưu nháp suất 21:45 Biệt Đội Mèo Mây ở Phòng 1.' });
     expect(savedNotice({ show: s, opened: true, openError: null }, MOVIES)).toEqual({ tone: 'success', text: 'Đã mở bán 1 suất. Khách thấy các suất này ngay trên trang bán vé.' });
-    expect(savedNotice({ show: s, opened: false, openError: 'chưa đặt giá ghế' }, MOVIES)).toEqual({ tone: 'warning', lead: 'Đã lưu nháp nhưng chưa mở bán được:', text: 'chưa đặt giá ghế' });
+    expect(savedNotice({ show: s, opened: false, openError: 'chưa đặt giá ghế' }, MOVIES)).toEqual({ tone: 'warning', lead: 'Đã lưu nháp nhưng chưa mở bán được:', text: 'chưa đặt giá ghế', unpriced: true });
+    expect(savedNotice({ show: s, opened: false, openError: 'suất đã hủy' }, MOVIES).unpriced).toBeUndefined();
   });
 });

@@ -1,0 +1,122 @@
+<div class="ad-head">
+  <div class="ad-col st-title">
+    <h1 class="ad-h1">Cài đặt rạp</h1>
+    <p class="ad-sub">Áp dụng cho trang bán vé của mọi cụm thuộc {{ name() }}.</p>
+  </div>
+  @if (base()) {
+    <span class="ad-spacer"></span>
+    <button cbButton class="st-save" variant="primary" icon="check" type="submit" form="st-form" [disabled]="!canSave()" [loading]="saving()">Lưu cài đặt</button>
+  }
+</div>
+
+@if (base()) {
+  @let d = draft();
+  @let err = errors();
+  @if (failure(); as text) {
+    <div class="ad-banner ad-banner--danger st-failure" role="alert">
+      <svg cbIcon name="triangle-alert" [size]="20" class="st-bad"></svg>
+      <span>{{ text }}</span>
+    </div>
+  }
+  <div class="st-grid">
+    <form id="st-form" class="ad-col st-form" novalidate (submit)="$event.preventDefault(); submit()">
+      <section class="ad-card" aria-labelledby="st-brand">
+        <div class="ad-cardhead"><h2 id="st-brand" class="ad-h2">Thương hiệu</h2></div>
+        <div class="ad-col st-brand">
+          <div class="ad-row st-logo-row">
+            <span class="st-logo" [cbBrandScope]="shown()" brandMode="dark">
+              @if (d.logoUrl; as src) {
+                <img [src]="src" alt="" />
+              } @else {
+                {{ mark() }}
+              }
+            </span>
+            <div class="ad-col st-logo-text">
+              <b>Logo</b>
+              <span class="ad-cap" id="st-logo-rule">PNG, JPG hoặc WebP nền trong, tối thiểu 256 × 256 px, tối đa 2 MB. Chưa có logo thì hiện chữ viết tắt trên màu thương hiệu.</span>
+            </div>
+            <input #file type="file" hidden aria-label="Chọn ảnh logo" [accept]="accept" (change)="pickLogo(file)" />
+            <button cbButton class="st-upload" size="sm" icon="download" aria-describedby="st-logo-rule" [disabled]="saving()" (click)="file.click()">Tải logo</button>
+            @if (d.logoUrl || uploading()) {
+              <button cbButton variant="ghost" size="sm" aria-label="Xóa logo" [disabled]="saving()" (click)="removeLogo()">Xóa</button>
+            }
+          </div>
+          <span class="ad-cap st-note" role="status">{{ uploading() ? 'Đang tải ảnh lên…' : '' }}</span>
+          @if (logoError(); as text) {
+            <span class="ad-cap st-bad st-logo-error" role="alert">{{ text }}</span>
+          }
+          <hr class="ad-rule" />
+          <div class="ad-col st-color">
+            <div class="ad-row st-color-head"><b class="ad-spacer">Màu thương hiệu</b><span class="ad-cap">Chỉ cần 1 màu, hệ thống tự suy ra các sắc độ</span></div>
+            <div class="ad-row ad-row--top ad-wrap st-colors">
+              <div class="ad-row ad-wrap st-swatches" role="radiogroup" aria-label="Màu gợi ý">
+                @for (s of swatches(); track s.hex; let i = $index) {
+                  <button type="button" role="radio" class="st-swatch" [style.background]="'#' + s.hex" [attr.aria-checked]="s.on" [attr.aria-label]="s.label" [tabIndex]="s.stop ? 0 : -1"
+                    [disabled]="saving()" (click)="set('color', s.hex)" (keydown)="stepSwatch($event, i)"></button>
+                }
+              </div>
+              <cb-text-field class="st-hex" size="sm" prefix="#" [error]="err.color">
+                <input #hex cbInput [mono]="true" type="text" autocomplete="off" autocapitalize="none" spellcheck="false" aria-label="Mã màu" [readOnly]="saving()" [value]="d.color" (input)="typeColor(hex)" (blur)="typing.set(undefined)" />
+                <input #picker cbSuffix type="color" class="st-picker" aria-label="Chọn trên bảng màu" [disabled]="saving()" [value]="pickerColor()" (input)="set('color', picker.value.slice(1))" />
+              </cb-text-field>
+            </div>
+            <div role="status">
+              @if (report(); as r) {
+                <div class="ad-banner st-report" [class]="'ad-banner--' + r.tone">
+                  <svg cbIcon [name]="r.icon" [size]="18"></svg>
+                  <span>{{ r.text }}</span>
+                </div>
+              }
+            </div>
+          </div>
+        </div>
+      </section>
+      <section class="ad-card" aria-labelledby="st-sell">
+        <div class="ad-cardhead"><h2 id="st-sell" class="ad-h2">Bán vé online</h2></div>
+        <div class="st-sell">
+          <cb-select label="Thời gian giữ ghế" hint="Khách phải bấm thanh toán trong thời gian này">
+            <select #hold cbInput [disabled]="saving()" (change)="set('holdMinutes', +hold.value)">
+              @for (m of holds(); track m) {
+                <option [value]="m" [selected]="m === d.holdMinutes">{{ m }} phút</option>
+              }
+            </select>
+          </cb-select>
+          <cb-text-field label="Số ghế tối đa mỗi lượt" hint="Từ 1 đến 10" [error]="err.seats">
+            <input #seats cbInput type="text" inputmode="numeric" autocomplete="off" [readOnly]="saving()" [value]="d.seats" (input)="typeSeats(seats.value)" (blur)="typing.set(undefined)" />
+            <span cbSuffix>ghế</span>
+          </cb-text-field>
+          <button cbSwitch class="st-online" label="Đang mở bán vé online" description="Tắt khi cần tạm ngưng: trang bán vé chỉ hiện thông báo tạm ngưng, khách vẫn tra cứu được vé đã mua."
+            [checked]="d.online" [disabled]="saving()" (checkedChange)="set('online', $event)"></button>
+        </div>
+      </section>
+    </form>
+    <aside class="ad-col st-preview" aria-label="Xem trước trang bán vé">
+      <div class="ad-row"><b class="ad-spacer">Xem trước trang bán vé</b><span class="ad-cap ad-mono">{{ address() }}</span></div>
+      <app-shop-preview [name]="name()" [logoUrl]="d.logoUrl" [color]="shown()" [cluster]="cluster()" />
+    </aside>
+  </div>
+} @else if (loadFailure(); as f) {
+  <section class="ad-card st-state">
+    <cb-error-state [kind]="f.kind" [description]="f.description">
+      <button cbButton cbActions variant="primary" icon="refresh-cw" (click)="open()">Thử lại</button>
+    </cb-error-state>
+  </section>
+} @else {
+  <div class="st-grid" aria-busy="true" aria-label="Đang tải cài đặt">
+    <div class="ad-col st-form">
+      <section class="ad-card ad-pad"><cb-skeleton shape="rect" width="100%" height="296px" /></section>
+      <section class="ad-card ad-pad"><cb-skeleton shape="rect" width="100%" height="200px" /></section>
+    </div>
+    <section class="ad-card ad-pad"><cb-skeleton shape="rect" width="100%" height="516px" /></section>
+  </div>
+}
+
+@if (pausing()) {
+  <cb-dialog tone="warning" icon="triangle-alert" title="Tạm ngưng bán vé online?" (dismiss)="later()"
+    description="Khách không đặt được vé ở mọi cụm cho tới khi bạn bật lại. Quầy vẫn bán, đơn đang chờ thanh toán vẫn trả được.">
+    <ng-container cbActions>
+      <button cbButton data-autofocus (click)="later()">Để sau</button>
+      <button cbButton variant="danger" (click)="pause()">Tạm ngưng</button>
+    </ng-container>
+  </cb-dialog>
+}
