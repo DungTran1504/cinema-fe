@@ -59,11 +59,30 @@ describe('buildHome', () => {
   });
 
   it('phim sắp chiếu có nhãn khởi chiếu, không có giờ chiếu', () => {
-    const { now, soon } = build([movie('m5', 'COMING_SOON', { releaseDate: '2026-12-19', genres: [] }), movie('m1', 'NOW_SHOWING')], [st('s1', 'm5', '2026-12-12T12:30:00Z')]);
+    const { now, soon } = build([movie('m5', 'COMING_SOON', { releaseDate: '2026-12-19', genres: [] }), movie('m1', 'NOW_SHOWING')], []);
     expect(now).toEqual([]);
     expect(soon.length).toBe(1);
     expect(soon[0].releaseText).toBe('Khởi chiếu 19/12');
     expect(soon[0].groups).toEqual([]);
     expect(soon[0].genre).toBeUndefined();
+  });
+
+  it('phim sắp chiếu đã mở bán suất trong ngày: có giờ chiếu ở Đang chiếu như phim khác, vẫn còn ở Sắp chiếu', () => {
+    const { now, soon } = build(
+      [movie('m1', 'NOW_SHOWING'), movie('m5', 'COMING_SOON', { releaseDate: '2026-12-19' }), movie('m6', 'COMING_SOON')],
+      [st('s1', 'm1', '2026-12-12T14:00:00Z'), st('s5', 'm5', '2026-12-12T12:30:00Z')],
+    );
+    expect(now.map((r) => r.id)).toEqual(['m5', 'm1']);
+    expect(now[0].groups[0].times[0].href).toBe('/suat/s5/chon-ghe');
+    expect(now[0].releaseText).toBeUndefined();
+    expect(soon.map((r) => [r.id, r.releaseText, r.groups])).toEqual([
+      ['m5', 'Khởi chiếu 19/12', []],
+      ['m6', undefined, []],
+    ]);
+  });
+
+  it('phim đã ngừng chiếu thì không hiện dù còn suất', () => {
+    const { now, soon } = build([movie('m9', 'STOPPED')], [st('s9', 'm9', '2026-12-12T12:30:00Z')]);
+    expect([now, soon]).toEqual([[], []]);
   });
 });

@@ -14,7 +14,7 @@ export interface MovieRow {
   releaseText?: string;
 }
 
-/** Đang chiếu: chỉ phim có suất trong ngày, phim có suất sớm hơn lên trước. Sắp chiếu: theo ngày khởi chiếu. */
+/** Đang chiếu: phim có suất trong ngày, kể cả phim sắp chiếu đã mở bán; phim có suất sớm hơn lên trước. Sắp chiếu: theo ngày khởi chiếu. */
 export function buildHome(
   movies: MovieView[],
   showtimes: ShowtimeView[],
@@ -38,7 +38,7 @@ export function buildHome(
   const first = (id: string) => Math.min(...(byMovie.get(id) ?? []).map((s) => Date.parse(s.startsAt)));
 
   const nowRows = movies
-    .filter((m) => m.status === 'NOW_SHOWING' && byMovie.has(m.id))
+    .filter((m) => m.status !== 'STOPPED' && byMovie.has(m.id))
     .sort((a, b) => first(a.id) - first(b.id) || a.title.localeCompare(b.title, 'vi'))
     .map((m) => row(m, groupShowtimes(byMovie.get(m.id)!, avail, now)));
   const soon = movies
