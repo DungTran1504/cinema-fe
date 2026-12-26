@@ -47,6 +47,8 @@ Node **20.19.0** (`.nvmrc`). Luôn gọi CLI bằng `npx ng` (bản trong `node_
   - Quầy: lần thu tiền chưa rõ kết quả nằm ở `sessionStorage` (`shared/saved-hold.ts`); đang chưa rõ thì không bao giờ nhả ghế.
   - In vé: thu tiền xong tự mở hộp thoại in, khổ giấy 80 mm do trang tự đặt. Chạy Chrome với `--kiosk-printing` để in thẳng, không hỏi.
   - Camera ở `/soat-ve` chỉ mở được trên `localhost` hoặc HTTPS; không có camera thì bấm `Nhập mã tay`.
+- platform-admin (`http://localhost:4202`): chỉ tài khoản không thuộc rạp nào (`SEED_ADMIN_EMAIL`, `SEED_ADMIN_PASSWORD` trong `scripts/seed-dev.example.env`). Route `/rap` (`?tim=` là chữ ở ô tìm trên khung), `/rap/moi`, `/rap/:id`; `platformGuard` đặt một lần ở khung.
+  - `PlatformData` (khung cung cấp, trang con `inject`) giữ một lượt hỏi `overview` 60 giây cho cả app: danh sách dùng `live`, chỗ nói về "lúc này" dùng `fresh()`. Trang lỗi dùng `platformFailure` thay cho `loadFailure`, vì câu 403 của lib viết cho nhân viên rạp.
 - `proxy.conf.json` chuyển `/api/v1/core` → 18081, `/api/v1/booking` → 18082, `/ws` → 18083 (Docker Compose của `cinema-be`). Mở Docker Desktop phải hỏi người dùng trước.
 - Bật backend: trong `../cinema-be` chạy `export JAVA_HOME=$(/usr/libexec/java_home -v 21) && ./mvnw -q -DskipTests package jib:dockerBuild && docker compose --profile apps up -d`, chờ `curl -s localhost:1808{1,2,3}/actuator/health/readiness` đều `UP`, rồi `npm run seed:dev`. Mật khẩu dev ở `scripts/seed-dev.example.env`.
 
@@ -76,7 +78,7 @@ Playwright MCP hay không kết nối được; viết script Node ngoài repo d
 Thư viện dùng **dạng mã nguồn** qua `paths` trong `tsconfig.json`, không build bằng ng-packagr.
 
 `@cinema/staff`:
-- App khai phần riêng qua `STAFF_APP` (khóa storage, tài khoản nào bị từ chối, nơi vào sau đăng nhập, chữ ở màn Đăng nhập): `cinema-admin` ở `core/cinema-app.ts`. Lib không import ngược từ app.
+- App khai phần riêng qua `STAFF_APP` (khóa storage, tài khoản nào bị từ chối, nơi vào sau đăng nhập, chữ ở màn Đăng nhập): `cinema-admin` ở `core/cinema-app.ts`, `platform-admin` ở `core/platform-app.ts`. Lib không import ngược từ app.
 - Route dùng `loadLoginPage`, `loadPasswordPage`. Không viết `import('@cinema/staff')`: cả thư viện sẽ vào gói đầu (thêm khoảng 37 kB).
 - Dữ liệu dựng phiên cho spec ở `@cinema/staff/testing`. Spec không phải khai `STAFF_APP`: `src/test-providers.ts` của project khai sẵn (`providersFile` trong `angular.json`).
 

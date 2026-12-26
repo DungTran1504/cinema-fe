@@ -1,0 +1,13 @@
+/* Phần viết thẳng trong d5-Nav, d5-Top; chỗ khác bản tĩnh như khung của cinema-admin. */
+/* clip thay hidden: hidden làm thanh bên hết dính. */
+.ad { --ad-h: 100dvh; overflow: clip; }
+/* Trang dài thì menu vẫn trong tầm mắt. */
+.ad-side { position: sticky; top: 0; height: 100dvh; overflow-y: auto; }
+.ad-brandname { display: flex; flex-direction: column; line-height: 18px; }
+.ad-find { width: 340px; }
+
+.ad-skip { position: absolute; z-index: var(--z-sticky); top: -60px; left: var(--space-3); padding: 10px var(--space-4); border-radius: var(--radius-md); background: var(--surface-raised); box-shadow: var(--shadow-md); color: var(--brand-ink); font-weight: 600; text-decoration: none; }
+.ad-skip:focus { top: var(--space-3); outline: none; box-shadow: var(--focus-ring); }
+.ad-page:focus { outline: none; }
+/* Là phần tử rỗng trong cột flex, để nguyên thì thừa một khoảng gap. */
+.ad-page > router-outlet { display: none; }

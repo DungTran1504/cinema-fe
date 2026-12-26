@@ -194,6 +194,8 @@
             "styles": [
               "projects/ui/styles/tokens.css",
               "projects/ui/styles/bundle.css",
+              "projects/staff/styles/admin.css",
+              "projects/platform-admin/src/styles/platform.css",
               "projects/platform-admin/src/styles.css"
             ]
           },
@@ -238,7 +240,10 @@
           }
         },
         "test": {
-          "builder": "@angular/build:unit-test"
+          "builder": "@angular/build:unit-test",
+          "options": {
+            "providersFile": "projects/platform-admin/src/test-providers.ts"
+          }
         },
         "lint": {
           "builder": "@angular-eslint/builder:lint",
