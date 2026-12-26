@@ -1,0 +1,25 @@
+/* Phần viết thẳng trong d5-Tenant; bố cục chung ở styles/admin.css. */
+:host { display: contents; }
+.tn-head { align-items: center; }
+/* Ô của rạp chưa có màu trùng màu nền trang. */
+.tn-head app-tenant-mark.is-plain { background: var(--surface-raised); }
+/* Tên dài thì xuống dòng trong cột, không đẩy nút xuống hàng dưới. */
+.tn-title { flex: 1; gap: 2px; min-width: 0; }
+.tn-back { gap: 4px; align-self: flex-start; font-size: 13px; }
+.tn-name { gap: 4px 10px; }
+.tn-name h1, .tn-title .ad-cap { min-width: 0; overflow-wrap: anywhere; }
+
+.tn-grid { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 16px; align-items: start; }
+.tn-dl { grid-template-columns: 150px minmax(0, 1fr); padding: 18px 20px; overflow-wrap: anywhere; }
+/* Chủ rạp tự làm mờ phần của nó: hộp hỏi nằm bên trong, mờ theo thì không đọc được. */
+.tn-dl.is-old > :not(.tn-owners) { opacity: 0.6; }
+.tn-brand { gap: 8px; }
+.tn-brand .ad-swatch { width: 18px; height: 18px; }
+.tn-brand .ad-mono { font-weight: 500; }
+
+.tn-wait { display: flex; flex-direction: column; gap: 20px; padding: 20px; }
+.tn-state { padding: 40px var(--space-6); }
+
+@media (max-width: 1199px) {
+  .tn-grid { grid-template-columns: minmax(0, 1fr); }
+}

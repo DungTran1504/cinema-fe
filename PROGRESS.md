@@ -510,5 +510,11 @@
   - `Còn trống` chỉ hiện khi danh sách vừa hỏi xong; danh sách cũ hoặc chưa tải được thì ghi `Trang bán vé sẽ ở …`, server kiểm lần cuối.
   - Khác ảnh: có `Tên chủ rạp` nên `Tên rạp` chiếm cả hàng; không nhận SVG; nút `Tạo rạp` không khóa khi tên miền con sai, bấm thì focus về ô sai; lỗi hiện khi rời ô chứ không theo từng chữ (chữ có dấu, ký tự lạ thì báo ngay).
   - Chưa kiểm với API thật (chờ cinema-be bước 7): ảnh chụp với API giả.
-- [ ] Chi tiết rạp (merchant, khóa/mở)
+- [ ] Chi tiết rạp (`/rap/:id`): còn khóa/mở rạp
+  - Đã có: thông tin, chủ rạp kèm cấp lại mật khẩu tạm, merchant kèm tạo lại khóa. Tự hỏi lại mỗi 60 giây, không đụng tới hộp đang mở, khóa đang hiện, focus.
+  - Khóa bí mật chỉ có trong lời trả lời lúc tạo lại, chỉ nằm ở `app-merchant-card`: tự che sau 30 giây, con mắt mở lại được; sang rạp khác, rời trang, đăng xuất, tải lại trang là mất. Cần xem thì tạo lại.
+  - Tạo lại khóa bị `SYNC_FAILED` hoặc mất phản hồi thì có dải báo kèm `Đồng bộ lại`. Rời trang thì lời nhắc đi theo ở thông báo và đồng bộ được ngay tại đó; tải lại trang hoặc đăng xuất thì hỏi trước, vì lời nhắc sẽ mất. Đã mất lời nhắc thì `Tạo lại khóa` cũng đẩy khóa mới sang đủ ba nơi.
+  - `?cap-lai=1` mở sẵn hộp mời cấp lại cho chủ rạp duy nhất chưa đăng nhập lần nào. Không có ai như vậy, hoặc có từ hai người, thì không mời mà nói vì sao.
+  - Khác ảnh: không có `Địa chỉ nhận webhook`; ô khóa không có con mắt, nút sao chép khi chưa tạo lại; có nút `Cấp lại mật khẩu tạm` ở dòng Chủ rạp; chữ viết tắt trên nền cam đỏ là chữ tối như Danh sách rạp; không hiện logo rạp (ảnh cũng không có).
+  - Chưa kiểm với API thật (chờ cinema-be bước 7): ảnh chụp với API giả.
 - [ ] Nút vặn sự cố (payment-mock)

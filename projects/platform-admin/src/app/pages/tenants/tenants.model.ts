@@ -25,17 +25,22 @@ export interface TenantRow {
 }
 
 /** Không có số: khác với 0. */
-const NONE = '—';
+export const NONE = '—';
 /** Tỉ lệ thanh toán lỗi cũng do dịch vụ đặt vé đếm, không phải cổng thanh toán. */
 const DOWN: Card = { value: NONE, hint: 'Dịch vụ đặt vé chưa trả lời' };
 
-const num = (n: number) => formatVND(n, { unit: false });
+export const num = (n: number) => formatVND(n, { unit: false });
 
-/** Một chữ số lẻ; có lỗi thì không ra "0%", chưa lỗi hết thì không ra "100%". */
-function share(part: number, total: number): string {
+/** Một chữ số lẻ; chưa đủ hết thì không ra 100. */
+export function percent(part: number, total: number): number {
   const p = Math.round((part / total) * 1000) / 10;
-  if (part > 0 && p === 0) return '<0,1%';
-  return `${part < total ? Math.min(p, 99.9) : p}%`.replace('.', ',');
+  return part < total ? Math.min(p, 99.9) : p;
+}
+
+/** Như `percent`; có dù chỉ một thì không ra "0%". */
+export function share(part: number, total: number): string {
+  const p = percent(part, total);
+  return part > 0 && p === 0 ? '<0,1%' : `${p}%`.replace('.', ',');
 }
 
 /** Bằng nhau thì không có. `before` khác 0. */

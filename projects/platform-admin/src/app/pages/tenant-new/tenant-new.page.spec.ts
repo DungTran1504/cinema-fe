@@ -144,6 +144,8 @@ async function setup({ data = overview(), size = { w: 512, h: 512 } }: Options =
 type Page = Awaited<ReturnType<typeof setup>>;
 
 describe('TenantNewPage', () => {
+  // Nạp sẵn mã của trang chi tiết, để chuyển sang đó không phải chờ tải.
+  beforeAll(() => import('../tenant/tenant.page'));
   beforeEach(() => {
     localStorage.clear();
     sessionStorage.clear();
@@ -596,7 +598,7 @@ describe('TenantNewPage', () => {
       await ask(list(mine()));
       upload.flush(mine({ logoUrl: '/x.png' }));
       await press('Đóng');
-      expect([calls(), vi.mocked(URL.revokeObjectURL).mock.calls]).toEqual([[`GET ${OVERVIEW_URL}`], [['blob:logo']]]);
+      expect([calls(), vi.mocked(URL.revokeObjectURL).mock.calls]).toEqual([[`GET ${OVERVIEW_URL}`, `GET ${MINE}`], [['blob:logo']]]);
     });
 
     it('tải logo lỗi: mật khẩu vẫn hiện, thông báo giữ tới khi đóng', async () => {

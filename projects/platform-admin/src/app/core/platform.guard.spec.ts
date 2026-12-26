@@ -55,6 +55,8 @@ describe('platformGuard', () => {
       const { has, ctrl, router } = await open(url);
       expect([router.url, has('app-platform-shell')]).toEqual([url, true]);
       expect(ctrl.expectOne(OVERVIEW_URL).request.headers.get('Authorization')).toBe('Bearer A2');
+      // Chi tiết rạp tự tải phần của nó.
+      if (url === '/rap/t1') ctrl.expectOne('/api/v1/core/platform/tenants/t1');
       ctrl.verify();
       TestBed.resetTestingModule();
     }

@@ -191,7 +191,7 @@ describe('PlatformShell', () => {
       await harness.navigateByUrl(url);
       await draw();
     }
-    ctrl.verify();
+    ctrl.expectNone(OVERVIEW_URL);
   });
 
   describe('tìm rạp', () => {
