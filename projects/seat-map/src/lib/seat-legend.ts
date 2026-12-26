@@ -56,7 +56,8 @@ const demo = (type: SeatType, status: SeatStatus, heldBy?: HeldBy): SeatData => 
   `,
 })
 export class SeatLegendComponent {
-  readonly prices = input<Prices>();
+  /** Loại nào không có giá thì chỉ ghi tên. */
+  readonly prices = input<Partial<Prices>>();
   readonly types = input<SeatType[]>(['standard', 'vip', 'couple']);
   readonly states = input<SeatStatus[]>(['available', 'mine', 'held', 'sold', 'blocked']);
   readonly mode = input<'customer' | 'cashier'>('customer');

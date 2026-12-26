@@ -233,10 +233,14 @@ export class SeatMapComponent {
       clearTimeout(this.shakeTimer);
     });
 
-    // Ghế đổi trạng thái do người khác thì nhấp sáng; bỏ qua ghế liên quan "của tôi".
+    // Ghế đổi trạng thái do người khác thì nhấp sáng; bỏ qua ghế liên quan "của tôi". Trình vẽ chỉ có một người bấm nên không nhấp.
     effect(() => {
       const flat = this.flat();
       const p = this.prevStatus;
+      if (this.mode() === 'editor') {
+        this.prevStatus = null;
+        return;
+      }
       const changed: Record<string, boolean> = {};
       if (p)
         for (const s of flat) {
@@ -338,6 +342,8 @@ export class SeatMapComponent {
   }
 
   protected onEditorKey(e: KeyboardEvent) {
+    // Giữ phím Enter thì trình duyệt bấm liên tục, công cụ bật tắt sẽ nhảy qua nhảy lại.
+    if (e.key === 'Enter' && e.repeat) return e.preventDefault();
     const from = this.at();
     if (!from || !isNavKey(e.key)) return;
     e.preventDefault();

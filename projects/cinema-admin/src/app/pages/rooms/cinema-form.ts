@@ -4,10 +4,9 @@ import { ActionsSlotDirective, ButtonComponent, DialogComponent, FieldComponent,
 import { firstValueFrom } from 'rxjs';
 import { RapStore } from '../../core/rap.store';
 import { SessionStore } from '../../core/session.store';
-import { unsure } from '../../shared/unsure';
+import { nameKey, tidy } from '../../shared/name-key';
+import { unsure, why } from '../../shared/unsure';
 
-const tidy = (s: string) => s.trim().replace(/\s+/g, ' ');
-const nameKey = (s: string) => tidy(s).normalize('NFC').toLocaleLowerCase('vi');
 const sameCinema = (c: AdminCinemaView, r: CinemaInput) => c.name === r.name && c.address === r.address && c.openingHours === r.openingHours;
 
 /** Hộp thêm hoặc sửa một cụm rạp; lưu xong thì RapStore đã có bản mới. */
@@ -161,10 +160,9 @@ export class CinemaFormComponent {
   private fail(e: ApiError, unknown = false): undefined {
     // 401: đã có hộp thoại hết phiên.
     if (e.status === 401) return undefined;
-    const why = e.status === 0 ? 'Mất kết nối mạng' : 'Máy chủ đang lỗi';
     if (!unsure(e)) this.failure.set(e.message);
-    else if (!unknown) this.failure.set(`${why} nên chưa lưu được. Bạn bấm lưu lại nhé.`);
-    else this.failure.set(`${why}, chưa rõ đã lưu chưa. Có mạng lại thì bạn bấm lưu lần nữa${this.edit() ? ' nhé.' : ', không sợ tạo hai cụm.'}`);
+    else if (!unknown) this.failure.set(`${why(e)} nên chưa lưu được. Bạn bấm lưu lại nhé.`);
+    else this.failure.set(`${why(e)}, chưa rõ đã lưu chưa. Có mạng lại thì bạn bấm lưu lần nữa${this.edit() ? ' nhé.' : ', không sợ tạo hai cụm.'}`);
     return undefined;
   }
 

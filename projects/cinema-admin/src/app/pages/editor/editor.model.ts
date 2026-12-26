@@ -231,3 +231,9 @@ export class History<T> {
     return this.canRedo ? new History(this.future[0], [...this.past, this.value], this.future.slice(1)) : this;
   }
 }
+
+/** Số ô khác nhau của hai sơ đồ cùng kích thước. */
+export function changedCells(a: Sketch, b: Sketch): number {
+  const after = b.cells.flat();
+  return a.cells.flat().filter((x, i) => !sameCell(x, after[i])).length;
+}

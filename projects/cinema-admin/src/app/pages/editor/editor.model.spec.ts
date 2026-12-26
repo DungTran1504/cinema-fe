@@ -1,6 +1,6 @@
 import { RoomLayout } from '@cinema/api-client';
 import { PaintCell, seatAt } from '@cinema/seat-map';
-import { Cell, Direction, filled, fromLayout, History, paint, problems, resize, seatsLost, Sketch, stats, template, toLayout, Tool, toRoom } from './editor.model';
+import { Cell, changedCells, Direction, filled, fromLayout, History, paint, problems, resize, seatsLost, Sketch, stats, template, toLayout, Tool, toRoom } from './editor.model';
 import { LAYOUTS } from './editor.fixture';
 
 const LETTERS = 'ABCDEFGHIJKLMNOPQRSTUVWXYZ';
@@ -511,4 +511,12 @@ describe('editor.model', () => {
       expect(seen.resized).toBeGreaterThan(200);
     }, 2000);
   });
+});
+
+it('changedCells đếm đúng số ô khác nhau', () => {
+  const before = sk('SSV.', 'D-SS');
+  expect(changedCells(before, before)).toBe(0);
+  expect(changedCells(before, paint(before, 'couple', on('A', 0)))).toBe(2);
+  expect(changedCells(before, paint(before, 'vip', [...on('A', 1, 2, 3), ...on('B', 0)]))).toBe(4);
+  expect(changedCells(before, paint(before, 'blocked', on('B', 0, 2)))).toBe(3);
 });

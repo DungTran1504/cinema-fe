@@ -1,0 +1,114 @@
+<div class="ed-page">
+  <div class="ad-head">
+    <div class="ad-col ed-title">
+      <nav class="ad-row ad-cap ed-path" aria-label="Đường dẫn">
+        <a class="ad-link" routerLink="/cum-rap">Cụm rạp &amp; Phòng chiếu</a>
+        @if (cinemaName(); as text) {
+          <span aria-hidden="true">/</span><span>{{ text }}</span>
+        }
+      </nav>
+      <h1 class="ad-h1">{{ heading() }}</h1>
+    </div>
+    @if (view() === 'editor') {
+      <span class="ad-spacer"></span>
+      <button cbButton variant="secondary" [icon]="previewing() ? 'pencil' : 'eye'" (click)="previewing.set(!previewing())">{{ previewing() ? 'Quay lại trình vẽ' : 'Xem như khách thấy' }}</button>
+      <button cbButton class="ed-save" variant="primary" icon="check" [disabled]="!canSave()" [loading]="saving()" (click)="save()">Lưu sơ đồ</button>
+    }
+  </div>
+
+  @switch (view()) {
+    @case ('editor') {
+      @if (moved()) {
+        <div class="ad-banner ad-banner--danger ed-moved" role="alert">
+          <svg cbIcon name="triangle-alert" [size]="20" class="ed-bad"></svg>
+          <span><b>Phòng này vừa được người khác sửa.</b> Bản bạn đang vẽ vẫn còn nguyên trên màn.</span>
+          <button cbButton class="ed-take" size="sm" [disabled]="saving()" (click)="replacing.set(true)">Lấy bản mới</button>
+          <button cbButton size="sm" [disabled]="!ready()" (click)="overwrite()">Lưu đè bản đó</button>
+        </div>
+      } @else if (failure(); as text) {
+        <div class="ad-banner ad-banner--danger" role="alert">
+          <svg cbIcon name="triangle-alert" [size]="20" class="ed-bad"></svg>
+          <span>{{ text }}</span>
+        </div>
+      }
+      @if (base(); as r) {
+        @if (r.onSaleShows) {
+          <div class="ad-banner" role="note">
+            <svg cbIcon name="triangle-alert" [size]="20" class="ed-warn"></svg>
+            <span><b>{{ r.name }} đang có {{ r.onSaleShows }} suất mở bán.</b> Thay đổi chỉ áp dụng cho các suất mở bán sau này; vé đã bán giữ nguyên ghế.</span>
+          </div>
+        }
+        @if (custom()) {
+          <div class="ad-banner ad-banner--info" role="note">
+            <svg cbIcon name="info" [size]="20" class="ed-info"></svg>
+            <span>Phòng này đang đánh số riêng. Lưu lại thì số ghế đánh theo chiều đã chọn.</span>
+          </div>
+        }
+      }
+      <app-editor-tools [(tool)]="tool" [dir]="dir()" [canUndo]="history().canUndo" [canRedo]="history().canRedo" [locked]="locked()" (undo)="undo()" (redo)="redo()" (direct)="direct($event)" />
+      <div class="ed-grid">
+        <section class="ad-card ed-map" aria-label="Sơ đồ đang vẽ">
+          @if (previewing()) {
+            <app-customer-preview [name]="name()" [cinemaId]="cinemaOf()" [sketch]="sketch()" [dir]="dir()" [height]="mapHeight" />
+          } @else {
+            <cb-seat-map mode="editor" [room]="room()" [prices]="noPrices" [legend]="false" [showLive]="false" [height]="mapHeight" [selection]="marked()" [announcement]="spoken()"
+              [label]="'Sơ đồ ' + name() + ' đang vẽ. Bấm hoặc kéo chuột để tô ô. Bàn phím: mũi tên để di chuyển, Enter để tô.'" (paint)="onPaint($event)" />
+            <div class="ad-row ad-wrap ad-cap ed-line">
+              <span class="ad-row ed-size">{{ sketch().cells.length }} hàng × {{ sketch().cells[0].length }} cột<button type="button" class="ad-link" [disabled]="saving()" (click)="sizing.set(true)">Đổi kích thước</button></span>
+              <span aria-hidden="true">·</span>
+              <span>{{ selected() ?? 'Kéo chuột qua nhiều ô để tô cả vùng bằng công cụ đang chọn' }}</span>
+            </div>
+          }
+        </section>
+        <aside class="ad-col ed-side">
+          <section class="ad-card ad-pad" aria-label="Tên phòng">
+            <cb-text-field label="Tên phòng" [required]="true" [error]="nameError()">
+              <input #nameBox cbInput type="text" maxlength="40" autocomplete="off" [readOnly]="saving()" [value]="name()" (input)="name.set(nameBox.value)" />
+            </cb-text-field>
+          </section>
+          <app-editor-side [sketch]="sketch()" [problems]="problems()" (pick)="pick($event)" />
+        </aside>
+      </div>
+    }
+    @case ('loading') {
+      <div class="ed-grid" aria-busy="true">
+        <section class="ad-card ed-map"><cb-skeleton shape="rect" width="100%" [height]="mapHeight + 'px'" /></section>
+        <section class="ad-card ad-pad ad-col">
+          @for (i of [1, 2, 3, 4]; track i) {
+            <cb-skeleton shape="rect" width="100%" height="40px" />
+          }
+        </section>
+      </div>
+    }
+    @case ('missing') {
+      <section class="ad-card ed-state">
+        <cb-error-state kind="notfound" icon="building-2" [title]="roomId() ? 'Không tìm thấy phòng' : 'Không tìm thấy cụm rạp'"
+          [description]="(roomId() ? 'Phòng này' : 'Cụm này') + ' không có trong danh sách của bạn. Kiểm tra lại đường dẫn nhé.'">
+          <a cbButton cbActions variant="primary" routerLink="/cum-rap">Về Cụm rạp &amp; Phòng chiếu</a>
+        </cb-error-state>
+      </section>
+    }
+    @case ('error') {
+      <section class="ad-card ed-state">
+        <cb-error-state [kind]="loadFailure().kind" [description]="loadFailure().description">
+          <button cbButton cbActions variant="primary" icon="refresh-cw" (click)="open()">Thử lại</button>
+        </cb-error-state>
+      </section>
+    }
+  }
+</div>
+
+@if (starting()) {
+  <app-size-dialog mode="start" [name]="name()" (picked)="begin($event)" (dismiss)="toList()" />
+}
+@if (sizing()) {
+  <app-size-dialog mode="resize" [name]="name()" [sketch]="sketch()" (picked)="resize($event)" (dismiss)="sizing.set(false)" />
+}
+@if (replacing()) {
+  <cb-dialog tone="warning" icon="triangle-alert" title="Lấy bản mới?" description="Bản bạn đang vẽ sẽ mất, thay bằng bản người khác vừa lưu." (dismiss)="replacing.set(false)">
+    <ng-container cbActions>
+      <button cbButton data-autofocus (click)="replacing.set(false)">Để sau</button>
+      <button cbButton variant="danger" (click)="takeNew()">Lấy bản mới</button>
+    </ng-container>
+  </cb-dialog>
+}

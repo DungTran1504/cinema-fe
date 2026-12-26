@@ -182,6 +182,14 @@ describe('SeatMapComponent', () => {
     expect(seat('A5').classList.contains('cb-seat--flash')).toBe(false);
   });
 
+  it('trình vẽ: ghế đổi dấu hỏng thì không nhấp sáng, vì chính người vẽ vừa bấm', () => {
+    const { f, h, el, seat } = render((x) => x.mode.set('editor'));
+    h.state.set({ A3: 'blocked' });
+    f.detectChanges();
+    expect(seat('A3').classList.contains('cb-seat--blocked')).toBe(true);
+    expect(el.querySelectorAll('.cb-seat--flash')).toHaveLength(0);
+  });
+
   it('rung khi 409', () => {
     vi.useFakeTimers();
     const { f, h, seat } = render();
@@ -454,9 +462,9 @@ describe('trình vẽ bằng bàn phím', () => {
     const stops = () =>
       [...el.querySelectorAll('.cb-seatmap__grid button[tabindex="0"]')].map((b) => b.getAttribute('data-seat') ?? 'cell:' + b.getAttribute('data-cell'));
     /** Như trình duyệt: Enter, Space trên button thành click nếu keydown không bị chặn. */
-    const press = (key: string) => {
+    const press = (key: string, repeat = false) => {
       const at = document.activeElement as HTMLElement;
-      const go = at.dispatchEvent(new KeyboardEvent('keydown', { key, bubbles: true, cancelable: true }));
+      const go = at.dispatchEvent(new KeyboardEvent('keydown', { key, repeat, bubbles: true, cancelable: true }));
       if (go && (key === 'Enter' || key === ' ')) at.click();
       f.detectChanges();
       return go;
@@ -506,6 +514,21 @@ describe('trình vẽ bằng bàn phím', () => {
     redraw(blank);
     expect(document.activeElement).toBe(cell('B:2'));
     expect(stops()).toEqual(['cell:B:2']);
+  });
+
+  it('giữ phím Enter thì chỉ tô một lần', () => {
+    const { h, cell, press } = editor(emptyRoom(1, 3));
+    cell('A:0').focus();
+    press('Enter');
+    press('Enter', true);
+    press('Enter', true);
+    expect(h.paints).toHaveLength(1);
+    expect(press('Tab', true)).toBe(true);
+    press('ArrowRight');
+    press('ArrowRight', true);
+    expect(document.activeElement).toBe(cell('A:2'));
+    press('Enter');
+    expect(h.paints).toHaveLength(2);
   });
 
   it('đánh số lại đổi id ghế thì vẫn đứng ở ô cũ', () => {

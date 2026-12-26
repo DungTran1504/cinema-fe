@@ -1,6 +1,6 @@
 import { afterNextRender, ChangeDetectionStrategy, Component, computed, DestroyRef, effect, ElementRef, inject, Injector, input, signal, untracked, viewChild } from '@angular/core';
 import { Router, RouterLink } from '@angular/router';
-import { ApiError, MovieInput, MovieStats, MovieStatus, MovieView, StaffApi, toApiError } from '@cinema/api-client';
+import { ApiError, MovieInput, MovieStats, MovieStatus, MovieView, StaffApi } from '@cinema/api-client';
 import {
   ActionsSlotDirective,
   AgeRatingComponent,
@@ -20,10 +20,10 @@ import {
   StatusBadgeComponent,
   ToastService,
 } from '@cinema/ui';
-import { catchError, firstValueFrom, from, map, Observable, of, Subscription, switchMap } from 'rxjs';
+import { catchError, from, map, Observable, of, Subscription, switchMap } from 'rxjs';
 import { loadFailure } from '../../shared/load-failure';
 import { UnsavedChanges } from '../../shared/unsaved-changes';
-import { unsure } from '../../shared/unsure';
+import { attempt, unsure, why } from '../../shared/unsure';
 import {
   editInput,
   FIELD_KEYS,
@@ -51,16 +51,6 @@ interface PosterResult {
   url?: string;
   note?: string;
   error?: string;
-}
-
-const why = (e: ApiError) => (e.status === 0 ? 'Mất kết nối mạng' : 'Máy chủ đang lỗi');
-
-async function attempt<T>(call: Observable<T>): Promise<{ ok: T; error?: undefined } | { ok?: undefined; error: ApiError }> {
-  try {
-    return { ok: await firstValueFrom(call) };
-  } catch (e) {
-    return { error: toApiError(e) };
-  }
 }
 
 /** Thêm hoặc sửa một phim. Không tự hỏi lại server: chỉ so phiên bản lúc lưu. */
