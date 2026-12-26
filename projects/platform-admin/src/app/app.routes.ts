@@ -4,7 +4,7 @@ import { loadLoginPage, loadPasswordPage, passwordGuard } from '@cinema/staff';
 import { platformGuard } from './core/platform.guard';
 import { OfflinePage } from './pages/offline.page';
 
-/** Chỗ trống của ba màn Danh sách rạp, Tạo rạp mới, Chi tiết rạp. */
+/** Chỗ trống của hai màn Tạo rạp mới, Chi tiết rạp. */
 @Component({ selector: 'app-empty-page', template: '' })
 class EmptyPage {}
 
@@ -20,7 +20,7 @@ export const routes: Routes = [
     loadComponent: () => import('./shell/platform-shell').then((m) => m.PlatformShell),
     canActivateChild: [platformGuard],
     children: [
-      { path: 'rap', component: EmptyPage },
+      { path: 'rap', loadComponent: () => import('./pages/tenants/tenants.page').then((m) => m.TenantsPage) },
       { path: 'rap/moi', component: EmptyPage },
       { path: 'rap/:id', component: EmptyPage },
     ],

@@ -1,0 +1,81 @@
+@if (offline() && live.at(); as at) {
+  <app-stale-banner [at]="at" (retry)="live.reload()" />
+}
+<div class="ad-head">
+  <div class="ad-col rp-title">
+    <h1 class="ad-h1">Rạp</h1>
+    <p class="ad-sub">Mỗi rạp là một tenant: trang bán vé riêng ở tên miền con, dữ liệu tách biệt.</p>
+  </div>
+  <span class="ad-spacer"></span>
+  @if (live.status() === 'stale') {
+    <cb-live-indicator status="reconnecting" />
+  }
+  <a cbButton variant="primary" icon="plus" routerLink="/rap/moi">Tạo rạp mới</a>
+</div>
+
+@if (data(); as o) {
+  <div class="rp-body" [class.is-old]="offline()">
+    <div class="ad-grid4">
+      @let c = cards();
+      <cb-stat-card label="Rạp đang hoạt động" icon="building-2" [value]="c.active.value" [hint]="c.active.hint" />
+      <cb-stat-card [label]="c.tickets.label" icon="ticket" [value]="c.tickets.value" [delta]="c.tickets.delta" [hint]="c.tickets.hint" />
+      <cb-stat-card label="Thanh toán lỗi 24 giờ" icon="credit-card" [value]="c.payments.value" [hint]="c.payments.hint" />
+      @if (grafana) {
+        <a class="ad-hot ad-card ad-pad rp-grafana" [href]="grafana" target="_blank" rel="noopener">
+          <span class="ad-row rp-grafana__label"><svg cbIcon name="trending-up" [size]="16"></svg>Tình trạng hệ thống</span>
+          <b class="rp-grafana__title">Mở Grafana<span class="cb-sr">, mở ở thẻ mới</span></b>
+          <span class="ad-cap">Độ trễ, lỗi, WebSocket đang mở, tải từng service</span>
+        </a>
+      } @else {
+        <div class="ad-card ad-pad rp-grafana">
+          <span class="ad-row rp-grafana__label"><svg cbIcon name="trending-up" [size]="16"></svg>Tình trạng hệ thống</span>
+          <b class="rp-grafana__title">Grafana chỉ có trên cụm</b>
+          <span class="ad-cap">Độ trễ, lỗi, WebSocket đang mở, tải từng service</span>
+        </div>
+      }
+    </div>
+    @if (o.tenants.length) {
+      <section class="ad-card rp-list">
+        <cb-data-table caption="Danh sách rạp" [columns]="columns" [rows]="rows()" [rowKey]="rowKey">
+          <ng-template cbCell="name" [cbCellOf]="rows()" let-r>
+            <span class="ad-row rp-who"><app-tenant-mark [name]="r.tenant.name" [color]="r.tenant.brandColor" /><b class="rp-name">{{ r.tenant.name }}</b></span>
+          </ng-template>
+          <ng-template cbCell="host" [cbCellOf]="rows()" let-r><span class="ad-mono rp-host">{{ r.host }}</span></ng-template>
+          <ng-template cbCell="status" [cbCellOf]="rows()" let-r><cb-status-badge [status]="r.status" /></ng-template>
+          <ng-template cbCell="created" [cbCellOf]="rows()" let-r><span class="ad-num">{{ r.created }}</span></ng-template>
+          <ng-template cbCell="act" [cbCellOf]="rows()" let-r>
+            <a cbButton variant="ghost" size="sm" iconRight="chevron-right" [routerLink]="['/rap', r.tenant.id]" [attr.aria-label]="'Xem ' + r.tenant.name">Xem</a>
+          </ng-template>
+          <cb-empty-state cbEmpty icon="search" [title]="'Không có rạp nào khớp “' + query() + '”'" [compact]="true" />
+        </cb-data-table>
+      </section>
+    } @else {
+      <section class="ad-card rp-state">
+        <cb-empty-state icon="building-2" title="Chưa có rạp nào">
+          <a cbButton cbActions variant="primary" icon="plus" routerLink="/rap/moi">Tạo rạp mới</a>
+        </cb-empty-state>
+      </section>
+    }
+  </div>
+} @else if (live.status() === 'loading') {
+  <div class="rp-body" aria-busy="true">
+    <div class="ad-grid4">
+      @for (i of [0, 1, 2, 3]; track i) {
+        <div class="ad-card rp-wait">
+          <cb-skeleton width="55%" />
+          <cb-skeleton shape="rect" width="75%" height="38px" />
+          <cb-skeleton width="60%" />
+        </div>
+      }
+    </div>
+    <section class="ad-card rp-list">
+      <cb-data-table caption="Đang tải" [columns]="columns" [rows]="[]" [rowKey]="rowKey" [loading]="true" />
+    </section>
+  </div>
+} @else {
+  <section class="ad-card rp-state">
+    <cb-error-state [kind]="failure().kind" [description]="failure().description">
+      <button cbButton cbActions variant="primary" icon="refresh-cw" (click)="live.reload()">Thử lại</button>
+    </cb-error-state>
+  </section>
+}

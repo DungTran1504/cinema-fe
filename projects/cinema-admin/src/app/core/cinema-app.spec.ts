@@ -21,6 +21,7 @@ describe('CINEMA_APP', () => {
 
   it('màn Đăng nhập: chữ và danh sách vai trò; đăng nhập xong vào màn theo vai trò', () => {
     expect(CINEMA_APP.loginSub).toBe('Một tài khoản cho chủ rạp, quản lý, thu ngân và soát vé.');
+    expect(CINEMA_APP.loginAbout).toBe('Trang quản trị dùng chung cho mọi rạp trên «Tên nền tảng».');
     expect(CINEMA_APP.loginHomes.map((h) => [h.icon, h.role, h.home])).toEqual([
       ['layout-dashboard', 'Chủ rạp, Quản lý cụm', 'Tổng quan'],
       ['store', 'Thu ngân', 'Bán tại quầy'],

@@ -51,6 +51,11 @@ describe('LoginPage', () => {
     return { f, el, ctrl, go, input, refresh, submit, submitButton, ok, button };
   }
 
+  it('mỗi trang quản trị có câu riêng ở cột trái', () => {
+    const { el } = setup();
+    expect(el.querySelector('.lg-art .lg-pitch__sub')!.textContent).toBe(TEST_APP.loginAbout);
+  });
+
   it('trống thì báo lỗi, focus email', async () => {
     const { el, ctrl, input, submit } = setup();
     await submit('  ', '');

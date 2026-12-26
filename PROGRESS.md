@@ -498,7 +498,12 @@
   - Nhãn tình trạng hiện sự cố nặng nhất, hỏi lại mỗi 60 giây. Chưa có số, lần hỏi gần nhất lỗi, vừa mở lại tab đã ẩn lâu, hoặc đặt vé chưa đo xong đơn kẹt thì không có nhãn, không nói `Hệ thống bình thường`. **Không kiểm realtime**: `realtime-gateway` chết thì nhãn vẫn bình thường, xem ở Grafana.
   - `Nút vặn sự cố` chỉ có khi cổng thanh toán đang cho bật; `Theo dõi` và `Grafana` chỉ có trên cụm (`platform.<miền>`). Cả hai mở thẻ mới.
   - Khác ảnh: tài khoản có mũi tên mở menu Đổi mật khẩu, Đăng xuất như khung của `cinema-admin`.
-- [ ] Danh sách rạp
+- [x] Danh sách rạp (`/rap`)
+  - Một lượt hỏi `overview` 60 giây dùng chung với khung. Gạch `—` là dịch vụ đặt vé không trả lời, `0` là chưa bán vé nào; tỉ lệ thanh toán lỗi cũng do dịch vụ đặt vé đếm.
+  - Tên tháng ở thẻ số theo `asOf` giờ Việt Nam, nên số cũ lúc mất mạng qua đêm cuối tháng vẫn mang đúng tên tháng.
+  - Khác ảnh: chữ viết tắt trên nền xanh dương, cam đỏ, xanh ngọc là chữ tối vì tương phản hơn chữ trắng; ở máy mình thẻ cuối ghi `Grafana chỉ có trên cụm`; dưới 1200px thẻ số xếp hai cột, bảng cuộn trong khung.
+  - Tháng trước chưa có vé tới cùng thời điểm thì ghi `Cùng kỳ tháng 11 chưa có vé`. Tăng từ 11 lần trở lên ghi `gấp 11 lần`.
+  - Chưa kiểm với API thật (chờ cinema-be bước 7): số liệu trong ảnh là giả.
 - [ ] Tạo rạp mới (kiểm tên miền con)
 - [ ] Chi tiết rạp (merchant, khóa/mở)
 - [ ] Nút vặn sự cố (payment-mock)

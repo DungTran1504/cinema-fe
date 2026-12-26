@@ -49,6 +49,7 @@ Node **20.19.0** (`.nvmrc`). Luôn gọi CLI bằng `npx ng` (bản trong `node_
   - Camera ở `/soat-ve` chỉ mở được trên `localhost` hoặc HTTPS; không có camera thì bấm `Nhập mã tay`.
 - platform-admin (`http://localhost:4202`): chỉ tài khoản không thuộc rạp nào (`SEED_ADMIN_EMAIL`, `SEED_ADMIN_PASSWORD` trong `scripts/seed-dev.example.env`). Route `/rap` (`?tim=` là chữ ở ô tìm trên khung), `/rap/moi`, `/rap/:id`; `platformGuard` đặt một lần ở khung.
   - `PlatformData` (khung cung cấp, trang con `inject`) giữ một lượt hỏi `overview` 60 giây cho cả app: danh sách dùng `live`, chỗ nói về "lúc này" dùng `fresh()`. Trang lỗi dùng `platformFailure` thay cho `loadFailure`, vì câu 403 của lib viết cho nhân viên rạp.
+  - Số trong `overview`: `null` là dịch vụ không trả lời (hiện `—`), khác với `0`. Ô màu mang chữ viết tắt của rạp dùng `app-tenant-mark` (`shared/tenant-mark.ts`): tên, màu do rạp đặt nên có thể là bất cứ gì.
 - `proxy.conf.json` chuyển `/api/v1/core` → 18081, `/api/v1/booking` → 18082, `/ws` → 18083 (Docker Compose của `cinema-be`). Mở Docker Desktop phải hỏi người dùng trước.
 - Bật backend: trong `../cinema-be` chạy `export JAVA_HOME=$(/usr/libexec/java_home -v 21) && ./mvnw -q -DskipTests package jib:dockerBuild && docker compose --profile apps up -d`, chờ `curl -s localhost:1808{1,2,3}/actuator/health/readiness` đều `UP`, rồi `npm run seed:dev`. Mật khẩu dev ở `scripts/seed-dev.example.env`.
 

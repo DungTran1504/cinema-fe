@@ -1,5 +1,6 @@
-import { ChangeDetectionStrategy, Component } from '@angular/core';
+import { ChangeDetectionStrategy, Component, inject } from '@angular/core';
 import { PLATFORM_NAME } from '@cinema/ui';
+import { STAFF_APP } from '../staff-app';
 
 /** Hình ghế trang trí: 6 hàng × 14 cột, chừa 2 lối đi. */
 const SEATS = Array.from({ length: 84 }, (_, i) => {
@@ -27,7 +28,7 @@ const SEATS = Array.from({ length: 84 }, (_, i) => {
       </div>
       <div class="ad-col lg-pitch">
         <p class="lg-pitch__title">Lịch chiếu, quầy vé và cửa phòng chiếu trên cùng một sơ đồ ghế.</p>
-        <p class="lg-pitch__sub">Trang quản trị dùng chung cho mọi rạp trên {{ platform }}.</p>
+        <p class="lg-pitch__sub">{{ about }}</p>
       </div>
     </section>
   `,
@@ -35,5 +36,6 @@ const SEATS = Array.from({ length: 84 }, (_, i) => {
 })
 export class LoginArtComponent {
   protected readonly platform = PLATFORM_NAME;
+  protected readonly about = inject(STAFF_APP).loginAbout;
   protected readonly seats = SEATS;
 }

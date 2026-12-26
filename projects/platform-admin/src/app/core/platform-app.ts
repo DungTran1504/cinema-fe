@@ -1,11 +1,13 @@
 import { InjectionToken } from '@angular/core';
 import { internalPath, StaffApp } from '@cinema/staff';
+import { PLATFORM_NAME } from '@cinema/ui';
 
 export const PLATFORM_APP: StaffApp = {
   storageKey: 'cb-platform-refresh',
   refuse: (user) => (user.tenantId === null ? null : 'Tài khoản này là của một rạp. Bạn đăng nhập ở trang quản trị rạp nhé.'),
   landing: (tiep) => internalPath(tiep) ?? '/rap',
   loginSub: 'Dành cho chủ nền tảng.',
+  loginAbout: `Tạo rạp, theo dõi và khóa rạp trên ${PLATFORM_NAME}.`,
   loginHomes: [],
 };
 

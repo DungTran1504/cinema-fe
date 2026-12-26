@@ -66,13 +66,14 @@ describe('PLATFORM_APP', () => {
       expect(PLATFORM_APP.landing(tiep, ['PLATFORM_ADMIN'])).toBe(to);
   });
 
-  it('màn Đăng nhập: câu dưới tiêu đề, không có danh sách vai trò', async () => {
+  it('màn Đăng nhập: câu của chủ nền tảng ở cả hai cột, không có danh sách vai trò', async () => {
     setup();
     const harness = await RouterTestingHarness.create('/dang-nhap');
     await settle();
     harness.detectChanges();
     const el = harness.fixture.nativeElement as HTMLElement;
     expect(el.querySelector('.lg-intro .ad-sub')?.textContent).toBe('Dành cho chủ nền tảng.');
+    expect(el.querySelector('.lg-pitch__sub')?.textContent).toBe('Tạo rạp, theo dõi và khóa rạp trên «Tên nền tảng».');
     expect(el.querySelector('.lg-roles')).toBeNull();
   });
 });

@@ -11,6 +11,8 @@ export interface StaffApp {
   /** Nơi tới sau khi đăng nhập hoặc đổi mật khẩu; `tiep` lấy từ địa chỉ nên chưa tin được. */
   landing(tiep: unknown, roles: StaffRole[]): string;
   loginSub: string;
+  /** Câu ở cột trái của màn Đăng nhập và Đổi mật khẩu. */
+  loginAbout: string;
   /** Danh sách vai trò ở màn Đăng nhập; trống thì không có khung đó. */
   loginHomes: { icon: IconName; role: string; home: string }[];
 }

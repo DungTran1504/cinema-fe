@@ -15,6 +15,7 @@ export const TEST_APP: StaffApp = {
     return path && path !== '/nhan-vien' ? path : (HOMES[roles[0]] ?? '/soat-ve');
   },
   loginSub: 'Một tài khoản cho chủ rạp, quản lý, thu ngân và soát vé.',
+  loginAbout: 'Trang quản trị giả để thử.',
   loginHomes: [
     { icon: 'store', role: 'Thu ngân', home: 'Bán tại quầy' },
     { icon: 'scan-line', role: 'Soát vé', home: 'Soát vé' },
