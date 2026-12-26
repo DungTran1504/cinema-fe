@@ -61,10 +61,10 @@ function setup(inputs: { id: string; ngay?: string } = { id: 'm1' }, tenant: Pro
     await new Promise((r) => setTimeout(r));
     await f.whenStable();
   };
-  const boot = async (movie: MovieView = MOVIE) => {
+  const boot = async (movie: MovieView = MOVIE, cinemas = CINEMAS) => {
     await settle();
     ctrl.expectOne(`${CORE}/movies/${movie.id}`).flush(movie);
-    ctrl.expectOne(`${CORE}/cinemas`).flush(CINEMAS);
+    ctrl.expectOne(`${CORE}/cinemas`).flush(cinemas);
     await settle();
   };
   /** Trả lịch từng cụm (mỗi cụm một request có movieId + ngày), rồi số ghế còn. */
@@ -152,6 +152,19 @@ describe('MoviePage', () => {
     await settle();
     expect(nav).toHaveBeenCalledWith([], { queryParams: { ngay: '2026-12-12' }, replaceUrl: true, scroll: 'manual' });
     expect(ctrl.match((r) => r.url === `${CORE}/showtimes` && r.params.get('date') === '2026-12-12').length).toBe(2);
+  });
+
+  it('rạp chưa có cụm nào mở bán: vẫn thấy phim, lịch chiếu ở trạng thái trống có nghĩa', async () => {
+    const { el, ctrl, boot, settle } = setup();
+    await boot(MOVIE, []);
+    await settle();
+    expect([text(el.querySelector('h1.fl-display')), el.querySelector('[aria-busy="true"]')]).toEqual(['Hành Tinh Cuối Cùng', null]);
+    expect([text(el.querySelector('.cb-state__title')), text(el.querySelector('.cb-state__desc'))]).toEqual([
+      'Rạp chưa mở bán suất nào',
+      'Lịch chiếu sẽ hiện ở đây khi rạp mở bán. Bạn quay lại sau nhé.',
+    ]);
+    expect(el.querySelector('.cb-state__actions')).toBeNull();
+    ctrl.verify();
   });
 
   it('không tìm thấy phim', async () => {

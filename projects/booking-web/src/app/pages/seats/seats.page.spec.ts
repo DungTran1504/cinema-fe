@@ -371,6 +371,97 @@ describe('SeatsPage', () => {
     expect(el.querySelector('.cb-seatmap')).toBeNull();
   });
 
+  describe('phim ngừng chiếu', () => {
+    // Backend: suất báo CLOSED, sơ đồ ghế vẫn ON_SALE vì quầy còn bán, lịch công khai không còn suất của phim.
+    const stopped = (id = 's1') => detail(id, { status: 'CLOSED', movie: { ...MOVIE, status: 'STOPPED' } });
+    const none = { list: [], avail: [] };
+    const HOME = '/?cum=c1&ngay=2026-12-12';
+    const CLOSED = 'Suất này đã ngừng bán vé online';
+    const title = (el: HTMLElement) => text(el.querySelector('.cb-state__title'));
+    const other = (el: HTMLElement) => el.querySelector('.cb-state__actions a')!;
+    const refused = { code: 'SALES_CLOSED', message: 'Suất chiếu đã ngừng bán', details: {} };
+    const conflict = { status: 409, statusText: 'Conflict' };
+
+    it('đóng bán ngay từ lần tải đầu dù sơ đồ ghế còn bán; trang phim không còn nên các link về trang chủ', async () => {
+      const { el, boot, goLive } = setup();
+      await boot(stopped(), snap(), none);
+      expect([title(el), el.querySelector('.cb-seatmap')]).toEqual([CLOSED, null]);
+      expect([text(other(el)), other(el).getAttribute('href')]).toEqual(['Xem suất khác', HOME]);
+      expect(el.querySelector('a[aria-label="Quay lại chọn suất"]')!.getAttribute('href')).toBe(HOME);
+      expect([...el.querySelectorAll('.cb-showtime')].map(text)).toEqual(['19:30Ngừng bán']);
+      await goLive();
+      expect([title(el), el.querySelector('.cb-seatmap')]).toEqual([CLOSED, null]);
+    });
+
+    it('tải lỗi rồi Thử lại: chi tiết mới báo đóng bán thì theo bản mới', async () => {
+      const { el, ctrl, settle, boot } = setup();
+      await settle();
+      ctrl.expectOne(`${CORE}/showtimes/s1`).flush(detail());
+      ctrl.expectOne(`${B}/showtimes/s1/seats`).error(new ProgressEvent('error'), { status: 0 });
+      await settle();
+      ctrl.match((r) => r.url === `${CORE}/showtimes`).forEach((r) => r.flush([]));
+      [...el.querySelectorAll<HTMLButtonElement>('.cb-state button')].find((b) => text(b) === 'Thử lại')!.click();
+      await boot(stopped(), snap(), none);
+      expect([title(el), other(el)?.getAttribute('href')]).toEqual([CLOSED, HOME]);
+    });
+
+    it('đang giữ ghế, bấm thêm ghế bị SALES_CLOSED: màn đóng bán, báo một lần, hỏi lại suất để link dùng được', async () => {
+      const { el, ctrl, seatEl, settle, boot, goLive, messages } = setup();
+      await boot();
+      await goLive();
+      seatEl('a1').click();
+      await settle();
+      ctrl.expectOne(`${B}/holds`).flush({ holdId: 'h1', holdToken: 't1', expiresAt: '2026-12-12T11:10:00Z', seatIds: ['a1'], status: 'ACTIVE' });
+      await settle();
+      seatEl('a2').click();
+      await settle();
+      ctrl.expectOne(`${B}/holds/h1/seats`).flush(refused, conflict);
+      await settle();
+      expect([title(el), el.querySelector('.cb-seatmap'), messages()]).toEqual([CLOSED, null, ['Suất chiếu đã ngừng bán']]);
+      ctrl.expectOne(`${CORE}/showtimes/s1`).flush(stopped());
+      await settle();
+      ctrl.match((r) => r.url === `${CORE}/showtimes`).forEach((r) => r.flush([]));
+      await settle();
+      expect([title(el), other(el).getAttribute('href')]).toEqual([CLOSED, HOME]);
+      expect(el.querySelector('a[href="/suat/s2/chon-ghe"]')).toBeNull();
+      ctrl.verify();
+    });
+
+    it.each([
+      ['hỏi lại suất bị lỗi', null],
+      ['đóng bán vì quá giờ, phim còn chiếu', detail('s1', { status: 'CLOSED' })],
+    ])('SALES_CLOSED mà %s: vẫn màn đóng bán, link về trang phim', async (_, fresh) => {
+      const { el, ctrl, seatEl, settle, boot, goLive } = setup();
+      await boot();
+      await goLive();
+      seatEl('a1').click();
+      await settle();
+      ctrl.expectOne(`${B}/holds`).flush(refused, conflict);
+      await settle();
+      const again = ctrl.expectOne(`${CORE}/showtimes/s1`);
+      if (fresh) again.flush(fresh);
+      else again.error(new ProgressEvent('error'), { status: 0 });
+      await settle();
+      expect([title(el), other(el).getAttribute('href')]).toEqual([CLOSED, '/phim/m1?ngay=2026-12-12']);
+    });
+
+    it('hỏi lại suất cũ về muộn sau khi đã sang suất khác thì bỏ', async () => {
+      const { f, el, ctrl, seatEl, settle, boot, goLive } = setup();
+      await boot();
+      await goLive();
+      seatEl('a1').click();
+      await settle();
+      ctrl.expectOne(`${B}/holds`).flush(refused, conflict);
+      await settle();
+      const late = ctrl.expectOne(`${CORE}/showtimes/s1`);
+      f.componentRef.setInput('id', 's2');
+      await boot(detail('s2', { startsAt: '2026-12-12T14:45:00Z' }));
+      late.flush(stopped());
+      await settle();
+      expect([title(el), el.querySelector('.cb-seatmap') !== null]).toEqual(['', true]);
+    });
+  });
+
   describe('hết vé', () => {
     const soldSeats = () => snap().seats.map((x) => ({ ...x, status: 'SOLD' }));
     const more = {
@@ -623,10 +714,10 @@ describe('SeatsPage', () => {
   });
 
   describe('đơn chờ trả', () => {
-    const pendingBoot = async () => {
+    const pendingBoot = async (d = detail()) => {
       saveHold('s1', { holdId: 'h1', holdToken: 't1', expiresAt: '2026-12-12T12:40:00Z' });
       const t = setup();
-      await t.boot();
+      await t.boot(d);
       t.ctrl
         .expectOne((r) => r.method === 'GET' && r.url === `${B}/holds/h1`)
         .flush({ holdId: 'h1', holdToken: null, expiresAt: '2026-12-12T12:40:00Z', seatIds: ['f7', 'f8'], status: 'CONVERTED', orderId: 'o1' });
@@ -652,6 +743,13 @@ describe('SeatsPage', () => {
       expect(text(el.querySelector('.cb-dialog__desc'))).toBe('Ghế F7, F8 đang chờ thanh toán ở đơn MX-7K3Q9P. Muốn đổi ghế, bạn hủy đơn này trước.');
       expect(el.querySelector('.cb-dialog [aria-label="Đóng"]')).toBeNull();
       expect(btn(el, 'Hủy đơn và chọn lại ghế')).toBeTruthy();
+      btn(el, 'Tiếp tục thanh toán').click();
+      expect(nav).toHaveBeenCalledWith(['/suat', 's1', 'thanh-toan']);
+    });
+
+    it('phim ngừng chiếu: màn đóng bán nhưng vẫn còn lối trả tiếp đơn đang chờ', async () => {
+      const { el, nav } = await pendingBoot(detail('s1', { status: 'CLOSED', movie: { ...MOVIE, status: 'STOPPED' } }));
+      expect(text(el.querySelector('.cb-state__title'))).toBe('Suất này đã ngừng bán vé online');
       btn(el, 'Tiếp tục thanh toán').click();
       expect(nav).toHaveBeenCalledWith(['/suat', 's1', 'thanh-toan']);
     });

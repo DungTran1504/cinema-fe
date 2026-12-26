@@ -1,4 +1,4 @@
-import { ChangeDetectionStrategy, Component, computed, effect, ElementRef, HostListener, inject, input, signal, untracked } from '@angular/core';
+import { ChangeDetectionStrategy, Component, computed, effect, ElementRef, HostListener, inject, input, linkedSignal, signal, untracked } from '@angular/core';
 import { Router, RouterLink } from '@angular/router';
 import { ApiError, BookingApi, CatalogApi, createLoader, LoadState, SeatMapSnapshot, ServerClock, ShowtimeDetail, toApiError } from '@cinema/api-client';
 import { HoldTimerComponent, SummaryBarComponent } from '@cinema/seat-map';
@@ -23,7 +23,6 @@ import {
   TodayService,
   toRating,
   VndPipe,
-  vnDateKey,
 } from '@cinema/ui';
 import { firstValueFrom } from 'rxjs';
 import { TenantStore } from '../../core/tenant.store';
@@ -31,6 +30,7 @@ import { OfflineStateComponent } from '../../shared/offline-state';
 import { orderLink, orderStep } from '../../shared/order-step';
 import { latestOrderId, purgeStaleOrders, saveOrder } from '../../shared/order.store';
 import { REDIRECT } from '../../shared/redirect';
+import { otherShowtimes } from '../../shared/showtimes';
 import { clearHold, loadHold, StoredHold } from '../seats/hold.store';
 import { CustomerErrors, CustomerForm, fieldErrors, isHttpUrl, returnUrlFor, seatLines, validateCustomer } from './checkout.model';
 
@@ -104,7 +104,7 @@ export class CheckoutPage {
   /** Đang chuyển sang màn của đơn đã xong: giữ khung xương, không vẽ form trống. */
   private readonly leaving = signal(false);
 
-  protected readonly detail = computed(() => value(this.detailL.state()));
+  protected readonly detail = linkedSignal(() => value(this.detailL.state()));
   private readonly snap = computed(() => value(this.seatsL.state()));
   protected readonly hold = computed(() => value(this.holdL.state()) ?? undefined);
 
@@ -141,14 +141,7 @@ export class CheckoutPage {
       ? `Suất ${formatTime(new Date(d.startsAt))} · ${d.movie.title} đã đóng bán trên trang này. Bạn chọn suất khác, hoặc hỏi quầy của rạp nếu còn ghế.`
       : '';
   });
-  protected readonly movieLink = computed(() => {
-    const d = this.detail();
-    return d ? ['/phim', d.movie.id] : ['/'];
-  });
-  protected readonly movieParams = computed(() => {
-    const d = this.detail();
-    return d ? { ngay: vnDateKey(new Date(d.startsAt)) } : {};
-  });
+  protected readonly other = computed(() => otherShowtimes(this.detail()));
 
   protected readonly view = computed<View>(() => {
     if (this.leaving()) return { kind: 'loading' };
@@ -161,8 +154,12 @@ export class CheckoutPage {
     }
     if (states.some((s) => s.status === 'loading')) return { kind: 'loading' };
     if (this.snap()?.salesStatus !== 'ON_SALE' || this.salesClosed()) return { kind: 'closed' };
+    // Phim ngừng chiếu: chỉ suất báo CLOSED. Đơn chờ trả thì server vẫn nhận tiền và ra vé.
+    if (this.detail()?.status === 'CLOSED' && !this.locked()) return { kind: 'closed' };
     return { kind: 'ready' };
   });
+  /** Đóng bán mà không có đơn chờ trả: thôi đếm giờ, không mời chọn lại ghế. */
+  protected readonly ended = computed(() => this.view().kind === 'closed' && !this.locked());
 
   constructor() {
     effect(() => {
@@ -314,9 +311,21 @@ export class CheckoutPage {
     }
     if (e.code === 'SALES_CLOSED') {
       this.salesClosed.set(true);
+      void this.refreshDetail();
       return;
     }
     this.toast.show({ tone: 'danger', message: e.message });
+  }
+
+  /** Bị đóng bán lúc tạo đơn: phim vừa ngừng chiếu thì link phải đổi. Lỗi thì giữ bản đang có. */
+  private async refreshDetail(): Promise<void> {
+    const id = this.id();
+    try {
+      const d = await firstValueFrom(this.catalog.showtime(id));
+      if (id === this.id()) this.detail.set(d);
+    } catch {
+      // vẫn là màn đóng bán
+    }
   }
 
   /** Focus ô lỗi đầu tiên; trả về true nếu có lỗi. */

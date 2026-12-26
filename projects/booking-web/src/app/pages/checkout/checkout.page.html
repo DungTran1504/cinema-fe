@@ -7,7 +7,7 @@
       </a>
       <h1 class="fl-h2">Thanh toán</h1>
       <span class="fl-spacer"></span>
-      @if (hold(); as h) {
+      @if (!ended() && hold(); as h) {
         <cb-hold-timer [expiresAt]="h.expiresAt" (expire)="onExpire()" />
       }
     </header>
@@ -103,7 +103,7 @@
       @case ('closed') {
         <div class="fl-card co-state">
           <cb-empty-state icon="lock" title="Suất này đã ngừng bán vé online" [description]="closedDesc()">
-            <a cbButton cbActions variant="primary" size="lg" [routerLink]="movieLink()" [queryParams]="movieParams()">Xem suất khác</a>
+            <a cbButton cbActions variant="primary" size="lg" [routerLink]="other().link" [queryParams]="other().params">Xem suất khác</a>
           </cb-empty-state>
         </div>
       }
@@ -137,6 +137,6 @@
   }
 </div>
 
-<cb-dialog [open]="expired()" tone="warning" [dismissible]="false" title="Hết thời gian giữ ghế" description="Ghế bạn chọn đã được nhả. Bạn chọn lại ghế nhé.">
+<cb-dialog [open]="expired() && !ended()" tone="warning" [dismissible]="false" title="Hết thời gian giữ ghế" description="Ghế bạn chọn đã được nhả. Bạn chọn lại ghế nhé.">
   <button cbButton cbActions variant="primary" (click)="chooseAgain()">Chọn lại</button>
 </cb-dialog>

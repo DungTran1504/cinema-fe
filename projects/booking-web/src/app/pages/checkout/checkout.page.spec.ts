@@ -63,9 +63,9 @@ describe('CheckoutPage', () => {
       await new Promise((r) => setTimeout(r));
       await f.whenStable();
     };
-    const boot = async (h = hold(), s = snap()) => {
+    const boot = async (h = hold(), s = snap(), d = DETAIL) => {
       await settle();
-      ctrl.expectOne(`${CORE}/showtimes/s1`).flush(DETAIL);
+      ctrl.expectOne(`${CORE}/showtimes/s1`).flush(d);
       ctrl.expectOne(`${B}/showtimes/s1/seats`).flush(s);
       ctrl.expectOne((r) => r.method === 'GET' && r.url === `${B}/holds/h1`).flush(h);
       await settle();
@@ -375,6 +375,107 @@ describe('CheckoutPage', () => {
     ctrl.expectNone((x) => x.url.includes('/orders/'));
     expect(el.textContent).toContain('Hết thời gian giữ ghế');
     expect(loadHold('s1')).toBeNull();
+  });
+
+  describe('phim ngừng chiếu', () => {
+    // Backend: suất báo CLOSED, sơ đồ ghế vẫn ON_SALE vì quầy còn bán.
+    const STOPPED: ShowtimeDetail = { ...DETAIL, status: 'CLOSED', movie: { ...MOVIE, status: 'STOPPED' } };
+    const HOME = '/?cum=c1&ngay=2026-12-12';
+    const CLOSED = 'Suất này đã ngừng bán vé online';
+    const title = (el: HTMLElement) => el.querySelector('.cb-state__title')?.textContent?.trim() ?? '';
+    const link = (el: HTMLElement) => el.querySelector('.cb-state__actions a')?.getAttribute('href');
+    const getOrder = (ctrl: HttpTestingController) => ctrl.expectOne((r) => r.method === 'GET' && r.url === `${B}/orders/o1`);
+    const refuse = (ctrl: HttpTestingController) =>
+      ctrl.expectOne((r) => r.method === 'POST' && r.url === `${B}/orders`).flush({ code: 'SALES_CLOSED', message: 'Suất chiếu đã ngừng bán', details: {} }, { status: 409, statusText: 'Conflict' });
+
+    it('chưa có đơn: đóng bán ngay, link về trang chủ, không còn form và đồng hồ', async () => {
+      const { el, boot } = setup();
+      await boot(hold(), snap(), STOPPED);
+      expect([title(el), link(el), el.querySelector('#checkout-form'), el.querySelector('.cb-timer')]).toEqual([CLOSED, HOME, null, null]);
+      expect(el.textContent).toContain('Suất 19:30 · Hành Tinh Cuối Cùng đã đóng bán trên trang này.');
+    });
+
+    it('lượt giữ cũng đã hết hạn: chỉ báo đóng bán, không mời chọn lại ghế', async () => {
+      const { el, boot } = setup();
+      await boot(hold({ status: 'EXPIRED' }), snap(), STOPPED);
+      expect([title(el), el.querySelector('.cb-dialog')]).toEqual([CLOSED, null]);
+    });
+
+    it('đơn trước đã hủy, lượt giữ còn: vẫn là chưa có đơn chờ nên đóng bán', async () => {
+      const { el, boot, ctrl, settle } = setup();
+      await boot(hold({ orderId: 'o1' }), snap(), STOPPED);
+      getOrder(ctrl).flush(order({ status: 'CANCELLED', paymentStatus: 'FAILED' }));
+      await settle();
+      expect(title(el)).toBe(CLOSED);
+    });
+
+    it('có đơn chờ trả: không bị chặn, bấm Thanh toán thì sang cổng', async () => {
+      const { el, boot, ctrl, settle, f, input, payBtn, redirect } = setup();
+      await boot(hold({ status: 'CONVERTED', orderId: 'o1' }), snap(), STOPPED);
+      getOrder(ctrl).flush(order());
+      await settle();
+      f.detectChanges();
+      expect([title(el), input('name').readOnly, el.querySelector('.cb-timer')!.textContent!.includes('12:00')]).toEqual(['', true, true]);
+      payBtn().click();
+      ctrl.expectOne((r) => r.method === 'POST' && r.url === `${B}/orders`).flush(order());
+      await settle();
+      expect(redirect).toHaveBeenCalledWith('http://localhost:18084/pay/PM1');
+    });
+
+    it('phim ngừng chiếu lúc khách ở cổng, Back về từ bfcache: vẫn trả tiếp được', async () => {
+      const { el, boot, fill, payBtn, ctrl, settle, posts, f } = setup();
+      await boot();
+      fill();
+      payBtn().click();
+      ctrl.expectOne((r) => r.method === 'POST' && r.url === `${B}/orders`).flush(order());
+      await settle();
+      window.dispatchEvent(new PageTransitionEvent('pageshow', { persisted: true }));
+      await boot(hold({ status: 'CONVERTED', orderId: 'o1' }), snap(), STOPPED);
+      getOrder(ctrl).flush(order());
+      await settle();
+      f.detectChanges();
+      expect(title(el)).toBe('');
+      payBtn().click();
+      expect(posts().length).toBe(1);
+    });
+
+    it('đóng bán vì quá giờ thì như trước: có đơn chờ trả vẫn là màn đóng bán, đồng hồ của đơn còn chạy', async () => {
+      const { el, boot, ctrl, settle } = setup();
+      await boot(hold({ status: 'CONVERTED', orderId: 'o1' }), snap({ salesStatus: 'CLOSED' }), { ...DETAIL, status: 'CLOSED' });
+      getOrder(ctrl).flush(order());
+      await settle();
+      expect([title(el), link(el), el.querySelector('.cb-timer') !== null]).toEqual([CLOSED, '/phim/m1?ngay=2026-12-12', true]);
+    });
+
+    it('bấm Thanh toán bị SALES_CLOSED: màn đóng bán, hỏi lại suất để link dùng được, hết giờ giữ cũng không hiện hộp chọn lại', async () => {
+      const { el, boot, fill, payBtn, ctrl, settle, f, toasts, redirect } = setup();
+      await boot();
+      fill();
+      payBtn().click();
+      refuse(ctrl);
+      await settle();
+      expect([title(el), el.querySelector('.cb-timer'), toasts()]).toEqual([CLOSED, null, []]);
+      ctrl.expectOne(`${CORE}/showtimes/s1`).flush(STOPPED);
+      await settle();
+      expect([title(el), link(el)]).toEqual([CLOSED, HOME]);
+      vi.setSystemTime(new Date('2026-12-12T11:08:00Z'));
+      await new Promise((r) => setTimeout(r, 1100));
+      await f.whenStable();
+      expect([title(el), el.querySelector('.cb-dialog'), redirect.mock.calls]).toEqual([CLOSED, null, []]);
+      ctrl.verify();
+    });
+
+    it('SALES_CLOSED mà hỏi lại suất bị lỗi: vẫn màn đóng bán, link về trang phim', async () => {
+      const { el, boot, fill, payBtn, ctrl, settle } = setup();
+      await boot();
+      fill();
+      payBtn().click();
+      refuse(ctrl);
+      await settle();
+      ctrl.expectOne(`${CORE}/showtimes/s1`).error(new ProgressEvent('error'), { status: 0 });
+      await settle();
+      expect([title(el), link(el)]).toEqual([CLOSED, '/phim/m1?ngay=2026-12-12']);
+    });
   });
 
   it('lượt giữ hết hạn', async () => {

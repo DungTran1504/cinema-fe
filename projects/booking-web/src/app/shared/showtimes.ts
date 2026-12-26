@@ -1,8 +1,16 @@
-import { Availability, ShowtimeView } from '@cinema/api-client';
-import { formatLabel, formatTime, ShowtimeGroup } from '@cinema/ui';
+import { Params } from '@angular/router';
+import { Availability, ShowtimeDetail, ShowtimeView } from '@cinema/api-client';
+import { formatLabel, formatTime, ShowtimeGroup, vnDateKey } from '@cinema/ui';
 
 export function availabilityMap(list: Availability[]): Map<string, Availability> {
   return new Map(list.map((a) => [a.showtimeId, a]));
+}
+
+/** Nơi xem suất khác: trang phim; phim ngừng chiếu (trang phim 404) hoặc chưa biết suất thì trang chủ. */
+export function otherShowtimes(d: ShowtimeDetail | undefined): { link: string[]; params: Params } {
+  if (!d) return { link: ['/'], params: {} };
+  const ngay = vnDateKey(new Date(d.startsAt));
+  return d.movie.status === 'STOPPED' ? { link: ['/'], params: { cum: d.cinemaId, ngay } } : { link: ['/phim', d.movie.id], params: { ngay } };
 }
 
 /** Chip giờ theo nhóm định dạng (thứ tự xuất hiện đầu), giờ tăng dần; quá giờ đóng bán ⇒ "Ngừng bán". */
