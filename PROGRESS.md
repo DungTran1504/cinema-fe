@@ -177,6 +177,7 @@
   - [x] Ngừng bán, hết vé, lỗi mạng (màn chọn ghế, thanh toán, vé; 390 khớp ảnh thiết kế).
     - Hết vé: tính một lần khi sơ đồ REST về (không nhảy qua lại theo realtime), chỉ khi trình duyệt không giữ ghế nào ở suất; kèm nhóm `Còn vé hôm nay` (suất khác còn ghế, chưa ngừng bán). Ngừng bán ưu tiên hơn hết vé.
     - Ngừng bán, hết vé giữ đầu trang phim + hàng chip (khác ảnh: ảnh không có đầu trang phim).
+    - Phim ngừng chiếu (26/12): xem mục "Ẩn cụm chưa mở bán; phim ngừng chiếu thì ngừng bán online" ở bước 6.
     - Lỗi mạng: `OfflineStateComponent` với nút `Thử lại` chính, dùng ở màn 3, 4, 6; lỗi khác giữ thẻ lỗi chung.
   - Khách tự hủy đơn để đổi ghế: màn 3 gặp lượt giữ có đơn chờ trả ⇒ hỏi `Tiếp tục thanh toán` hay hủy đơn (`POST /orders/{id}/cancel`, ghế về lại lượt giữ); `ORDER_NOT_PENDING` thì hỏi lại đơn một lần: đã trả ⇒ sang màn xác nhận, ngược lại coi như đã hủy; ca đua `ORDER_ALREADY_PAID` kiểm bằng route giả (không có thật vì cổng thử nghiệm đồng bộ).
 - [x] Vòng trọn màn 1–10 trên backend thật (bước 4c, 21/12, Playwright 390×844, Mây Xanh + Hải Đăng)
@@ -395,7 +396,7 @@
     - Khách thấy phim, poster và sơ đồ khớp bản vẽ cả 185 ghế (hàng, cột, loại, nhãn, ghế hỏng), mua D5 qua cổng thử nghiệm.
     - Xóa đúng ô D5 rồi lưu phòng: trang khách và quầy của suất 13:00 vẫn đúng 185 ghế cũ, D5 `đã bán`; vé D5 còn nguyên và soát hợp lệ; quầy bán tiếp E7 được. Suất 16:00 mở sau đó khớp cả 184 ghế của bản vẽ mới, D5 mới nằm lệch một cột.
     - Quầy và soát vé của cụm mới chạy bằng tài khoản chủ rạp: thu ngân, soát vé, quản lý mẫu chỉ có quyền ở Hải Đăng Nha Trang.
-  - `Vẫn ngừng chiếu` khi phim còn 2 suất đang bán: trang chủ mất phim, `/phim/:id` báo không tìm thấy; vé đã mua vẫn xem, tra cứu và soát được. Hai suất **vẫn bán**: còn ở quầy và Lịch chiếu, khách mở thẳng địa chỉ chọn ghế vẫn giữ được ghế, mua online qua API vẫn thành công.
+  - `Vẫn ngừng chiếu` khi phim còn 2 suất đang bán: trang chủ mất phim, `/phim/:id` báo không tìm thấy; vé đã mua vẫn xem, tra cứu và soát được. Hai suất còn ở quầy và Lịch chiếu; lúc đó khách mở thẳng địa chỉ vẫn mua online được, đã đổi ở mục ngay dưới vòng demo này.
   - Ca biên:
     - Quản lý cụm: không có `Thêm cụm rạp`; mở phòng của cụm khác ⇒ `Bạn không có quyền xem trang này`. Thu ngân mở `/phim`, `/cum-rap`, trình vẽ ⇒ trang không có quyền.
     - Hết phiên khi đang vẽ, cả lúc hộp hỏi rời trang đang mở: hộp hết phiên nằm trên cùng, đăng nhập lại về đúng phòng, không bị hỏi rời trang.
@@ -410,11 +411,8 @@
     4. Tự nhập số hàng × số cột thì điền sẵn ghế thường.
     5. `Suất tuần này` đếm thứ Hai tới Chủ Nhật, mọi cụm, gồm suất nháp, không gồm suất hủy.
     6. Ngừng chiếu khi còn suất đang bán: hỏi lại, không chặn, không tự hủy suất.
-  - Chốt 26/12, làm ở PR riêng ngay sau 6b (cần sửa `cinema-be`):
-    1. Ẩn cụm chưa có suất ở ô chọn cụm của trang khách (nay backend trả mọi cụm); quầy giữ nguyên.
-    2. Phim ngừng chiếu thì ngừng bán online các suất còn mở (nay khách có địa chỉ vẫn mua được); quầy vẫn bán. Cùng lúc: hỏi lại số suất ngay trước khi lưu, sửa câu chữ của hộp Ngừng chiếu.
   - Chưa kiểm: Safari, Firefox, trình đọc màn hình, vẽ bằng cảm ứng; quản lý cụm lưu thật, chủ rạp và quản lý cùng sửa một phòng (tài khoản quản lý mẫu không có quyền ở cụm thử).
-  - Dữ liệu thử còn ở Hải Đăng local (không có API xóa): 3 cụm, 7 phòng, 10 phim Ngừng chiếu, tên đều bắt đầu `Thử 6b`; hai suất 26/12 của cụm `Thử 6b Demo` đã có vé.
+  - Dữ liệu thử còn ở Hải Đăng local (không có API xóa): 3 cụm, 7 phòng, 10 phim Ngừng chiếu, tên đều bắt đầu `Thử 6b`; ba suất 26/12 của cụm `Thử 6b Demo` (13:00, 16:00, 20:00) đã có vé.
   - Minor để sau:
     - Giữ phím Enter ở ô số của hộp Đổi kích thước thì vượt qua bước `Vẫn đổi` (hoàn tác được); bấm một lần thì đúng.
     - Tên dài không có dấu cách thì tràn ở tiêu đề form phim và địa chỉ cụm. Trình vẽ báo lỗi console khi trình duyệt phát phím không có tên (mới thử bằng sự kiện giả).
@@ -429,6 +427,18 @@
     - Lưu phòng xong về `/cum-rap` thì focus về đầu trang. Ở 1024 bấm một lỗi ở hàng trên thì ghế được chọn có thể nằm ngoài màn. Trang Không có quyền không có tiêu đề `h1`/`h2`.
     - Trang đích tự chuyển hướng tiếp thì có thể bị hỏi rời trang lần hai (suy từ mã router, chưa gặp).
     - 7 spec cũ tự khai `provideRouter` nên không chạy cấu hình router mới.
+- [x] Ẩn cụm chưa mở bán; phim ngừng chiếu thì ngừng bán online (chốt và làm 26/12)
+  - Cần `cinema-be` nhánh `feat/ngung-ban-online-phim-ngung-chieu` (từ `128541f`), triển khai trước trang web. Backend cũ thì trang khách chạy như trước.
+  - Trang khách:
+    - `/public/cinemas` chỉ trả cụm đã từng mở bán. Rạp chưa có cụm nào như vậy: trang chủ bỏ ô chọn cụm, trang chủ và trang phim báo `Rạp chưa mở bán suất nào`. `?cum=` trỏ tới cụm đã ẩn thì về cụm đầu.
+    - Phim ngừng chiếu: `GET /public/showtimes/{id}` trả `CLOSED`, còn sơ đồ ghế vẫn `ON_SALE` vì quầy dùng chung. Màn chọn ghế và thanh toán theo `status` của suất nên đóng bán ngay từ lần tải đầu. `Xem suất khác` và nút về dẫn tới trang chủ (trang phim đã 404).
+    - Đang giữ ghế mà bị `SALES_CLOSED` (thêm ghế, tạo đơn): màn đóng bán, hỏi lại suất một lần để link đúng; màn thanh toán thôi đếm giờ và không mời chọn lại ghế.
+    - Có đơn chờ trả thì màn thanh toán không chặn, trả xong vẫn ra vé; màn chọn ghế vẫn có hộp `Tiếp tục thanh toán`. Đóng bán vì quá giờ thì giữ như trước: có đơn chờ trả vẫn là màn đóng bán.
+  - Quản trị, form phim:
+    - Chuyển sang Ngừng chiếu thì hỏi lại số suất đang bán ngay lúc bấm lưu (chờ tối đa 4 giây, lỗi thì theo số lúc mở form). Hộp hỏi ghi rõ khách không mua online được nữa, quầy vẫn bán.
+    - `502 SYNC_FAILED`: báo chưa lưu, giữ phần đã nhập, bấm lại được.
+  - Kiểm bằng `playwright-core` trên backend thật (Hải Đăng, 1440 và 375): mở thẳng địa chỉ; ngừng chiếu lúc khách ở màn thanh toán và lúc đang giữ ghế; đơn chờ trả vẫn ra vé; quầy vẫn bán; mở bán thêm suất sau khi mở form. Giả bằng route: 502, rạp chưa có cụm nào mở bán.
+  - Để sau: ở màn chọn ghế đã đóng bán, hộp đơn chờ trả vẫn ghi `Hủy đơn và chọn lại ghế` dù hủy xong thì không chọn lại được.
 - [ ] Bảng giá
 - [ ] Đơn hàng (+ ngăn kéo chi tiết)
 - [ ] Nhân viên (+ mời)

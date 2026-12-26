@@ -20,7 +20,7 @@ import {
   StatusBadgeComponent,
   ToastService,
 } from '@cinema/ui';
-import { catchError, from, map, Observable, of, Subscription, switchMap } from 'rxjs';
+import { catchError, from, map, Observable, of, Subscription, switchMap, timeout } from 'rxjs';
 import { loadFailure } from '../../shared/load-failure';
 import { UnsavedChanges } from '../../shared/unsaved-changes';
 import { attempt, unsure, why } from '../../shared/unsure';
@@ -45,6 +45,8 @@ import { MOVIE_STATUS } from './movies.model';
 import { checkPoster, IMAGE_SIZE, POSTER_ACCEPT } from './poster-file';
 
 const RATING_KEYS = Object.keys(RATINGS) as Rating[];
+/** Hỏi lại số suất trước khi ngừng chiếu: chờ lâu hơn thì dùng số đã biết. */
+const STATS_WAIT_MS = 4000;
 const STEPS: Record<string, number> = { ArrowRight: 1, ArrowDown: 1, ArrowLeft: -1, ArrowUp: -1 };
 
 interface PosterResult {
@@ -82,6 +84,7 @@ export class MovieFormPage {
   private readonly staff = inject(StaffApi);
   private readonly router = inject(Router);
   private readonly toast = inject(ToastService);
+  private readonly unsaved = inject(UnsavedChanges);
   private readonly size = inject(IMAGE_SIZE);
   private readonly injector = inject(Injector);
   private readonly host = inject<ElementRef<HTMLElement>>(ElementRef).nativeElement;
@@ -156,7 +159,7 @@ export class MovieFormPage {
 
   constructor() {
     const destroyRef = inject(DestroyRef);
-    inject(UnsavedChanges).track(this.dirty, destroyRef);
+    this.unsaved.track(this.dirty, destroyRef);
     destroyRef.onDestroy(() => this.leave());
     // /phim/a sang /phim/b vẫn là component này.
     effect(() => {
@@ -186,7 +189,7 @@ export class MovieFormPage {
       }),
     );
     // Không biết số suất thì không nhắc, không chặn.
-    this.loads.add(this.staff.movieStats().subscribe({ next: (list) => this.stats.set(list.find((s) => s.movieId === id)), error: () => undefined }));
+    this.loads.add(this.staff.movieStats().subscribe({ next: (list) => this.count(list), error: () => undefined }));
   }
 
   protected set<K extends FieldKey>(key: K, value: MovieDraft[K]): void {
@@ -247,13 +250,20 @@ export class MovieFormPage {
     this.failure.set(undefined);
     this.refused.set(undefined);
     if (Object.keys(validateMovie(this.draft())).length) return this.focusProblem();
-    if (this.onSale() && this.draft().status === 'STOPPED' && this.base()?.status !== 'STOPPED') this.stopping.set(true);
+    const base = this.base();
+    if (base && base.status !== 'STOPPED' && this.draft().status === 'STOPPED') void this.askStop();
     else void this.save();
   }
 
   protected stopAnyway(): void {
     this.stopping.set(false);
     void this.save();
+  }
+
+  protected stopLater(): void {
+    this.stopping.set(false);
+    // Nút Lưu bị khóa lúc hỏi số suất nên đã mất focus.
+    this.focusProblem();
   }
 
   /** Ô chưa đổi thì theo bản mới, ô đã đổi thì giữ. */
@@ -266,6 +276,28 @@ export class MovieFormPage {
     this.moved.set(undefined);
     // Nút vừa bấm sẽ biến mất.
     this.titleBox()?.nativeElement.focus();
+  }
+
+  /** Người khác có thể vừa mở bán: hỏi lại số suất rồi mới quyết định có hỏi người dùng không. */
+  private async askStop(): Promise<void> {
+    const visit = this.visit;
+    this.saving.set(true);
+    const { ok } = await attempt(this.staff.movieStats().pipe(timeout(STATS_WAIT_MS)));
+    if (visit !== this.visit) return;
+    if (ok) {
+      // Lần hỏi lúc mở form còn chưa về thì bỏ, số đó cũ hơn.
+      this.loads.unsubscribe();
+      this.count(ok);
+    }
+    const leaving = this.unsaved.asking();
+    if (!leaving && !this.onSale()) return this.save();
+    this.saving.set(false);
+    this.stopping.set(!leaving);
+  }
+
+  private count(list: MovieStats[]): void {
+    const id = this.base()?.id ?? this.id();
+    this.stats.set(list.find((s) => s.movieId === id));
   }
 
   private async save(): Promise<void> {
@@ -297,6 +329,8 @@ export class MovieFormPage {
       const { ok, error } = await attempt(base ? this.staff.updateMovie(base.id, body) : this.staff.createMovie(body));
       if (ok) return ok;
       if (visit !== this.visit) return undefined;
+      // 502 nhưng rõ kết quả: server đã bỏ lần lưu này.
+      if (error.code === 'SYNC_FAILED') return this.say('Chưa lưu được, phim vẫn giữ nguyên. Hệ thống đặt vé chưa nhận, bạn thử lại sau nhé.');
       const [lost, changed] = [unsure(error), error.code === 'MOVIE_CHANGED'];
       if (!lost && !changed) return this.refuse(error);
       this.sent.push(body);

@@ -54,7 +54,7 @@ export class StaffApi {
     return timed(this.http.post<MovieView>(`${BASE}/movies`, r), TIMEOUT_MS);
   }
 
-  /** `version` không còn là bản mới nhất ⇒ 409 MOVIE_CHANGED. */
+  /** `version` không còn là bản mới nhất ⇒ 409 MOVIE_CHANGED; booking không nhận ⇒ 502 SYNC_FAILED, phim giữ nguyên. */
   updateMovie(id: string, r: MovieInput): Observable<MovieView> {
     return timed(this.http.put<MovieView>(`${BASE}/movies/${encodeURIComponent(id)}`, r), TIMEOUT_MS);
   }

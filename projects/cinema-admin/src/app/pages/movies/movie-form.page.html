@@ -135,10 +135,10 @@
 }
 
 @if (stopping()) {
-  <cb-dialog tone="warning" icon="triangle-alert" title="Ngừng chiếu phim này?" (dismiss)="stopping.set(false)"
-    [description]="'Phim còn ' + onSale() + ' suất đang bán. Ngừng chiếu thì khách không thấy phim trên trang bán vé nữa; vé đã bán vẫn dùng được.'">
+  <cb-dialog tone="warning" icon="triangle-alert" title="Ngừng chiếu phim này?" (dismiss)="stopLater()"
+    [description]="'Phim còn ' + onSale() + ' suất đang bán. Ngừng chiếu thì khách không thấy phim và không mua online được nữa; quầy vẫn bán được, vé đã bán vẫn dùng bình thường.'">
     <ng-container cbActions>
-      <button cbButton data-autofocus (click)="stopping.set(false)">Để sau</button>
+      <button cbButton data-autofocus (click)="stopLater()">Để sau</button>
       <button cbButton variant="danger" (click)="stopAnyway()">Vẫn ngừng chiếu</button>
     </ng-container>
   </cb-dialog>
