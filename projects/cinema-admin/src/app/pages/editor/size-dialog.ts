@@ -46,7 +46,7 @@ const count = (text: string, max: number) => (/^\s*\d+\s*$/.test(text) && +text 
   template: `
     <cb-dialog icon="square-dashed" [title]="(start() ? 'Bắt đầu sơ đồ ' : 'Đổi kích thước ') + name()" [backdropDismiss]="false" (dismiss)="dismiss.emit()"
       [description]="start() ? 'Chọn một mẫu gần giống rồi sửa tiếp, hoặc tự nhập số hàng và số cột.' : 'Thêm hoặc bớt ở mép phải và mép dưới, phần còn lại giữ nguyên.'">
-      <form id="sd-form" class="sd-form" novalidate (submit)="$event.preventDefault(); enter()">
+      <div class="sd-form">
         @if (start()) {
           <div class="sd-cards" role="radiogroup" aria-label="Mẫu phòng">
             @for (c of cards; track c.id; let i = $index) {
@@ -65,11 +65,11 @@ const count = (text: string, max: number) => (/^\s*\d+\s*$/.test(text) && +text 
         }
         <div class="ad-row sd-size">
           <cb-text-field label="Số hàng" size="sm" [error]="errors().rows">
-            <input #rowsBox cbInput type="text" inputmode="numeric" maxlength="4" autocomplete="off" [attr.data-autofocus]="start() ? null : ''" [value]="rowsText()" (input)="type(rowsText, rowsBox.value)" />
+            <input #rowsBox cbInput type="text" inputmode="numeric" maxlength="4" autocomplete="off" [attr.data-autofocus]="start() ? null : ''" [value]="rowsText()" (input)="type(rowsText, rowsBox.value)" (keydown.enter)="enter()" />
           </cb-text-field>
           <span class="sd-by" aria-hidden="true">×</span>
           <cb-text-field label="Số cột" size="sm" [error]="errors().cols">
-            <input #colsBox cbInput type="text" inputmode="numeric" maxlength="4" autocomplete="off" [value]="colsText()" (input)="type(colsText, colsBox.value)" />
+            <input #colsBox cbInput type="text" inputmode="numeric" maxlength="4" autocomplete="off" [value]="colsText()" (input)="type(colsText, colsBox.value)" (keydown.enter)="enter()" />
           </cb-text-field>
           <span class="ad-cap">Tối đa {{ maxRows() }} hàng × {{ maxCols }} cột</span>
         </div>
@@ -79,7 +79,7 @@ const count = (text: string, max: number) => (/^\s*\d+\s*$/.test(text) && +text 
             <span>Bỏ {{ n }} ghế nằm ngoài khung mới?</span>
           </div>
         }
-      </form>
+      </div>
       <ng-container cbActions>
         <button cbButton variant="ghost" (click)="dismiss.emit()">Để sau</button>
         <button #main cbButton icon="check" [variant]="lost() ? 'danger' : 'primary'" [disabled]="!size()" (click)="apply()">{{ start() ? 'Tạo sơ đồ' : lost() ? 'Vẫn đổi' : 'Đổi kích thước' }}</button>

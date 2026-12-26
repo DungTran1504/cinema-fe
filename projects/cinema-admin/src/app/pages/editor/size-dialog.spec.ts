@@ -34,8 +34,9 @@ function setup(mode: 'start' | 'resize' = 'start', sketch?: Sketch) {
     input(label).dispatchEvent(new Event('input', { bubbles: true }));
     f.detectChanges();
   };
-  const enter = () => {
-    el.querySelector('form')!.dispatchEvent(new Event('submit', { cancelable: true }));
+  /** Phím thật: hai ô chữ mà không có nút submit thì trình duyệt không tự gửi biểu mẫu. */
+  const enter = (label = 'Số cột') => {
+    input(label).dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', bubbles: true, cancelable: true }));
     f.detectChanges();
   };
   const actions = () => $$<HTMLButtonElement>('.cb-dialog__actions button');
@@ -62,7 +63,7 @@ describe('SizeDialogComponent', () => {
       ]);
       expect(radios().map(text)).toEqual(['Nhỏ8 hàng × 12 ghế', 'Vừa12 hàng × 18 ghế', 'Lớn16 hàng × 24 ghế']);
       expect([checked(), input('Số hàng').value, input('Số cột').value]).toEqual([['Vừa'], '10', '14']);
-      expect(text(el.querySelector('form'))).toContain('Tối đa 26 hàng × 40 cột');
+      expect(text(el.querySelector('.sd-form'))).toContain('Tối đa 26 hàng × 40 cột');
       expect([actions().map(text), main().disabled]).toEqual([['Để sau', 'Tạo sơ đồ'], false]);
       expect(document.activeElement).toBe(radios()[1]);
     });
@@ -126,7 +127,7 @@ describe('SizeDialogComponent', () => {
       enter();
       type('Số hàng', '26');
       type('Số cột', '40');
-      enter();
+      enter('Số hàng');
       expect(h.picked.map((s) => [s.cells.length, s.cells[0].length])).toEqual([[1, 1], [26, 40]]);
     });
 
