@@ -875,7 +875,7 @@ describe('EditorPage', () => {
       ctrl.verify();
     });
 
-    it('phòng giống hệt của người khác có từ trước không bị nhận nhầm là phòng vừa thêm', async () => {
+    it('phòng trùng tên mà khác sơ đồ đã gửi thì không phải phòng vừa thêm', async () => {
       const { add, save, one, reply, after, banner, nameError } = await setup();
       await add();
       await save();
@@ -888,6 +888,20 @@ describe('EditorPage', () => {
       // sơ đồ khác bản đã gửi: không phải phòng của mình
       await reply(one('GET', roomsUrl()), [R1, R3, roomOf('Phòng 4', layout('SSS'), { id: 'x' })]);
       expect([nameError(), banner()]).toEqual(['Cụm này đã có Phòng 4', '']);
+    });
+
+    it('phòng có từ trước, người khác vừa sửa thành giống hệt bản mình gửi: không nhận nhầm là phòng vừa thêm', async () => {
+      const { add, save, one, reply, after, nameError, toasts, ctrl } = await setup();
+      await add();
+      await save();
+      await reply(one('GET', roomsUrl()), [R1, R3]);
+      const r = one('POST', roomsUrl());
+      await after(lost, r);
+      await reply(one('GET', roomsUrl()), [R1, R3]);
+      await save();
+      await reply(one('GET', roomsUrl()), [R1, stored(r.request.body, 5, { id: 'r3' })]);
+      expect([toasts(), nameError()]).toEqual([[], 'Cụm này đã có Phòng 4']);
+      ctrl.verify();
     });
 
     it('cụm trên địa chỉ không có trong danh sách của người này thì ra màn lỗi, không gọi gì', async () => {
