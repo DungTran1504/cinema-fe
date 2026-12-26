@@ -448,6 +448,37 @@ describe('SchedulePage', () => {
       ]);
     });
 
+    describe('phim đã ngừng chiếu', () => {
+      const STOPPED = MOVIES.map((m) => (m.id === B.movieId ? { ...m, status: 'STOPPED' as const } : m));
+      const SAID = 'Đã mở bán 3 suất. Khách thấy các suất này ngay trên trang bán vé, trừ 1 suất của phim đã ngừng chiếu: chỉ bán ở quầy.';
+      const opening = async () => {
+        const t = await setup();
+        await t.goto();
+        await t.serve(undefined, undefined, STOPPED);
+        await t.click('Chọn tất cả suất nháp (3)');
+        await t.click('Mở bán 3 suất');
+        return { ...t, sent: t.one(OPEN) };
+      };
+
+      it('mất phản hồi mà server đã mở hết: vẫn báo suất chỉ bán ở quầy', async () => {
+        const { sent, settle, serve, notices } = await opening();
+        lost(sent);
+        await settle();
+        await serve({ [DAY]: [SOLD, ...on(A, B, C)] }, undefined, STOPPED);
+        expect(notices()).toEqual([['success', SAID]]);
+      });
+
+      it('đổi ngày lúc đang gửi, có kết quả khi ngày kia chưa tải xong: quay lại thông báo vẫn đúng', async () => {
+        const { sent, settle, serve, click, notices } = await opening();
+        await click('Ngày sau');
+        sent.flush(['a', 'b', 'c'].map((id) => ({ id, ok: true, code: null })));
+        await settle();
+        await click('Ngày trước');
+        await serve({ [DAY]: [SOLD, ...on(A, B, C)] }, undefined, STOPPED);
+        expect(notices()).toEqual([['success', SAID]]);
+      });
+    });
+
     it('2 suất được, 1 suất chưa đặt giá: hai dải, suất lỗi vẫn chọn', async () => {
       const { boot, click, one, settle, serve, notices, chosen, press, $ } = await setup();
       await boot();

@@ -110,8 +110,8 @@ export class SeatSelection {
     if (drop.length) this.takenSig.set(new Set([...t].filter((id) => !drop.includes(id))));
   }
 
-  /** Hủy đơn chờ trả để đổi ghế; thành công thì lượt giữ ACTIVE trở lại (ghế của tôi + đồng hồ). */
-  async cancelPending(): Promise<'cancelled' | 'paid' | 'failed'> {
+  /** Hủy đơn chờ trả để đổi ghế: lượt giữ ACTIVE trở lại (ghế của tôi + đồng hồ). `rechoose` false (suất đã đóng bán): nhả ghế luôn cho quầy bán. */
+  async cancelPending(rechoose = true): Promise<'cancelled' | 'paid' | 'failed'> {
     const s = this.session;
     const p = this.pendingOrderSig();
     const h = s?.hold ?? (s ? loadHold(s.showtimeId) : null);
@@ -119,7 +119,7 @@ export class SeatSelection {
     this.cancellingSig.set(true);
     try {
       await firstValueFrom(this.api.cancelOrder(p.orderId, h.holdToken));
-      if (s === this.session) this.toast.show({ tone: 'success', message: `Đã hủy đơn ${p.code}. Bạn chọn lại ghế nhé.` });
+      if (s === this.session) this.toast.show({ tone: 'success', message: `Đã hủy đơn ${p.code}.${rechoose ? ' Bạn chọn lại ghế nhé.' : ''}` });
     } catch (e) {
       const err = toApiError(e);
       if (err.code === 'ORDER_ALREADY_PAID') return 'paid';
@@ -134,6 +134,10 @@ export class SeatSelection {
     }
     if (s !== this.session) return 'cancelled';
     this.pendingOrderSig.set(undefined);
+    if (!rechoose) {
+      await this.drop();
+      return 'cancelled';
+    }
     // Bỏ lượt giữ cũ trong phiên: nếu restore thấy nó đã hết hạn thì ghế bấm đầu tiên phải tạo lượt mới.
     s.hold = undefined;
     s.held = new Set();

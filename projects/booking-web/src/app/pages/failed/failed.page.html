@@ -40,7 +40,15 @@
               <span class="fl-badge-icon" [class.fx-muted]="t.muted" [class.fx-danger]="!t.muted"><svg cbIcon [name]="t.icon" [size]="30"></svg></span>
               <h1 class="fl-h2 fx-title">{{ t.title }}</h1>
               <p class="fl-p">{{ t.description }}</p>
-              @if (held(); as until) {
+              @if (closed(); as other) {
+                <div class="fx-lost">
+                  <span class="fx-lost-icon"><svg cbIcon name="lock" [size]="18"></svg></span>
+                  <span>Suất này đã ngừng bán vé online nên không thanh toán lại được. Bạn chọn suất khác, hoặc hỏi quầy của rạp nếu còn ghế.</span>
+                </div>
+                <div class="fx-actions">
+                  <a cbButton variant="primary" size="lg" [block]="true" [routerLink]="other.link" [queryParams]="other.params">Xem suất khác</a>
+                </div>
+              } @else if (held(); as until) {
                 <div class="fx-held">
                   <cb-hold-timer [expiresAt]="until" (expire)="onExpire()" />
                   <span class="fx-small">Ghế <strong>{{ seatText() }}</strong> vẫn được giữ cho bạn.</span>

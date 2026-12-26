@@ -18,6 +18,8 @@ const order = (extra: Partial<OrderView> = {}): OrderView => ({
   ...extra,
 });
 const hold = (extra: Partial<HoldResult> = {}): HoldResult => ({ holdId: 'h1', holdToken: null, expiresAt: '2026-12-12T11:06:10Z', seatIds: ['f7', 'f8'], status: 'ACTIVE', ...extra });
+const SHOWTIME = '/api/v1/core/public/showtimes/s1';
+const SHOW = { id: 's1', status: 'ON_SALE', cinemaId: 'c1', startsAt: '2026-12-12T12:30:00Z', movie: { id: 'm1', status: 'NOW_SHOWING' } };
 const wait = (ms = 0) => new Promise((r) => setTimeout(r, ms));
 const norm = (s: string | null) => (s ?? '').replace(/[ \t\r\n]+/g, ' ');
 
@@ -45,11 +47,13 @@ describe('FailedPage', () => {
     const getOrder = (id = 'o1') => ctrl.expectOne((r) => r.method === 'GET' && r.url === `${B}/orders/${id}`);
     const getHold = () => ctrl.expectOne((r) => r.method === 'GET' && r.url === `${B}/holds/h1`);
     /** Tải đơn rồi lượt giữ. */
-    const boot = async (o: OrderView = order(), h: HoldResult = hold()) => {
+    const boot = async (o: OrderView = order(), h: HoldResult = hold(), show: object | null = SHOW) => {
       await settle();
       getOrder().flush(o);
       await settle();
       getHold().flush(h);
+      await settle();
+      ctrl.match((r) => r.url === SHOWTIME).forEach((r) => (show ? r.flush(show) : r.flush({ code: 'NOT_FOUND' }, { status: 404, statusText: 'x' })));
       await settle();
     };
     const link = (text: string) => [...el.querySelectorAll('a')].find((a) => a.textContent!.trim() === text);
@@ -106,6 +110,32 @@ describe('FailedPage', () => {
     expect(link('Về trang chủ rạp')!.getAttribute('href')).toBe('/?cum=c1');
     expect(link('Thử thanh toán lại')).toBeUndefined();
     expect(loadHold('s1')).toBeNull();
+  });
+
+  it.each([
+    ['phim ngừng chiếu, ghế còn giữ', hold(), { ...SHOW, status: 'CLOSED', movie: { id: 'm1', status: 'STOPPED' } }, '/?cum=c1&ngay=2026-12-12'],
+    ['đã đóng bán, hết giờ giữ ghế', hold({ status: 'EXPIRED' }), { ...SHOW, status: 'CLOSED' }, '/phim/m1?ngay=2026-12-12'],
+    ['suất không còn', hold({ status: 'EXPIRED' }), null, '/?cum=c1&ngay=2026-12-12'],
+  ])('%s: không mời trả lại hay chọn lại ghế, chỉ sang suất khác', async (_, h, show, href) => {
+    const { el, boot, link } = setup();
+    await boot(order(), h, show);
+    const said = norm(el.textContent);
+    expect(said).toContain('Suất này đã ngừng bán vé online nên không thanh toán lại được. Bạn chọn suất khác, hoặc hỏi quầy của rạp nếu còn ghế.');
+    expect([said.includes('vẫn được giữ cho bạn'), said.includes('Đã hết thời gian giữ ghế')]).toEqual([false, false]);
+    expect(['Thử thanh toán lại', 'Đổi ghế', 'Chọn lại ghế'].map(link)).toEqual([undefined, undefined, undefined]);
+    expect([link('Xem suất khác')?.getAttribute('href'), el.querySelector('.cb-timer')]).toEqual([href, null]);
+  });
+
+  it('hỏi suất bị lỗi mạng thì vẫn cho trả lại', async () => {
+    const { settle, getOrder, getHold, ctrl, link } = setup();
+    await settle();
+    getOrder().flush(order());
+    await settle();
+    getHold().flush(hold());
+    await settle();
+    ctrl.expectOne(SHOWTIME).error(new ProgressEvent('error'), { status: 0 });
+    await settle();
+    expect(link('Thử thanh toán lại')).toBeTruthy();
   });
 
   it('đơn hết hạn thanh toán', async () => {

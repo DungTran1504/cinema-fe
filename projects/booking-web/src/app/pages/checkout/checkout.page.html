@@ -101,7 +101,7 @@
         </div>
       }
       @case ('closed') {
-        <div class="fl-card co-state">
+        <div class="fl-card co-state" [attr.role]="salesClosed() ? 'alert' : null">
           <cb-empty-state icon="lock" title="Suất này đã ngừng bán vé online" [description]="closedDesc()">
             <a cbButton cbActions variant="primary" size="lg" [routerLink]="other().link" [queryParams]="other().params">Xem suất khác</a>
           </cb-empty-state>

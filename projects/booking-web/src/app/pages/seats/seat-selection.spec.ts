@@ -589,6 +589,21 @@ describe('SeatSelection — đơn chờ trả của lượt giữ', () => {
     expect(messages()).toContain('Đã hủy đơn MX-7K3Q9P. Bạn chọn lại ghế nhé.');
   });
 
+  it('hủy đơn ở suất đã đóng bán: nhả ghế luôn, không mời chọn lại', async () => {
+    const { sel, ctrl, messages } = await pendingSetup();
+    const p = sel.cancelPending(false);
+    await settle();
+    ctrl.expectOne(`${B}/orders/o1/cancel`).flush(order('CANCELLED'));
+    await settle();
+    ctrl.expectNone((r) => r.method === 'GET' && r.url === `${B}/holds/h1`);
+    const d = ctrl.expectOne((r) => r.method === 'DELETE' && r.url === `${B}/holds/h1`);
+    expect(d.request.headers.get('X-Hold-Token')).toBe('t1');
+    d.flush(null);
+    expect(await p).toBe('cancelled');
+    expect([sel.pendingOrder(), sel.mine().size, sel.expiresAt(), loadHold('s1')]).toEqual([undefined, 0, undefined, null]);
+    expect(messages()).toEqual(['Đã hủy đơn MX-7K3Q9P.']);
+  });
+
   it('hủy đúng lúc đã trả', async () => {
     const { sel, ctrl } = await pendingSetup();
     const p = sel.cancelPending();

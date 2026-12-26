@@ -230,6 +230,8 @@ export class SchedulePage {
   protected async openSales(sent = this.chosen()): Promise<void> {
     const key = this.key();
     if (this.work().sending || this.offline() || !sent.length) return;
+    // Đọc trước khi chờ: đổi ngày thì dữ liệu trang bị xóa.
+    const movies = this.movies();
     this.patch(key, { sending: 'open', notices: [] });
     let notices: Notice[];
     try {
@@ -237,14 +239,14 @@ export class SchedulePage {
       const opened = new Set(results.filter((r) => r.ok).map((r) => r.id));
       this.selected.update((ids) => new Set([...ids].filter((id) => !opened.has(id))));
       await this.refresh(key);
-      notices = openNotices(sent, results, this.movies());
+      notices = openNotices(sent, results, movies);
     } catch (err) {
       const e = toApiError(err);
       const fresh = await this.refresh(key);
       const live = new Set(fresh?.day.filter(isOpened).map((s) => s.id));
       const results = sent.map((s) => ({ id: s.id, ok: live.has(s.id), code: e.code }));
       // 401: đã có hộp thoại hết phiên.
-      notices = e.status === 401 ? [] : openNotices(sent, results, this.movies(), unsure(e));
+      notices = e.status === 401 ? [] : openNotices(sent, results, movies, unsure(e));
     }
     this.patch(key, { sending: undefined, notices });
   }

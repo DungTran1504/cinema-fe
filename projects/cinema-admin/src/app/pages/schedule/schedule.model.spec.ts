@@ -145,6 +145,9 @@ describe('schedule.model', () => {
     expect(said([a, b, c], movies(b))).toEqual([
       'Đã mở bán 3 suất. Khách thấy các suất này ngay trên trang bán vé, trừ 1 suất của phim đã ngừng chiếu: chỉ bán ở quầy.',
     ]);
+    // suất mở lỗi không tính vào phần chỉ bán ở quầy
+    const partly = [ok[0], { id: 'b', ok: false, code: 'SYNC_FAILED' }, ok[2]];
+    expect(openNotices([a, b, c], partly, movies(b))[0].text).toBe('Đã mở bán 2 suất. Khách thấy các suất này ngay trên trang bán vé.');
     expect(said([a, b], movies(a, b))).toEqual(['Đã mở bán 2 suất. Phim đã ngừng chiếu nên chỉ bán ở quầy, khách không thấy trên trang bán vé.']);
     expect(savedNotice({ show: a, opened: true, openError: null }, movies(a)).text).toBe(
       'Đã mở bán 1 suất. Phim đã ngừng chiếu nên chỉ bán ở quầy, khách không thấy trên trang bán vé.',

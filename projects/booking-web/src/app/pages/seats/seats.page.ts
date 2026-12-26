@@ -157,6 +157,7 @@ export class SeatsPage {
   });
 
   protected readonly closed = computed(() => this.view().kind === 'closed');
+  protected readonly pendingShown = computed(() => (this.view().kind === 'loading' ? undefined : this.selection.pendingOrder()));
 
   protected readonly rating = computed(() => toRating(this.detail()?.movie.ageRating));
   private readonly fmt = computed(() => {
@@ -340,7 +341,7 @@ export class SeatsPage {
 
   protected async cancelPending(): Promise<void> {
     const orderId = this.selection.pendingOrder()?.orderId;
-    if ((await this.selection.cancelPending()) === 'paid' && orderId) void this.router.navigate(['/don', orderId, 'xac-nhan']);
+    if ((await this.selection.cancelPending(!this.closed())) === 'paid' && orderId) void this.router.navigate(['/don', orderId, 'xac-nhan']);
   }
 
   protected next(): void {

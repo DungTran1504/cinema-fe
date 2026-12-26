@@ -438,7 +438,7 @@
     - Chuyển sang Ngừng chiếu thì hỏi lại số suất đang bán ngay lúc bấm lưu (chờ tối đa 4 giây, lỗi thì theo số lúc mở form). Hộp hỏi ghi rõ khách không mua online được nữa, quầy vẫn bán.
     - `502 SYNC_FAILED`: báo chưa lưu, giữ phần đã nhập, bấm lại được.
   - Kiểm bằng `playwright-core` trên backend thật (Hải Đăng, 1440 và 375): mở thẳng địa chỉ; ngừng chiếu lúc khách ở màn thanh toán và lúc đang giữ ghế; đơn chờ trả vẫn ra vé; quầy vẫn bán; mở bán thêm suất sau khi mở form. Giả bằng route: 502, rạp chưa có cụm nào mở bán.
-    - Ở màn chọn ghế đã đóng bán, hộp đơn chờ trả nói rõ hủy đơn thì không chọn lại ghế được, nút chỉ ghi `Hủy đơn`. Màn Không giữ được ghế không mời chọn lại ghế của suất đã đóng bán.
+    - Ở màn chọn ghế đã đóng bán, hộp đơn chờ trả nói rõ hủy đơn thì không chọn lại ghế được, nút chỉ ghi `Hủy đơn` và nhả ghế luôn. Màn Không giữ được ghế và màn Thanh toán thất bại không mời trả lại hay chọn lại ghế của suất đã đóng bán.
     - Lịch chiếu: mở bán suất của phim đã ngừng chiếu thì báo suất đó chỉ bán ở quầy.
 - [ ] Bảng giá
 - [ ] Đơn hàng (+ ngăn kéo chi tiết)

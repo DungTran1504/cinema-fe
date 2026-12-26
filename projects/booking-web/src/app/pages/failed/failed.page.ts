@@ -1,22 +1,28 @@
 import { ChangeDetectionStrategy, Component, computed, effect, HostListener, inject, input, signal, untracked } from '@angular/core';
-import { Router, RouterLink } from '@angular/router';
-import { BookingApi, OrderView, ServerClock, toApiError } from '@cinema/api-client';
+import { Params, Router, RouterLink } from '@angular/router';
+import { BookingApi, CatalogApi, OrderView, ServerClock, toApiError } from '@cinema/api-client';
 import { HoldTimerComponent } from '@cinema/seat-map';
-import { ActionsSlotDirective, ButtonComponent, CinemaLogoComponent, EmptyStateComponent, ErrorStateComponent, formatTime, formatVND, IconDirective, SkeletonComponent } from '@cinema/ui';
+import { ActionsSlotDirective, ButtonComponent, CinemaLogoComponent, EmptyStateComponent, ErrorStateComponent, formatTime, formatVND, IconDirective, SkeletonComponent, vnDateKey } from '@cinema/ui';
 import { firstValueFrom } from 'rxjs';
 import { TenantStore } from '../../core/tenant.store';
 import { OfflineStateComponent } from '../../shared/offline-state';
 import { NO_ACCESS, orderLink, orderStep } from '../../shared/order-step';
 import { latestOrderId, loadOrder, saveOrder } from '../../shared/order.store';
+import { otherShowtimes } from '../../shared/showtimes';
 import { clearHoldOf, loadHold, saveHold, StoredHold } from '../seats/hold.store';
 import { FAIL_TEXT, failReason } from './failed.model';
+
+interface OtherShowtimes {
+  link: string[];
+  params: Params;
+}
 
 type View =
   | { kind: 'loading' }
   | { kind: 'noaccess' }
   | { kind: 'error'; offline: boolean }
-  /** heldUntil: hạn giữ ghế (giờ máy) khi lượt giữ còn ACTIVE, null khi đã hết/nhả. */
-  | { kind: 'ready'; order: OrderView; heldUntil: number | null };
+  /** heldUntil: hạn giữ ghế (giờ máy) khi lượt giữ còn ACTIVE, null khi đã hết/nhả. closed: suất đã đóng bán, kèm nơi xem suất khác. */
+  | { kind: 'ready'; order: OrderView; heldUntil: number | null; closed?: OtherShowtimes };
 
 /** Màn 7 — Thanh toán thất bại / đã hủy: còn giữ ghế thì thử lại qua màn 4, hết giờ thì chọn lại ghế. */
 @Component({
@@ -42,6 +48,7 @@ export class FailedPage {
   readonly id = input.required<string>();
 
   private readonly booking = inject(BookingApi);
+  private readonly catalog = inject(CatalogApi);
   private readonly clock = inject(ServerClock);
   private readonly router = inject(Router);
   protected readonly tenant = inject(TenantStore).tenant;
@@ -57,6 +64,10 @@ export class FailedPage {
   protected readonly held = computed(() => {
     const v = this.view();
     return v.kind === 'ready' ? v.heldUntil : null;
+  });
+  protected readonly closed = computed(() => {
+    const v = this.view();
+    return v.kind === 'ready' ? v.closed : undefined;
   });
   protected readonly text = computed(() => {
     const o = this.order();
@@ -116,11 +127,23 @@ export class FailedPage {
       }
       const heldUntil = await this.resolveHold(o, stored.holdId, stored.holdToken, stored.startsAt);
       if (my !== this.seq || heldUntil === undefined) return;
-      this.view.set({ kind: 'ready', order: o, heldUntil });
+      const closed = await this.closedTo(o);
+      if (my === this.seq) this.view.set({ kind: 'ready', order: o, heldUntil, closed });
     } catch (e) {
       if (my !== this.seq) return;
       const err = toApiError(e);
       this.view.set(err.status === 403 || err.status === 404 ? { kind: 'noaccess' } : { kind: 'error', offline: err.code === 'NETWORK' });
+    }
+  }
+
+  /** Suất đã đóng bán hoặc không còn: nơi xem suất khác. Hỏi lỗi thì coi như còn bán, màn sau sẽ báo. */
+  private async closedTo(o: OrderView): Promise<OtherShowtimes | undefined> {
+    try {
+      const d = await firstValueFrom(this.catalog.showtime(o.showtime.id));
+      return d.status === 'CLOSED' ? otherShowtimes(d) : undefined;
+    } catch (e) {
+      const { status } = toApiError(e);
+      return status === 404 || status === 400 ? { link: ['/'], params: { cum: o.cinemaId, ngay: vnDateKey(new Date(o.showtime.startsAt)) } } : undefined;
     }
   }
 

@@ -759,6 +759,36 @@ describe('SeatsPage', () => {
       expect(nav).toHaveBeenCalledWith(['/suat', 's1', 'thanh-toan']);
     });
 
+    it.each([
+      ['còn bán: giữ lại ghế để chọn tiếp', detail(), 'Hủy đơn và chọn lại ghế', true],
+      ['đã đóng bán: nhả ghế luôn', detail('s1', { status: 'CLOSED' }), 'Hủy đơn', false],
+    ])('hủy đơn, suất %s', async (_, d, label, rechoose) => {
+      const { el, selection } = await pendingBoot(d);
+      const cancel = vi.spyOn(selection(), 'cancelPending').mockResolvedValue('cancelled');
+      btn(el, label).click();
+      expect(cancel.mock.calls).toEqual([[rechoose]]);
+    });
+
+    it('suất chưa về thì chưa hiện hộp: chữ trong hộp tùy suất còn bán không', async () => {
+      saveHold('s1', { holdId: 'h1', holdToken: 't1', expiresAt: '2026-12-12T12:40:00Z' });
+      const { el, ctrl, settle, selection } = setup();
+      await settle();
+      ctrl.expectOne(`${B}/showtimes/s1/seats`).flush(snap());
+      await settle();
+      ctrl
+        .expectOne((r) => r.method === 'GET' && r.url === `${B}/holds/h1`)
+        .flush({ holdId: 'h1', holdToken: null, expiresAt: '2026-12-12T12:40:00Z', seatIds: ['f7'], status: 'CONVERTED', orderId: 'o1' });
+      await settle();
+      ctrl.expectOne((r) => r.method === 'GET' && r.url === `${B}/orders/o1`).flush({
+        id: 'o1', code: 'MX-7K3Q9P', status: 'PENDING_PAYMENT', seats: [{ seatId: 'f7', label: 'F7', price: 75000, type: null }], showtime: { startsAt: '2026-12-12T12:30:00Z' },
+      });
+      await settle();
+      expect([!!selection().pendingOrder(), el.querySelector('.cb-dialog')]).toEqual([true, null]);
+      ctrl.expectOne(`${CORE}/showtimes/s1`).flush(detail('s1', { status: 'CLOSED' }));
+      await settle();
+      expect(btn(el, 'Hủy đơn')).toBeTruthy();
+    });
+
     it('đã trả thì sang xác nhận', async () => {
       const { el, nav, selection } = await pendingBoot();
       vi.spyOn(selection(), 'cancelPending').mockResolvedValue('paid');

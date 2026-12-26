@@ -146,7 +146,8 @@
   <button cbButton cbActions variant="primary" (click)="selection.reset()">Chọn lại</button>
 </cb-dialog>
 
-@if (selection.pendingOrder(); as po) {
+<!-- Chờ biết suất còn bán không: chữ trong hộp tùy vào đó. -->
+@if (pendingShown(); as po) {
   <cb-dialog [open]="true" tone="warning" [dismissible]="false" title="Bạn đang có đơn chờ thanh toán" [description]="pendingText(po)">
     <button cbButton cbActions variant="primary" (click)="next()">Tiếp tục thanh toán</button>
     <button cbButton cbActions variant="secondary" [loading]="selection.cancelling()" (click)="cancelPending()">{{ closed() ? 'Hủy đơn' : 'Hủy đơn và chọn lại ghế' }}</button>

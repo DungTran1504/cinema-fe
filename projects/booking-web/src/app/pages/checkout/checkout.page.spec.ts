@@ -465,6 +465,30 @@ describe('CheckoutPage', () => {
       ctrl.verify();
     });
 
+    it('có đơn chờ trả mà đơn hết giờ ngay trên màn: đóng bán, không mời chọn lại ghế', async () => {
+      const { el, boot, ctrl, settle, f } = setup();
+      await boot(hold({ status: 'CONVERTED', orderId: 'o1' }), snap(), STOPPED);
+      getOrder(ctrl).flush(order());
+      await settle();
+      expect(title(el)).toBe('');
+      vi.setSystemTime(new Date('2026-12-12T11:30:00Z'));
+      await new Promise((r) => setTimeout(r, 1100));
+      await f.whenStable();
+      expect([title(el), el.querySelector('.cb-dialog'), el.querySelector('.cb-timer')]).toEqual([CLOSED, null, null]);
+    });
+
+    it('đơn đã hủy ở tab khác rồi bấm Thanh toán: SALES_CLOSED nghĩa là hết đơn chờ, thôi đếm giờ', async () => {
+      const { el, boot, ctrl, settle, f, payBtn } = setup();
+      await boot(hold({ status: 'CONVERTED', orderId: 'o1' }), snap(), STOPPED);
+      getOrder(ctrl).flush(order());
+      await settle();
+      f.detectChanges();
+      payBtn().click();
+      refuse(ctrl);
+      await settle();
+      expect([title(el), el.querySelector('.cb-timer'), el.querySelector('.co-state')!.getAttribute('role')]).toEqual([CLOSED, null, 'alert']);
+    });
+
     it('SALES_CLOSED mà hỏi lại suất bị lỗi: vẫn màn đóng bán, link về trang phim', async () => {
       const { el, boot, fill, payBtn, ctrl, settle } = setup();
       await boot();

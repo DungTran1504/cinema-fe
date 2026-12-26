@@ -98,7 +98,8 @@ export class CheckoutPage {
   private readonly serverErrors = signal<CustomerErrors>({});
   protected readonly busy = signal(false);
   protected readonly expired = signal(false);
-  private readonly salesClosed = signal(false);
+  /** Bấm Thanh toán thì server báo đã đóng bán. */
+  protected readonly salesClosed = signal(false);
   /** Đơn đã tạo: server giữ thông tin người nhận như lần đầu nên khoá ô. */
   protected readonly locked = signal(false);
   /** Đang chuyển sang màn của đơn đã xong: giữ khung xương, không vẽ form trống. */
@@ -221,6 +222,8 @@ export class CheckoutPage {
   }
 
   protected onExpire(): void {
+    // Suất đã đóng bán: đơn chờ hết giờ là hết, không mời chọn lại ghế.
+    if (this.detail()?.status === 'CLOSED') this.locked.set(false);
     this.expired.set(true);
   }
 
@@ -311,6 +314,8 @@ export class CheckoutPage {
     }
     if (e.code === 'SALES_CLOSED') {
       this.salesClosed.set(true);
+      // Server chỉ báo mã này khi không còn đơn chờ trả.
+      this.locked.set(false);
       void this.refreshDetail();
       return;
     }
