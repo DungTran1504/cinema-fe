@@ -410,14 +410,17 @@
     4. Tự nhập số hàng × số cột thì điền sẵn ghế thường.
     5. `Suất tuần này` đếm thứ Hai tới Chủ Nhật, mọi cụm, gồm suất nháp, không gồm suất hủy.
     6. Ngừng chiếu khi còn suất đang bán: hỏi lại, không chặn, không tự hủy suất.
-  - Cần người dùng quyết:
-    1. Cụm vừa thêm hiện ngay trong ô chọn cụm của trang khách và quầy dù chưa có phòng hay suất (backend trả mọi cụm).
-    2. Phim đã ngừng chiếu mà suất đang mở thì khách có địa chỉ vẫn mua online được. Giữ như vậy, hay ngừng bán online các suất đó.
+  - Chốt 26/12, làm ở PR riêng ngay sau 6b (cần sửa `cinema-be`):
+    1. Ẩn cụm chưa có suất ở ô chọn cụm của trang khách (nay backend trả mọi cụm); quầy giữ nguyên.
+    2. Phim ngừng chiếu thì ngừng bán online các suất còn mở (nay khách có địa chỉ vẫn mua được); quầy vẫn bán. Cùng lúc: hỏi lại số suất ngay trước khi lưu, sửa câu chữ của hộp Ngừng chiếu.
   - Chưa kiểm: Safari, Firefox, trình đọc màn hình, vẽ bằng cảm ứng; quản lý cụm lưu thật, chủ rạp và quản lý cùng sửa một phòng (tài khoản quản lý mẫu không có quyền ở cụm thử).
   - Dữ liệu thử còn ở Hải Đăng local (không có API xóa): 3 cụm, 7 phòng, 10 phim Ngừng chiếu, tên đều bắt đầu `Thử 6b`; hai suất 26/12 của cụm `Thử 6b Demo` đã có vé.
   - Minor để sau:
+    - Giữ phím Enter ở ô số của hộp Đổi kích thước thì vượt qua bước `Vẫn đổi` (hoàn tác được); bấm một lần thì đúng.
+    - Tên dài không có dấu cách thì tràn ở tiêu đề form phim và địa chỉ cụm. Trình vẽ báo lỗi console khi trình duyệt phát phím không có tên (mới thử bằng sự kiện giả).
+    - Hộp hết phiên ghi "trang đang xem được giữ nguyên" dù trang có thay đổi chưa lưu thì mất.
     - Hết phiên khi đang vẽ thì đăng nhập lại mất bản vẽ. Giữ được nếu đăng nhập ở tab khác (bật Ghi nhớ) rồi mới bấm `Đăng nhập lại`.
-    - Thêm phim, thêm cụm mất phản hồi, bấm lưu lại khi server vẫn chưa ghi xong lần đầu thì vẫn có thể ra hai bản; chặn hẳn cần khóa chống trùng ở `cinema-be`.
+    - Thêm phim, thêm cụm, thêm phòng mất phản hồi, bấm lưu lại khi server vẫn chưa ghi xong lần đầu thì vẫn có thể ra hai bản; chặn hẳn cần khóa chống trùng ở `cinema-be`.
     - Ảnh tải lên rồi bỏ không dùng vẫn nằm trong bảng media.
     - Rời `/phim` rồi quay lại thì bộ lọc về mặc định. Câu báo 403 ở Phim ghi "của cụm này" dù phim là của cả rạp.
     - Quản lý mở địa chỉ thêm phòng ở cụm khác thì báo `Không tìm thấy cụm rạp`, không phải không có quyền. Trang không có quyền trong trình vẽ chỉ có nút `Thử lại`.

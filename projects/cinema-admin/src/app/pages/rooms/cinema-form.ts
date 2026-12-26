@@ -128,6 +128,7 @@ export class CinemaFormComponent {
     if (!target) {
       // Lần trước có thể đã tạo xong, hoặc người khác vừa thêm cụm cùng tên: xem danh sách mới rồi mới gửi.
       const list = await this.look();
+      if (this.gone) return undefined;
       if (list instanceof ApiError) return this.fail(list, this.lost().names.length > 0);
       if (!this.lost().names.length) this.lost.set({ known: new Set(list.map((c) => c.id)), names: [] });
       target = this.findOwn(list);
@@ -138,6 +139,7 @@ export class CinemaFormComponent {
       return await firstValueFrom(target ? this.staff.updateCinema(target.id, body) : this.staff.createCinema(body));
     } catch (err) {
       const e = toApiError(err);
+      if (this.gone) return undefined;
       if (!unsure(e)) return this.fail(e);
       if (!target) this.lost.update(({ known, names }) => ({ known, names: [...names, body.name] }));
       const list = await this.look();

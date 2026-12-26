@@ -96,6 +96,8 @@ export class EditorPage {
   protected readonly custom = computed(() => !!this.original()?.custom);
   private readonly dirty = computed(() => {
     if (this.view() !== 'editor' || this.starting()) return false;
+    // Hoàn tác về đầu cũng chưa xong: server có thể đang giữ bản vừa gửi.
+    if (this.saver()?.unclear()) return true;
     const before = this.original();
     return !before || !sameRoom(before.body, this.body());
   });
@@ -292,6 +294,7 @@ export class EditorPage {
 
   private leave(): void {
     this.loads.unsubscribe();
+    this.saver()?.stop();
     this.saver.set(undefined);
   }
 

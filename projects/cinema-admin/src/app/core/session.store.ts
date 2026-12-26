@@ -112,7 +112,8 @@ export class SessionStore implements AuthSession {
     if (!stale()) {
       if (sent) this.drop(sent);
       this.access = null;
-      this.stateSig.set('expired');
+      // Người dùng đã tự đăng xuất, trang cũ còn gọi API: không phải hết phiên.
+      if (this.stateSig() !== 'out') this.stateSig.set('expired');
     }
     throw expiredError();
   }

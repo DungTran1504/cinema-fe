@@ -748,6 +748,43 @@ describe('MovieFormPage', () => {
       expect([text($('h1')), control('Tên phim').value]).toEqual(['Mùa Hè Ở Phố Cũ', 'Mùa Hè Ở Phố Cũ']);
     });
 
+    it('rời trang khi chưa gửi thì không thêm phim', async () => {
+      const { go, type, save, one, reply, unsaved, settle, router, ctrl, toasts } = await setup();
+      await go('/phim/moi');
+      await type('Tên phim', 'Thử 6b');
+      await type('Thời lượng', '90');
+      await save();
+      const list = one('GET', LIST);
+      await go('/phim');
+      unsaved.answer(true);
+      await settle();
+      await reply(list, [OTHER]);
+      ctrl.verify();
+      expect([router.url, toasts()]).toEqual(['/phim', []]);
+    });
+
+    it('chưa rõ đã lưu mà sửa về như cũ thì vẫn hỏi khi rời', async () => {
+      const { edit, type, save, one, after, unsaved, reply, router } = await setup();
+      await edit();
+      await type('Đạo diễn', 'An');
+      await save();
+      const first = one('PUT', `${LIST}/m5`);
+      await after(lost, first);
+      await after(lost, one('GET', LIST));
+      await type('Đạo diễn', 'Phan Quốc Bảo');
+      void unsaved.confirm();
+      expect(unsaved.asking()).toBe(true);
+      unsaved.answer(false);
+      // Server đã ghi bản trước: gửi lại bản gốc theo version mới.
+      await save();
+      await after(changed, one('PUT', `${LIST}/m5`));
+      await reply(one('GET', LIST), [OTHER, stored('m5', first.request.body, 3)]);
+      const r = one('PUT', `${LIST}/m5`);
+      expect([r.request.body.version, r.request.body.director]).toEqual([3, 'Phan Quốc Bảo']);
+      await reply(r, stored('m5', r.request.body, 4));
+      expect([router.url, unsaved.asking()]).toEqual(['/phim', false]);
+    });
+
     it('rời trang lúc đang lưu: không gửi thêm, không kéo về danh sách', async () => {
       const { edit, type, save, go, unsaved, settle, one, after, reply, router, ctrl, control, banner } = await setup();
       await edit();

@@ -93,6 +93,8 @@ export class MovieFormPage {
   private upload = Subscription.EMPTY;
   /** Các bản đã gửi mà chưa rõ kết quả: lần trước có thể ghi xong muộn. */
   private sent: MovieInput[] = [];
+  /** Bản vừa gửi có thể đã nằm trên server mà màn chưa biết. */
+  private readonly unclear = signal(false);
   /** Phim có trước lần gửi đầu, để nhận ra phim do chính form này thêm. */
   private known?: ReadonlySet<string>;
 
@@ -106,7 +108,7 @@ export class MovieFormPage {
   protected readonly draft = signal<MovieDraft>(toDraft());
   protected readonly saving = signal(false);
   protected readonly uploading = signal(false);
-  private readonly dirty = computed(() => this.uploading() || !sameDraft(this.draft(), toDraft(this.base())));
+  private readonly dirty = computed(() => this.uploading() || this.unclear() || !sameDraft(this.draft(), toDraft(this.base())));
 
   /** Rời ô hoặc bấm lưu rồi mới báo ô đó sai. */
   private readonly touched = signal<ReadonlySet<FieldKey>>(new Set());
@@ -260,7 +262,7 @@ export class MovieFormPage {
     if (!now) return;
     this.draft.update((d) => mergeDraft(d, toDraft(this.base()), toDraft(now)));
     this.base.set(now);
-    this.sent = [];
+    this.forget();
     this.moved.set(undefined);
     // Nút vừa bấm sẽ biến mất.
     this.titleBox()?.nativeElement.focus();
@@ -298,14 +300,18 @@ export class MovieFormPage {
       const [lost, changed] = [unsure(error), error.code === 'MOVIE_CHANGED'];
       if (!lost && !changed) return this.refuse(error);
       this.sent.push(body);
+      if (lost) this.unclear.set(true);
       const { ok: list } = await attempt(this.staff.movies());
       if (visit !== this.visit) return undefined;
       if (!list) return changed ? this.say('Phim này vừa được người khác sửa nhưng chưa tải được bản mới. Bạn bấm lưu lại nhé.') : this.fail(error, true);
       const own = this.takeOwn(list);
       if (own && sameMovie(own, this.body())) return own;
       const theirs = !own && list.find((m) => m.id === base?.id);
-      if (theirs) this.moved.set(theirs);
-      if (theirs) return undefined;
+      if (theirs) {
+        this.moved.set(theirs);
+        this.unclear.set(false);
+        return undefined;
+      }
       // 409 chỉ vì một bản cũ của chính mình: đã có version mới, gửi tiếp một lần.
       if (lost || !again) return this.fail(error);
     }
@@ -323,9 +329,14 @@ export class MovieFormPage {
     const own = list.find((m) => (base ? m.id === base.id : !this.known?.has(m.id)) && mine.some((b) => sameMovie(m, b)));
     if (own && own.version !== base?.version) {
       this.base.set(own);
-      this.sent = [];
+      this.forget();
     }
     return own;
+  }
+
+  private forget(): void {
+    this.sent = [];
+    this.unclear.set(false);
   }
 
   private refuse(e: ApiError): undefined {
@@ -370,7 +381,7 @@ export class MovieFormPage {
     for (const s of [this.refused, this.failure, this.moved]) s.set(undefined);
     this.saving.set(false);
     this.stopping.set(false);
-    this.sent = [];
+    this.forget();
     this.known = undefined;
   }
 

@@ -32,8 +32,11 @@ export class RoomSaver {
 
   /** Các bản đã gửi mà chưa rõ kết quả: lần trước có thể ghi xong muộn. */
   private sent: RoomBody[] = [];
+  /** Bản vừa gửi có thể đã nằm trên server mà màn chưa biết. */
+  readonly unclear = signal(false);
   /** Phòng có trước lần gửi đầu, để nhận ra phòng do chính lượt này thêm. */
   private known?: ReadonlySet<string>;
+  private stopped = false;
 
   constructor(
     private readonly staff: StaffApi,
@@ -52,7 +55,12 @@ export class RoomSaver {
   /** Người dùng chọn lưu đè `theirs`. */
   overwrite(theirs: RoomView): void {
     this.base.set(theirs);
-    this.sent = [];
+    this.forget();
+  }
+
+  /** Trang đã đóng: không gửi, không hỏi server thêm gì nữa. */
+  stop(): void {
+    this.stopped = true;
   }
 
   async save(body: RoomBody): Promise<SaveResult> {
@@ -65,9 +73,11 @@ export class RoomSaver {
       const base = this.base();
       const { ok, error } = await attempt(base ? this.staff.updateRoom(base.id, { ...body, version: base.version }) : this.staff.createRoom(this.cinemaId, body));
       if (ok) return { saved: ok };
+      if (this.stopped) return {};
       const [lost, changed] = [unsure(error), error.code === 'ROOM_CHANGED'];
       if (!lost && !changed) return refused(error);
       this.sent.push(body);
+      if (lost) this.unclear.set(true);
       const seen = await this.look(body, changed);
       if (seen) return seen;
       // 409 chỉ vì một bản cũ của chính mình: đã có version mới, gửi tiếp một lần.
@@ -79,6 +89,7 @@ export class RoomSaver {
   private async look(body: RoomBody, changed = false): Promise<SaveResult | undefined> {
     const base = this.base();
     const { ok: list, error } = await attempt(base ? this.staff.room(base.id).pipe(map((r) => [r])) : this.staff.rooms(this.cinemaId));
+    if (this.stopped) return {};
     if (error) {
       if (!unsure(error)) return refused(error);
       if (changed) return { failed: 'Phòng này vừa được người khác sửa nhưng chưa tải được bản mới. Bạn bấm lưu lại nhé.' };
@@ -94,11 +105,19 @@ export class RoomSaver {
     const now = own.find((r) => sameRoom(r, body)) ?? own.at(0);
     if (now) {
       // Các bản gửi theo version cũ không còn ghi vào được nữa.
-      if (now.version !== base?.version) this.sent = [];
+      if (now.version !== base?.version) this.forget();
       this.base.set(now);
       if (sameRoom(now, body)) return { saved: now };
-    } else if (base) return { moved: list[0] };
+    } else if (base) {
+      this.unclear.set(false);
+      return { moved: list[0] };
+    }
     return !base && this.taken(body.name) ? {} : undefined;
+  }
+
+  private forget(): void {
+    this.sent = [];
+    this.unclear.set(false);
   }
 }
 

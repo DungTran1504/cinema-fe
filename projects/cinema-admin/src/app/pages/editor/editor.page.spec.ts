@@ -656,6 +656,25 @@ describe('EditorPage', () => {
       ctrl.verify();
     });
 
+    it('chưa rõ đã lưu mà hoàn tác về đầu thì vẫn lưu được và vẫn hỏi khi rời', async () => {
+      const { put, get, after, reply, click, saveButton, unsaved, save, router } = await saving();
+      const first = put();
+      await after(lost, first);
+      await after(lost, get());
+      await click('Hoàn tác');
+      expect(saveButton().disabled).toBe(false);
+      void unsaved.confirm();
+      expect(unsaved.asking()).toBe(true);
+      unsaved.answer(false);
+      // Server đã ghi bản trước: lưu lại phải gửi đúng bản gốc, theo version mới.
+      await save();
+      await reply(get(), stored(first.request.body, 5));
+      const r = put();
+      expect([r.request.body.version, drawn(r.request.body.layout)]).toEqual([5, drawn(R3.layout)]);
+      await reply(r, stored(r.request.body, 6));
+      expect([router.url, unsaved.asking()]).toEqual(['/cum-rap', false]);
+    });
+
     it('409 thì giữ bản vẽ, cho lấy bản mới hoặc lưu đè', async () => {
       const { put, get, after, reply, banner, stats, saveButton, button, click, dialog, nameBox, unsaved, paint, ctrl } = await saving();
       await after(changed, put());
@@ -836,6 +855,30 @@ describe('EditorPage', () => {
       await save();
       await reply(one('GET', roomsUrl()), [R1, R3, roomOf('Phòng 4', R1.layout, { id: 'x' })]);
       expect(one('POST', roomsUrl()).request.body.name).toBe('Phòng 5');
+    });
+
+    it('rời trang khi chưa gửi thì không tạo phòng', async () => {
+      const { add, save, go, click, one, reply, router, toasts, ctrl } = await setup();
+      await add();
+      await save();
+      const list = one('GET', roomsUrl());
+      await go('/tong-quan');
+      await click('Rời trang');
+      await reply(list, [R1, R3]);
+      ctrl.verify();
+      expect([router.url, toasts()]).toEqual(['/tong-quan', []]);
+    });
+
+    it('rời trang rồi mới mất phản hồi thì không hỏi server nữa', async () => {
+      const { add, save, go, click, one, reply, after, ctrl } = await setup();
+      await add();
+      await save();
+      await reply(one('GET', roomsUrl()), [R1, R3]);
+      const r = one('POST', roomsUrl());
+      await go('/tong-quan');
+      await click('Rời trang');
+      await after(lost, r);
+      ctrl.verify();
     });
 
     it('thêm phòng mất phản hồi: không tạo phòng thứ hai', async () => {

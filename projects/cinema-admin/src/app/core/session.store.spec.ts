@@ -295,6 +295,15 @@ describe('SessionStore', () => {
     expectLogout('R2'); // token về muộn bị thu hồi luôn
   });
 
+  it('đã đăng xuất mà trang cũ còn gọi API thì không báo hết phiên', async () => {
+    const { store, ctrl, expectLogout } = await signedIn();
+    void store.logout();
+    expectLogout('R1').flush(null);
+    expect((await caught(store.refresh()))!.code).toBe('SESSION_EXPIRED');
+    expect(store.state()).toBe('out');
+    ctrl.verify();
+  });
+
   it('đăng xuất trong lúc chờ khóa: không gọi mạng, không báo hết phiên', async () => {
     const { store, ctrl, expectLogout } = await signedIn();
     let open!: () => void;

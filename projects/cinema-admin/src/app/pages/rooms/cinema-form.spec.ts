@@ -375,6 +375,28 @@ describe('CinemaFormComponent', () => {
     expect([saveButton().disabled, alert()]).toEqual([false, '']);
   });
 
+  it('rời trang khi chưa gửi thì không thêm cụm; mất phản hồi sau khi rời thì không hỏi server nữa', async () => {
+    const a = await setup();
+    await a.fill();
+    await a.save();
+    const list = TestBed.inject(HttpTestingController).match(CINEMAS_URL);
+    expect(list.map((r) => r.request.method)).toEqual(['GET']);
+    a.host.shown.set(false);
+    await a.settle();
+    await a.after((x) => x.flush([Q1, TD]), list[0]);
+    expect(a.calls()).toEqual([]);
+    TestBed.resetTestingModule();
+    const b = await setup();
+    await b.fill();
+    await b.save();
+    await b.list([Q1, TD]);
+    const r = b.post();
+    b.host.shown.set(false);
+    await b.settle();
+    await b.after(lost, r);
+    expect(b.calls()).toEqual([]);
+  });
+
   it('rời trang lúc đang lưu: danh sách vẫn có cụm mới; đã đăng xuất thì thôi', async () => {
     const a = await setup();
     await a.fill();
