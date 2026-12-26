@@ -1,10 +1,12 @@
 import { computed, effect, inject, Injectable, signal, untracked } from '@angular/core';
 import { AdminCinemaView, CatalogApi, StaffApi, StaffUser, TenantInfo } from '@cinema/api-client';
-import { SessionStore } from '@cinema/staff';
+import { pollWhileVisible, SessionStore } from '@cinema/staff';
 import { applyBrand, BrandTheme, clearBrand, themeMode } from '@cinema/ui';
 import { firstValueFrom } from 'rxjs';
 
 const KEY = 'cb-admin-cinema';
+/** Rạp đang bị khóa thì hỏi lại theo nhịp này để biết lúc nào mở. */
+const LOCKED_MS = 60_000;
 
 function saved(): string | null {
   try {
@@ -24,14 +26,20 @@ export class RapStore {
   private readonly staff = inject(StaffApi);
   private readonly session = inject(SessionStore);
   private readonly tenantSig = signal<TenantInfo | null>(null);
+  /** Người mà bản rạp đang có được tải cho. */
+  private readonly tenantUser = signal<string | undefined>(undefined);
   private readonly cinemasSig = signal<AdminCinemaView[]>([]);
   private readonly picked = signal(saved());
   private refreshes = 0;
   private tenantTurn = 0;
+  /** Người đang được hỏi lại rạp sau khi bị từ chối vì khóa. */
+  private asking?: string;
   private loading: { userId: string; scope: string; done: Promise<void> } | null = null;
 
   readonly tenant = this.tenantSig.asReadonly();
   readonly cinemas = this.cinemasSig.asReadonly();
+  /** Chủ nền tảng đang khóa rạp. Tab khác vừa đăng nhập người khác thì chưa biết, coi như không. */
+  readonly locked = computed(() => !!this.tenantSig()?.locked && this.tenantUser() === this.session.user()?.id);
   /** Cụm đã lưu mà không còn quyền thì lấy cụm đầu. */
   readonly cinema = computed(() => this.cinemasSig().find((c) => c.id === this.picked()) ?? this.cinemasSig().at(0));
 
@@ -41,6 +49,20 @@ export class RapStore {
       const user = this.session.user();
       if (user && this.loading?.userId === user.id && this.loading.scope !== scopeOf(user)) untracked(() => void this.load().catch(() => undefined));
     });
+    effect((onCleanup) => {
+      if (this.locked()) onCleanup(pollWhileVisible(() => void this.refreshTenant().catch(() => undefined), LOCKED_MS));
+    });
+  }
+
+  /** Server vừa từ chối vì rạp bị khóa: tải lại rạp để dải báo hiện. Nhiều lời gọi cùng bị từ chối thì chỉ tải một lần. */
+  noticeLock(): void {
+    const userId = this.session.user()?.id;
+    if (!userId || this.locked() || this.asking === userId) return;
+    this.asking = userId;
+    const done = () => {
+      if (this.asking === userId) this.asking = undefined;
+    };
+    this.refreshTenant().then(done, done);
   }
 
   selectCinema(id: string): void {
@@ -84,7 +106,7 @@ export class RapStore {
     const [userId, turn] = [this.session.user()?.id, ++this.tenantTurn];
     const tenant = await firstValueFrom(this.catalog.tenant());
     if (turn !== this.tenantTurn || this.session.user()?.id !== userId) return;
-    this.tenantSig.set(tenant);
+    this.setTenant(tenant, userId);
     this.theme(themeMode());
   }
 
@@ -103,7 +125,12 @@ export class RapStore {
   private async fetch(scope: string): Promise<void> {
     const [tenant, cinemas] = await Promise.all([firstValueFrom(this.catalog.tenant()), firstValueFrom(this.staff.cinemas())]);
     if (this.loading?.scope !== scope) return;
-    this.tenantSig.set(tenant);
+    this.setTenant(tenant, this.loading.userId);
     this.cinemasSig.set(cinemas);
+  }
+
+  private setTenant(tenant: TenantInfo, userId: string | undefined): void {
+    this.tenantSig.set(tenant);
+    this.tenantUser.set(userId);
   }
 }

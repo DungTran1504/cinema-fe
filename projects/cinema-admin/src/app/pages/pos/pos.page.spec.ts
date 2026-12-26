@@ -6,12 +6,13 @@ import { TestBed } from '@angular/core/testing';
 import { By } from '@angular/platform-browser';
 import { NavigationEnd, provideRouter, Router, withComponentInputBinding } from '@angular/router';
 import { RouterTestingHarness } from '@angular/router/testing';
-import { Availability, HoldResult, MovieView, OrderView, SeatMapSnapshot, SeatStateDto, ServerClock, serverTimeInterceptor, ShowtimeView, StaffUser } from '@cinema/api-client';
+import { Availability, HoldResult, MovieView, OrderView, SeatMapSnapshot, SeatStateDto, ServerClock, serverTimeInterceptor, ShowtimeView, StaffUser, TenantInfo } from '@cinema/api-client';
 import { WEB_SOCKET_FACTORY } from '@cinema/realtime';
 import { SeatData, SeatMapComponent } from '@cinema/seat-map';
 import { SessionStore } from '@cinema/staff';
 import { AUTH, REFUSED, tokens } from '@cinema/staff/testing';
 import { ToastService } from '@cinema/ui';
+import { lockedInterceptor } from '../../core/locked.interceptor';
 import { CINEMAS, CINEMAS_URL, TENANT, TENANT_URL } from '../../core/rap.fixture';
 import { RapStore } from '../../core/rap.store';
 import { PrintService } from '../../shared/print.service';
@@ -123,14 +124,14 @@ const offline = (r: TestRequest) => r.error(new ProgressEvent('error'));
 let slow: Promise<boolean>;
 let leave: () => void;
 
-async function setup(user: Partial<StaffUser> = {}, cinemas = CINEMAS.slice(0, 1)) {
+async function setup(user: Partial<StaffUser> = {}, cinemas = CINEMAS.slice(0, 1), tenant: TenantInfo = TENANT) {
   TestBed.configureTestingModule({
     providers: [
       provideRouter(
         [{ path: 'quay', component: PosPage }, { path: 'cham', component: Blank, canActivate: [() => slow] }, { path: '**', component: Blank }],
         withComponentInputBinding(),
       ),
-      provideHttpClient(withInterceptors([serverTimeInterceptor])),
+      provideHttpClient(withInterceptors([lockedInterceptor, serverTimeInterceptor])),
       provideHttpClientTesting(),
       { provide: WEB_SOCKET_FACTORY, useValue: () => new FakeSocket() },
     ],
@@ -146,7 +147,7 @@ async function setup(user: Partial<StaffUser> = {}, cinemas = CINEMAS.slice(0, 1
   ctrl.expectOne(`${AUTH}/login`).flush(tokens(1, user));
   await login;
   const load = rap.load();
-  ctrl.expectOne(TENANT_URL).flush(TENANT);
+  ctrl.expectOne(TENANT_URL).flush(tenant);
   ctrl.expectOne(CINEMAS_URL).flush(cinemas);
   await load;
 
@@ -1634,6 +1635,87 @@ describe('PosPage: phím tắt', () => {
     await new Promise((r) => setTimeout(r, 120));
     expect(print).toHaveBeenCalledTimes(1);
     expect(leftovers()).toBe(0);
+  });
+});
+
+describe('PosPage: rạp bị khóa', () => {
+  const LOCKED = { ...TENANT, onlineSalesEnabled: false, locked: true };
+  const STRIP = 'Rạp đang bị khóa. Bạn vẫn xem được dữ liệu, soát vé và hoàn tiền cho khách; bán vé và sửa dữ liệu thì chưa được. Liên hệ chủ nền tảng để mở lại.';
+  const REFUSAL = 'Rạp đang bị khóa nên chưa làm được việc này. Bạn liên hệ chủ nền tảng nhé.';
+  const refuse = (r: TestRequest) => r.flush({ code: 'TENANT_LOCKED', message: REFUSAL, details: {} }, { status: 409, statusText: 'x' });
+  const strip = (t: Page) => text(t.$('.pos > app-locked-banner .ad-banner--danger'));
+
+  it('mở quầy lúc đã khóa: dải nằm dưới thanh trên, danh sách suất và sơ đồ vẫn xem được', async () => {
+    const t = await setup({}, undefined, LOCKED);
+    await t.boot();
+    expect([strip(t), t.$('.pos-top')!.nextElementSibling!.tagName]).toEqual([STRIP, 'APP-LOCKED-BANNER']);
+    expect([t.times().length, !!t.$('.pos-map .cb-seatmap')]).toEqual([4, true]);
+  });
+
+  it('không khóa thì không có dải', async () => {
+    const t = await setup();
+    await t.boot();
+    expect(strip(t)).toBe('');
+  });
+
+  it('khóa lúc quầy đang mở: ghế bấm trả về trống, có lý do, dải hiện; mở khóa thì dải tự mất trong 60 giây và bán lại được', async () => {
+    fakeIntervals();
+    const t = await setup();
+    await t.boot();
+    t.seatEl('g9').click();
+    await t.settle();
+    refuse(t.ctrl.expectOne(HOLDS));
+    await t.settle();
+    t.ctrl.expectOne(TENANT_URL).flush(LOCKED);
+    await t.settle();
+    expect([strip(t), t.messages(), text(t.$('.pos-carthead h2')), t.cart().taken().size]).toEqual([STRIP, [REFUSAL], 'Chưa có ghế', 0]);
+    vi.advanceTimersByTime(MINUTE);
+    t.ctrl.expectOne(TENANT_URL).flush(TENANT);
+    await t.settle();
+    expect(strip(t)).toBe('');
+    await t.pick('g9');
+    expect(text(t.$('.pos-carthead h2'))).toBe('1 ghế đã chọn');
+  });
+
+  it('khóa lúc đang cầm tiền của khách: ghế thêm bị từ chối, giỏ cũ thu tiền và in vé như thường', async () => {
+    const t = await setup();
+    await t.boot();
+    await t.pickTwo();
+    await t.give('200000');
+    t.seatEl('g8').click();
+    await t.settle();
+    refuse(t.ctrl.expectOne(`${HOLDS}/h1/seats`));
+    await t.settle();
+    t.ctrl.expectOne(TENANT_URL).flush(LOCKED);
+    await t.settle();
+    expect([strip(t), text(t.$('.pos-carthead h2')), t.money().value, t.sell().disabled, t.released()]).toEqual([STRIP, '2 ghế đã chọn', '200.000', false, []]);
+    t.sell().click();
+    await t.settle();
+    t.ctrl.expectOne(SELL).flush(ORDER);
+    await vi.waitFor(() => expect(print).toHaveBeenCalled());
+    await t.settle();
+    expect(text(t.$('.pos-cart'))).toContain('Đã thanh toán · Tiền mặt');
+  });
+
+  it('khóa lúc chưa rõ đã thu tiền: vẫn dặn đừng thu lần hai, vẫn bấm lại được, không nhả ghế', async () => {
+    const t = await setup();
+    await t.boot();
+    await t.pickTwo();
+    await t.give('200000');
+    t.sell().click();
+    await t.settle();
+    offline(t.ctrl.expectOne(SELL));
+    await t.settle();
+    const p = t.rap.refreshTenant();
+    t.ctrl.expectOne(TENANT_URL).flush(LOCKED);
+    await p;
+    await t.settle();
+    expect([strip(t), text(t.$('.pos-cartbody [role="alert"]')), t.sell().disabled, t.released()]).toEqual([STRIP, LOST, false, []]);
+    t.sell().click();
+    await t.settle();
+    t.ctrl.expectOne(SELL).flush(ORDER);
+    await t.settle();
+    expect(text(t.$('.pos-cart'))).toContain('Đã thanh toán · Tiền mặt');
   });
 });
 

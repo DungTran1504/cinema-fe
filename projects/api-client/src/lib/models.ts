@@ -7,8 +7,10 @@ export interface TenantInfo {
   brandColor: string | null;
   /** Có từ cinema-be#18; thiếu thì coi như 8. */
   maxSeatsPerHold?: number;
-  /** Thiếu thì coi như true. */
+  /** Thiếu thì coi như true. Rạp bị khóa cũng trả false; công tắc của chủ rạp đọc ở `RapSettings`. */
   onlineSalesEnabled?: boolean;
+  /** Bị chủ nền tảng khóa. Backend trước bước 7 không trả trường này. */
+  locked?: boolean;
 }
 
 export interface CinemaView {

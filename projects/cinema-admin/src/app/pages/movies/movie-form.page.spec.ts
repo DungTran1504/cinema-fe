@@ -503,6 +503,9 @@ describe('MovieFormPage', () => {
       await after((r) => refuse(r, 500, 'HTTP_500'), one('POST', MEDIA));
       expect(error()).toBe('Máy chủ đang lỗi nên chưa tải được ảnh. Bạn chọn lại ảnh nhé.');
       await pick(same);
+      await after((r) => r.flush({ code: 'TENANT_LOCKED', message: 'Rạp đang bị khóa', details: {} }, { status: 409, statusText: 'x' }), one('POST', MEDIA));
+      expect(error()).toBe('Rạp đang bị khóa');
+      await pick(same);
       await reply(one('POST', MEDIA), { id: 'moi', url: media('moi') });
       expect([error(), poster()]).toEqual(['', media('moi')]);
     });

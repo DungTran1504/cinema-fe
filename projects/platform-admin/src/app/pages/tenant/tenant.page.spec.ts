@@ -134,9 +134,8 @@ describe('TenantPage', () => {
     expect(text(root)).toContain('HD-TEST-0192');
     expect(text(root)).toContain('Webhook 99,6% thành công');
     expect(text(root)).not.toContain('Địa chỉ nhận webhook');
-    // Khóa, mở rạp là việc của task sau: chưa vẽ nút không có tác dụng.
-    expect(text(root)).not.toContain('Khóa rạp');
-    expect($('.cb-skel, [aria-busy="true"], app-stale-banner, .cb-live')).toBeNull();
+    expect($$('main .ad-head button').map(text)).toEqual(['Khóa rạp']);
+    expect($('.cb-skel, [aria-busy="true"], app-stale-banner, .cb-live, .ad-banner')).toBeNull();
   });
 
   it('đặt vé không trả lời: hai số là gạch, phần còn lại vẫn có', async () => {
@@ -234,6 +233,140 @@ describe('TenantPage', () => {
       await again(lose);
       expect($$('.is-old').length).toBeGreaterThan(0);
       expect($$('.is-old .cb-dialog')).toEqual([]);
+    });
+  });
+
+  describe('khóa và mở khóa rạp', () => {
+    const LOCKED = tenantDetail({ tenant: tenant({ status: 'LOCKED' }) });
+    const STRIP = 'Rạp đang bị khóa. Trang bán vé hiện “Rạp tạm ngưng bán vé online”, trang quản trị chỉ còn xem được. Vé đã bán vẫn soát được.';
+    type Page = Awaited<ReturnType<typeof setup>>;
+    const head = (t: Page) => [text(t.$('main .ad-head .cb-badge')), t.$$('main .ad-head button').map(text), text(t.$('main .ad-banner'))];
+    /** Trả lời lượt đọc lại chi tiết và danh sách rạp sau khi đổi trạng thái. */
+    const refreshed = async (t: Page, d: PlatformTenantDetail) => {
+      t.one('GET', OVERVIEW_URL).flush(overview());
+      await t.reply(d);
+    };
+    const typeSlug = async (t: Page) => {
+      const box = t.$<HTMLInputElement>('.cb-dialog input')!;
+      box.value = 'may-xanh';
+      box.dispatchEvent(new Event('input'));
+      await t.settle();
+    };
+
+    it('khóa: hỏi, gửi, xong thì có dải báo và nút Mở khóa; bấm Enter thừa không mở khóa lại', async () => {
+      const t = await setup();
+      expect(head(t)).toEqual(['Đang hoạt động', ['Khóa rạp'], '']);
+      await t.press('Khóa rạp');
+      expect(t.dialog()).toBe('Khóa Rạp Mây Xanh?');
+      await typeSlug(t);
+      await t.press('Khóa rạp');
+      await t.answer('PATCH', url(), (r) => {
+        expect(r.request.body).toEqual({ status: 'LOCKED' });
+        r.flush(LOCKED.tenant);
+      });
+      expect(t.dialog()).toBe('');
+      await refreshed(t, LOCKED);
+      expect(head(t)).toEqual(['Đã khóa', ['Mở khóa'], STRIP]);
+      expect(document.activeElement).toBe(t.$('main .ad-banner'));
+      expect(t.toasts.toasts().map((x) => x.message)).toEqual(['Đã khóa Rạp Mây Xanh']);
+    });
+
+    it('Hủy: đóng hộp, focus về nút Khóa rạp; mở lại thì ô gõ trống', async () => {
+      const t = await setup();
+      await t.press('Khóa rạp');
+      await typeSlug(t);
+      await t.press('Hủy');
+      expect([t.dialog(), document.activeElement]).toEqual(['', t.button('Khóa rạp')]);
+      await t.press('Khóa rạp');
+      expect(t.$<HTMLInputElement>('.cb-dialog input')!.value).toBe('');
+    });
+
+    it('mở khóa: không hỏi, bấm hai lần gửi một lần, xong thì hết dải và focus ở nút Khóa rạp', async () => {
+      const t = await setup({ data: LOCKED });
+      expect(head(t)).toEqual(['Đã khóa', ['Mở khóa'], STRIP]);
+      const open = t.button('Mở khóa')!;
+      open.focus();
+      open.click();
+      open.click();
+      await t.settle();
+      expect([t.dialog(), open.disabled]).toEqual(['', true]);
+      await t.answer('PATCH', url(), (r) => {
+        expect(r.request.body).toEqual({ status: 'ACTIVE' });
+        r.flush(tenant());
+      });
+      // chưa đọc lại xong thì chưa cho bấm tiếp
+      expect(open.disabled).toBe(true);
+      await refreshed(t, tenantDetail());
+      expect(head(t)).toEqual(['Đang hoạt động', ['Khóa rạp'], '']);
+      expect([document.activeElement, t.toasts.toasts().map((x) => x.message)]).toEqual([t.button('Khóa rạp'), ['Đã mở khóa Rạp Mây Xanh']]);
+    });
+
+    it('mở khóa mất phản hồi mà đã mở: coi là xong', async () => {
+      const t = await setup({ data: LOCKED });
+      await t.press('Mở khóa');
+      await t.answer('PATCH', url(), lose);
+      await t.reply(tenantDetail());
+      expect(t.toasts.toasts()).toMatchObject([{ tone: 'success', message: 'Đã mở khóa Rạp Mây Xanh' }]);
+      await refreshed(t, tenantDetail());
+      expect(head(t)).toEqual(['Đang hoạt động', ['Khóa rạp'], '']);
+    });
+
+    it('mở khóa mà chưa đồng bộ: nói lý do, rạp vẫn khóa, bấm lại được', async () => {
+      const t = await setup({ data: LOCKED });
+      await t.press('Mở khóa');
+      await t.answer('PATCH', url(), refuse(502, 'SYNC_FAILED'));
+      await t.reply(LOCKED);
+      expect(t.toasts.toasts()).toMatchObject([{ tone: 'danger', message: 'Dịch vụ đặt vé chưa nhận nên chưa mở khóa được. Bạn bấm lại nhé.' }]);
+      expect([head(t)[1], document.activeElement]).toEqual([['Mở khóa'], t.button('Mở khóa')]);
+      await t.press('Mở khóa');
+      t.one('PATCH', url());
+    });
+
+    it('rời trang lúc đang mở khóa: thông báo giữ', async () => {
+      const t = await setup({ data: LOCKED });
+      await t.press('Mở khóa');
+      const r = t.one('PATCH', url());
+      await t.go('/rap/moi');
+      r.error(new ProgressEvent('error'));
+      await t.settle();
+      await t.reply(LOCKED);
+      expect(t.toasts.toasts()).toMatchObject([{ title: 'Rạp Mây Xanh', message: 'Mất kết nối mạng nên chưa mở khóa được.', action: 'Mở rạp', duration: 0 }]);
+    });
+
+    it('sang rạp khác lúc hộp khóa đang mở hoặc đang gửi: hộp mất, rạp mới bấm được bình thường', async () => {
+      const t = await setup();
+      await t.press('Khóa rạp');
+      await typeSlug(t);
+      await t.press('Khóa rạp');
+      const r = t.one('PATCH', url());
+      await t.go('/rap/t2');
+      await t.reply(HAI_DANG);
+      expect([t.dialog(), t.button('Khóa rạp')!.disabled]).toEqual(['', false]);
+      r.flush(LOCKED.tenant);
+      await t.settle();
+      expect([head(t)[0], t.toasts.toasts().map((x) => x.message)]).toEqual(['Đang hoạt động', ['Đã khóa Rạp Mây Xanh']]);
+    });
+
+    it('người khác khóa lúc hộp còn mở: hộp đóng, thấy dải báo', async () => {
+      const t = await setup();
+      await t.press('Khóa rạp');
+      await t.again((r) => r.flush(LOCKED));
+      expect(t.dialog()).toBe('');
+      await t.reply(LOCKED);
+      expect([head(t), document.activeElement]).toEqual([['Đã khóa', ['Mở khóa'], STRIP], t.$('main .ad-banner')]);
+      expect(t.toasts.toasts().map((x) => x.message)).toEqual(['Rạp Mây Xanh đã được khóa']);
+    });
+
+    it('mất mạng thì khóa cả hai nút', async () => {
+      for (const [data, label] of [[tenantDetail(), 'Khóa rạp'], [LOCKED, 'Mở khóa']] as const) {
+        const t = await setup({ data });
+        setOnLine(false);
+        await t.again(lose);
+        expect([label, t.button(label)!.disabled]).toEqual([label, true]);
+        TestBed.resetTestingModule();
+        document.body.replaceChildren();
+        Reflect.deleteProperty(navigator, 'onLine');
+      }
     });
   });
 

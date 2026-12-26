@@ -334,6 +334,16 @@ describe('SettingsPage', () => {
   });
 
   describe('bán vé online', () => {
+    it.each([true, false])('rạp bị khóa: công tắc vẫn đúng lựa chọn của chủ rạp (%s), không theo trang khách đang ngưng bán', async (on) => {
+      const { ctrl, boot, isOn } = await setup();
+      const rap = TestBed.inject(RapStore);
+      const p = rap.refreshTenant();
+      ctrl.expectOne(TENANT_URL).flush({ ...TENANT, onlineSalesEnabled: false, locked: true });
+      await p;
+      await boot({ onlineSalesEnabled: on });
+      expect([rap.locked(), isOn()]).toEqual([true, on]);
+    });
+
     it('chỉ đổi màu thì không gửi cờ bán online', async () => {
       const { boot, hex, type, press, read, put, stored, isOn, dialog } = await setup();
       await boot();

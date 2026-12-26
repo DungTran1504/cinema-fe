@@ -42,6 +42,7 @@ import { firstValueFrom } from 'rxjs';
 import { RapStore } from '../../core/rap.store';
 import { CHECKERS, hasRole, MANAGERS, roleName } from '../../core/staff.guard';
 import { DayShow, DayShowsLoader } from '../../shared/day-shows';
+import { LockedBannerComponent } from '../../shared/locked-banner';
 import { moneyText, typeMoney } from '../../shared/money';
 import { printTickets } from '../../shared/print-tickets';
 import { PrintService } from '../../shared/print.service';
@@ -101,6 +102,7 @@ interface Paid {
     FieldSuffixDirective,
     HoldTimerComponent,
     IconDirective,
+    LockedBannerComponent,
     OccupancyBarComponent,
     SeatLegendComponent,
     SeatMapComponent,

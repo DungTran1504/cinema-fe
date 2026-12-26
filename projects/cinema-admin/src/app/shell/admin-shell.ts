@@ -5,6 +5,7 @@ import { AccountMenuComponent, pollWhileVisible, SessionStore, UnsavedChanges, U
 import { CinemaLogoComponent, FieldComponent, FieldInputDirective, IconDirective, ticketDate } from '@cinema/ui';
 import { RapStore } from '../core/rap.store';
 import { roleName } from '../core/staff.guard';
+import { LockedBannerComponent } from '../shared/locked-banner';
 import { PendingRefunds } from '../shared/pending-refunds';
 import { releaseSavedHold } from '../shared/saved-hold';
 import { NavItem, navFor } from './nav';
@@ -30,6 +31,7 @@ interface NavGroup {
     FieldComponent,
     FieldInputDirective,
     IconDirective,
+    LockedBannerComponent,
     UnsavedDialogComponent,
   ],
   templateUrl: './admin-shell.html',

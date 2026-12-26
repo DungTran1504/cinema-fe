@@ -1,6 +1,6 @@
 import { IconName } from '@cinema/ui';
 
-export type SpecialKind = 'soldout' | 'paused' | 'locked' | 'notfound';
+export type SpecialKind = 'soldout' | 'paused' | 'notfound';
 
 interface Context {
   time?: string;
@@ -9,18 +9,13 @@ interface Context {
   tenant?: string;
 }
 
-const COUNTER = 'đang tạm dừng bán vé trên trang này. Bạn vẫn mua được vé tại quầy của rạp.';
-
-/** Chữ và biểu tượng màn 10 (theo d2-Special). Rạp bị khóa dùng chữ chung vì không có tên rạp. */
+/** Chữ và biểu tượng màn 10 (theo d2-Special). Chưa biết tên rạp thì dùng chữ chung. */
 export function specialText(kind: SpecialKind, c: Context): { icon: IconName; title: string; description: string } {
   switch (kind) {
     case 'soldout':
       return { icon: 'ticket', title: `Suất ${c.time} đã hết vé`, description: `${c.movie} · ${c.cinemaName} không còn ghế trống ở suất này.` };
     case 'paused':
-      if (c.tenant) return { icon: 'store', title: 'Rạp tạm ngưng bán vé online', description: `${c.tenant} ${COUNTER}` };
-      return specialText('locked', c);
-    case 'locked':
-      return { icon: 'store', title: 'Rạp tạm ngưng bán vé online', description: `Rạp ${COUNTER}` };
+      return { icon: 'store', title: 'Rạp tạm ngưng bán vé online', description: `${c.tenant || 'Rạp'} đang tạm dừng bán vé trên trang này. Bạn vẫn mua được vé tại quầy của rạp.` };
     case 'notfound':
       return {
         icon: 'map-pin',

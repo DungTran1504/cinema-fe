@@ -16,7 +16,21 @@
     @if (i.shopUrl; as url) {
       <a cbButton icon="globe" [href]="url" target="_blank" rel="noopener">Mở trang bán vé<span class="cb-sr">, mở ở thẻ mới</span></a>
     }
+    @if (i.status === 'locked') {
+      <button cbButton data-unlock variant="primary" icon="lock-open" [disabled]="offline()" [loading]="job() === 'unlock'" (click)="unlock()">Mở khóa</button>
+    } @else {
+      <button cbButton data-lock variant="danger" icon="lock" [disabled]="offline()" (click)="job.set('lock')">Khóa rạp</button>
+    }
   </div>
+  @if (i.status === 'locked') {
+    <div class="ad-banner ad-banner--danger tn-locked" tabindex="-1">
+      <svg cbIcon name="lock" [size]="20"></svg>
+      <span><b>Rạp đang bị khóa.</b> Trang bán vé hiện “Rạp tạm ngưng bán vé online”, trang quản trị chỉ còn xem được. Vé đã bán vẫn soát được.</span>
+    </div>
+  }
+  @if (job() === 'lock') {
+    <app-lock-dialog [tenant]="d.tenant" [offline]="offline()" (done)="locked()" (dismiss)="job.set(undefined)" />
+  }
   <div class="tn-grid">
     <section class="ad-card" aria-labelledby="tn-info">
       <div class="ad-cardhead"><h2 id="tn-info" class="ad-h2">Thông tin</h2></div>

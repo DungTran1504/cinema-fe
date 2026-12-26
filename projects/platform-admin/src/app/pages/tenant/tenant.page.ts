@@ -1,13 +1,14 @@
-import { ChangeDetectionStrategy, Component, computed, effect, inject, input, untracked } from '@angular/core';
+import { afterNextRender, ChangeDetectionStrategy, Component, computed, DestroyRef, effect, ElementRef, inject, Injector, input, linkedSignal, untracked } from '@angular/core';
 import { toSignal } from '@angular/core/rxjs-interop';
 import { ActivatedRoute, RouterLink } from '@angular/router';
 import { PlatformApi, PlatformTenantDetail } from '@cinema/api-client';
 import { LiveIndicatorComponent } from '@cinema/seat-map';
-import { LiveData, StaleBannerComponent } from '@cinema/staff';
-import { ActionsSlotDirective, ButtonComponent, ErrorStateComponent, IconDirective, SkeletonComponent, StatusBadgeComponent } from '@cinema/ui';
+import { LiveData, SessionStore, StaleBannerComponent } from '@cinema/staff';
+import { ActionsSlotDirective, ButtonComponent, ErrorStateComponent, IconDirective, SkeletonComponent, StatusBadgeComponent, ToastService } from '@cinema/ui';
 import { firstValueFrom, map } from 'rxjs';
 import { platformFailure } from '../../core/platform-data';
 import { TenantMarkComponent } from '../../shared/tenant-mark';
+import { LockDialogComponent, TenantLock } from './lock-dialog';
 import { MerchantCardComponent } from './merchant-card';
 import { OwnerListComponent } from './owner-list';
 import { tenantInfo } from './tenant.model';
@@ -18,6 +19,7 @@ const POLL_MS = 60_000;
 @Component({
   selector: 'app-tenant-page',
   changeDetection: ChangeDetectionStrategy.OnPush,
+  providers: [TenantLock],
   imports: [
     RouterLink,
     ActionsSlotDirective,
@@ -25,6 +27,7 @@ const POLL_MS = 60_000;
     ErrorStateComponent,
     IconDirective,
     LiveIndicatorComponent,
+    LockDialogComponent,
     MerchantCardComponent,
     OwnerListComponent,
     SkeletonComponent,
@@ -40,6 +43,12 @@ export class TenantPage {
   readonly id = input.required<string>();
 
   private readonly api = inject(PlatformApi);
+  private readonly lock = inject(TenantLock);
+  private readonly session = inject(SessionStore);
+  private readonly toast = inject(ToastService);
+  private readonly injector = inject(Injector);
+  private readonly host = inject<ElementRef<HTMLElement>>(ElementRef).nativeElement;
+  private gone = false;
   protected readonly live = new LiveData<PlatformTenantDetail>((id) => firstValueFrom(this.api.tenant(id)), POLL_MS);
   protected readonly data = this.live.data;
   protected readonly offline = computed(() => this.live.status() === 'offline');
@@ -50,11 +59,46 @@ export class TenantPage {
   /** ?cap-lai=1: rạp vừa tạo mà chưa ai thấy mật khẩu tạm của chủ rạp. */
   protected readonly ask = toSignal(inject(ActivatedRoute).queryParamMap.pipe(map((q) => q.has('cap-lai'))), { requireSync: true });
 
+  /** Đang hỏi khóa, đang mở khóa. Sang rạp khác hoặc người khác đăng nhập thì bỏ. */
+  protected readonly job = linkedSignal<string, 'lock' | 'unlock' | undefined>({ source: () => `${this.id()} ${this.session.user()?.id}`, computation: () => undefined });
+
   constructor() {
+    inject(DestroyRef).onDestroy(() => (this.gone = true));
     // /rap/a sang /rap/b vẫn là component này.
     effect(() => {
       const id = this.id();
       untracked(() => this.live.open(id));
     });
+  }
+
+  protected async unlock(): Promise<void> {
+    if (this.job()) return;
+    const t = this.data()!.tenant;
+    this.job.set('unlock');
+    const r = await this.lock.set(t, 'ACTIVE', () => !this.gone && this.id() === t.id);
+    if (!r) return;
+    if (r.trouble) this.toast.show({ tone: 'danger', message: r.trouble });
+    if (r.done) await this.live.reload();
+    this.job.set(undefined);
+    this.refocus(r.done ? '[data-lock]' : '[data-unlock]');
+  }
+
+  protected async locked(): Promise<void> {
+    this.job.set(undefined);
+    await this.live.reload();
+    // Không về nút Mở khóa vừa hiện: Enter bấm thừa sẽ mở khóa ngay.
+    this.refocus('.tn-locked');
+  }
+
+  /** Nút vừa bấm biến mất hoặc đang khóa làm rơi focus thì đưa về đây. */
+  private refocus(selector: string): void {
+    if (this.gone) return;
+    afterNextRender(
+      () => {
+        const now = document.activeElement;
+        if (!now || now === document.body || now.matches('[disabled]')) this.host.querySelector<HTMLElement>(selector)?.focus();
+      },
+      { injector: this.injector },
+    );
   }
 }

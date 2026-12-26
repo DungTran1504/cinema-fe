@@ -416,7 +416,7 @@ export class MovieFormPage {
   private sendPoster(file: File, note?: string): Observable<PosterResult> {
     return this.staff.uploadMedia(file).pipe(
       map(({ url }) => ({ url, note })),
-      catchError((e: ApiError) => of({ error: serverErrors(e).posterUrl ?? `${why(e)} nên chưa tải được ảnh. Bạn chọn lại ảnh nhé.` })),
+      catchError((e: ApiError) => of({ error: serverErrors(e).posterUrl ?? (unsure(e) ? `${why(e)} nên chưa tải được ảnh. Bạn chọn lại ảnh nhé.` : e.message) })),
     );
   }
 

@@ -4,7 +4,7 @@ import { ApiError, CatalogApi, TENANT_SLUG, TenantInfo } from '@cinema/api-clien
 import { applyBrand } from '@cinema/ui';
 import { firstValueFrom } from 'rxjs';
 
-export type TenantState = 'loading' | 'ready' | 'notfound' | 'locked' | 'error';
+export type TenantState = 'loading' | 'ready' | 'notfound' | 'error';
 
 /** Rạp theo tên miền: tải một lần, áp màu rạp; lỗi tạm thời thì lần sau gọi lại. */
 @Injectable({ providedIn: 'root' })
@@ -14,13 +14,15 @@ export class TenantStore {
   private readonly router = inject(Router);
   private readonly stateSig = signal<TenantState>('loading');
   private readonly tenantSig = signal<TenantInfo | null>(null);
+  /** Backend trước bước 7 trả 403 khi rạp bị khóa: coi như tắt bán online, chưa biết tên rạp. */
+  private readonly refused = signal(false);
   private pending: Promise<TenantState> | null = null;
 
   readonly state = this.stateSig.asReadonly();
   readonly tenant = this.tenantSig.asReadonly();
   readonly maxSeats = computed(() => this.tenantSig()?.maxSeatsPerHold ?? 8);
-  /** Thiếu cờ thì coi như đang bán. */
-  readonly onlineSales = computed(() => this.tenantSig()?.onlineSalesEnabled !== false);
+  /** Thiếu cờ thì coi như đang bán. Rạp bị nền tảng khóa thì server trả cờ tắt. */
+  readonly onlineSales = computed(() => !this.refused() && this.tenantSig()?.onlineSalesEnabled !== false);
 
   ensure(): Promise<TenantState> {
     if (!this.slug) {
@@ -47,12 +49,14 @@ export class TenantStore {
     try {
       const t = await firstValueFrom(this.api.tenant());
       this.tenantSig.set(t);
+      this.refused.set(false);
       if (t.brandColor) applyBrand(t.brandColor, 'dark');
       document.title = t.name;
       this.stateSig.set('ready');
     } catch (e) {
       const code = e instanceof ApiError ? e.code : '';
-      this.stateSig.set(code === 'TENANT_NOT_FOUND' ? 'notfound' : code === 'TENANT_LOCKED' ? 'locked' : 'error');
+      this.refused.set(code === 'TENANT_LOCKED');
+      this.stateSig.set(code === 'TENANT_NOT_FOUND' ? 'notfound' : 'error');
     }
     return this.stateSig();
   }

@@ -9,20 +9,12 @@ describe('specialText', () => {
     });
   });
 
-  it('tạm ngưng: có tên rạp, thiếu tên thì như rạp bị khóa', () => {
+  it('tạm ngưng: có tên rạp; chưa biết tên thì chữ chung', () => {
     const p = specialText('paused', { tenant: 'Rạp Mây Xanh' });
     expect(p.icon).toBe('store');
     expect(p.title).toBe('Rạp tạm ngưng bán vé online');
     expect(p.description).toBe('Rạp Mây Xanh đang tạm dừng bán vé trên trang này. Bạn vẫn mua được vé tại quầy của rạp.');
-    expect(specialText('paused', {})).toEqual(specialText('locked', {}));
-  });
-
-  it('rạp bị khóa', () => {
-    expect(specialText('locked', {})).toEqual({
-      icon: 'store',
-      title: 'Rạp tạm ngưng bán vé online',
-      description: 'Rạp đang tạm dừng bán vé trên trang này. Bạn vẫn mua được vé tại quầy của rạp.',
-    });
+    expect(specialText('paused', {})).toEqual({ ...p, description: 'Rạp đang tạm dừng bán vé trên trang này. Bạn vẫn mua được vé tại quầy của rạp.' });
   });
 
   it('không tìm thấy rạp', () => {

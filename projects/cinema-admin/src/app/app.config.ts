@@ -6,11 +6,12 @@ import { pageLoadFailed, SessionStore, STAFF_APP } from '@cinema/staff';
 
 import { routes } from './app.routes';
 import { CINEMA_APP } from './core/cinema-app';
+import { lockedInterceptor } from './core/locked.interceptor';
 
 export const appConfig: ApplicationConfig = {
   providers: [
     provideBrowserGlobalErrorListeners(),
-    provideHttpClient(withInterceptors([staffAuthInterceptor, serverTimeInterceptor])),
+    provideHttpClient(withInterceptors([lockedInterceptor, staffAuthInterceptor, serverTimeInterceptor])),
     { provide: STAFF_APP, useValue: CINEMA_APP },
     { provide: AUTH_SESSION, useExisting: SessionStore },
     provideRouter(

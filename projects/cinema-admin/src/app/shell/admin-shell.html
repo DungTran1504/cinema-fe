@@ -40,6 +40,7 @@
       <span class="ad-cap ad-num ad-today">{{ today() }}</span>
       <app-account-menu [name]="userName()" [role]="role()" [loggingOut]="loggingOut()" (logout)="logout()" />
     </header>
+    <app-locked-banner />
     <main #page class="ad-page" id="noi-dung" (blur)="page.removeAttribute('tabindex')"><router-outlet /></main>
   </div>
 </div>
