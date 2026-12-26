@@ -59,6 +59,10 @@
       <p class="dh-note">Bạn thấy đơn do mình bán. Muốn xem đơn khác thì tìm đúng mã đơn hoặc số điện thoại.</p>
     }
 
+    @if (refunds(); as n) {
+      <p class="dh-note dh-refunds"><b>{{ n }} đơn đang chờ hoàn tiền</b> · <a class="ad-link" [routerLink]="[]" [queryParams]="refundsQuery">Xem</a></p>
+    }
+
     @if (data() || waiting()) {
       <div class="dh-body" [class.is-old]="offline()" [class.is-busy]="waiting() && !!data()" [attr.aria-busy]="waiting() || null">
         <cb-data-table [caption]="caption()" [columns]="columns" [rows]="rows()" [rowKey]="rowKey" [loading]="!data()" [clickable]="true" [selectedKey]="f.don || undefined"
@@ -100,4 +104,9 @@
       </div>
     }
   </section>
+
+  <!-- Không phụ thuộc danh sách: đơn trong link có thể không nằm ở trang đang xem. Mỗi đơn một ngăn kéo mới. -->
+  @for (id of f.don ? [f.don] : []; track id) {
+    <app-order-drawer [orderId]="id" (changed)="onOrderChanged()" (dismiss)="closeOrder()" />
+  }
 }

@@ -13,8 +13,10 @@ const CHANGED = 'Giỏ vừa thay đổi nên chưa thu tiền. Bạn kiểm tra
 /** Server đã từ chối. Còn lại (mất mạng, 5xx, thân hỏng) là không biết server đã làm hay chưa. */
 const rejected = (e: ApiError) => e.status >= 400 && e.status < 500;
 
-/** Mã server chỉ trả sau khi đã thấy lượt giữ chưa thành đơn. */
+/** Mã server chỉ trả sau khi đã thấy lượt giữ chưa thành đơn đang có hiệu lực. */
 const NOT_SOLD = ['HOLD_EXPIRED', 'HOLD_NOT_FOUND', 'SALES_CLOSED', 'SEAT_UNAVAILABLE', 'VALIDATION_FAILED'];
+/** Trong số đó, đơn đã bán rồi bị hủy cũng ra hai mã này. */
+const MAYBE_CANCELLED = ['HOLD_EXPIRED', 'SALES_CLOSED'];
 
 /** Một lần bấm hoặc kéo vùng chưa xong. */
 interface Op {
@@ -102,7 +104,7 @@ export class CounterCart {
     inject(DestroyRef).onDestroy(() => (this.gone = true));
   }
 
-  /** Mở giỏ cho một suất và khôi phục lượt giữ đã lưu; trả đơn nếu lượt giữ đó đã thu tiền xong. */
+  /** Mở giỏ cho một suất và khôi phục lượt giữ đã lưu; trả đơn nếu lượt giữ đó đã thu tiền xong và chưa bị hủy. */
   init(showtimeId: string, resync: () => void): Promise<OrderView | null> {
     const s = this.open(showtimeId, resync);
     this.takenSig.set(new Set());
@@ -323,9 +325,32 @@ export class CounterCart {
       }
       return order;
     } catch (e) {
-      this.notSold(s, toApiError(e));
+      const err = toApiError(e);
+      if (!s.unsure() || !MAYBE_CANCELLED.includes(err.code) || !(await this.cancelledSale(s, s.holdId))) this.notSold(s, err);
       return null;
     }
+  }
+
+  /** Lần gửi trước mất phản hồi có thể đã thành đơn rồi bị hủy. false: chắc là chưa thành đơn. Không hỏi được thì vẫn là chưa rõ. */
+  private async cancelledSale(s: Session, holdId: string): Promise<boolean> {
+    try {
+      const { orderId } = await firstValueFrom(this.api.getHold(holdId));
+      if (!orderId) return false;
+      const order = await firstValueFrom(this.api.order(orderId));
+      if (order.status === 'PAID') return true;
+      s.unsure.set(false);
+      store.forget(holdId);
+      if (!this.current(s)) return true;
+      this.sayCancelled(order);
+      this.open(s.showtimeId, s.resync);
+    } catch {
+      // còn unsure, bấm lại sẽ hỏi lại
+    }
+    return true;
+  }
+
+  private sayCancelled(o: OrderView): void {
+    this.toast('warning', `Đơn ${o.code} đã bị hủy, vé không còn hiệu lực. Bạn xem ở Đơn hàng trước khi trả hay thu thêm tiền nhé.`, 10_000);
   }
 
   private notSold(s: Session, e: ApiError): void {
@@ -367,10 +392,11 @@ export class CounterCart {
       const order = r.status === 'CONVERTED' && r.orderId ? await firstValueFrom(this.api.order(r.orderId)) : null;
       // Đã đổi suất trong lúc chờ: để giỏ sau tự đọc lại bản lưu.
       if (!this.current(s)) return null;
-      if (order) {
+      if (order?.status === 'PAID') {
         this.sold = saved.holdId;
         return order;
       }
+      if (order) this.sayCancelled(order);
       if (r.status === 'ACTIVE' && !s.showtimeId) {
         this.found = r;
         return null;
@@ -455,8 +481,8 @@ export class CounterCart {
     this.toast(e.code === 'MAX_SEATS_EXCEEDED' ? 'warning' : 'danger', e.message);
   }
 
-  private toast(tone: Tone, message: string): void {
-    this.toasts.show({ tone, message });
+  private toast(tone: Tone, message: string, duration?: number): void {
+    this.toasts.show({ tone, message, duration });
   }
 }
 

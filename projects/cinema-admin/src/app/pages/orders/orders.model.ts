@@ -1,7 +1,7 @@
 import { ParamMap } from '@angular/router';
-import { OrderQuery, OrderView, ShowtimeView } from '@cinema/api-client';
+import { OrderDetail, OrderEvent, OrderQuery, OrderView, ShowtimeView } from '@cinema/api-client';
 import { toSeatType } from '@cinema/seat-map';
-import { FilterOption, formatDateKey, formatDayLabel, formatTime, parseVnDateKey, vnDateKey } from '@cinema/ui';
+import { FilterOption, formatDateKey, formatDayLabel, formatTime, formatVND, IconName, parseVnDateKey, Tone, vnDateKey } from '@cinema/ui';
 import { shiftDay } from '../../shared/day';
 
 export const PAGE_SIZE = 20;
@@ -124,9 +124,12 @@ export function phoneText(phone: string): string {
   return /^0\d{9}$/.test(digits) ? `${digits.slice(0, 4)} ${digits.slice(4, 7)} ${digits.slice(7)}` : phone;
 }
 
+const byLabel = (a: string, b: string) => a.localeCompare(b, 'vi', { numeric: true });
+export const sortedSeats = (o: OrderView) => [...o.seats].sort((a, b) => byLabel(a.label, b.label));
+const seatLabels = (o: OrderView) => sortedSeats(o).map((s) => s.label).join(', ');
+
 export function seatsText(o: OrderView): string {
-  return [...o.seats]
-    .sort((a, b) => a.label.localeCompare(b.label, 'vi', { numeric: true }))
+  return sortedSeats(o)
     .map((s) => (toSeatType(s.type ?? '') === 'couple' ? `${s.label} (đôi)` : s.label))
     .join(', ');
 }
@@ -155,4 +158,90 @@ export function showOptions(list: ShowtimeView[]): FilterOption[] {
     .filter((s) => s.status !== 'CANCELLED')
     .sort((a, b) => Date.parse(a.startsAt) - Date.parse(b.startsAt) || a.roomName.localeCompare(b.roomName, 'vi', { numeric: true }))
     .map((s) => ({ value: s.id, label: showLabel(s) }));
+}
+
+export interface OrderStep {
+  title: string;
+  time: string;
+  note: string;
+  kind: '' | 'brand' | 'ok' | 'bad';
+  icon: IconName;
+}
+
+function stepHead(e: OrderEvent, o: OrderView): Pick<OrderStep, 'title' | 'kind' | 'icon'> {
+  switch (e.status) {
+    case 'PENDING_PAYMENT':
+      return { title: `Tạo đơn, giữ ghế ${seatLabels(o)}`, kind: '', icon: 'armchair' };
+    case 'PAID':
+      return { title: isCounter(o) ? 'Thu tiền tại quầy, phát vé' : 'Đã thanh toán, phát vé', kind: 'ok', icon: 'check' };
+    case 'EXPIRED':
+      return { title: 'Hết hạn thanh toán, nhả ghế', kind: '', icon: 'hourglass' };
+    case 'CANCELLED':
+      return { title: 'Đơn bị hủy trước khi thanh toán', kind: '', icon: 'circle-x' };
+    case 'PAID_NO_SEAT':
+      return { title: 'Đã trả tiền nhưng ghế không còn', kind: 'bad', icon: 'triangle-alert' };
+    case 'REFUND_PENDING':
+      return { title: 'Hủy vé, đang hoàn tiền', kind: 'brand', icon: 'rotate-ccw' };
+    case 'REFUNDED':
+      return { title: 'Đã hoàn tiền', kind: 'ok', icon: 'check' };
+    default:
+      return { title: e.status, kind: '', icon: 'info' };
+  }
+}
+
+/** "19:04:11"; không cùng ngày tạo đơn thì "00:00:05, 13/12" */
+function stepTime(at: Date, createdAt: string): string {
+  const [day, created] = [vnDateKey(at), vnDateKey(new Date(createdAt))];
+  return `${formatTime(at)}:${String(at.getUTCSeconds()).padStart(2, '0')}${day === created ? '' : `, ${formatDateKey(day, otherYear(day, created))}`}`;
+}
+
+export function orderSteps({ order, events }: OrderDetail): OrderStep[] {
+  return events.map((e) => ({ ...stepHead(e, order), time: stepTime(new Date(e.at), order.createdAt), note: e.note ?? '' }));
+}
+
+export const isCounter = (o: OrderView) => o.channel === 'COUNTER';
+/** Rạp đã hủy vé. Đơn không giữ được ghế cũng REFUNDED nhưng `paidAt` trống. */
+export const isCancelled = (o: OrderView) => o.status === 'REFUND_PENDING' || (o.status === 'REFUNDED' && !!o.paidAt);
+
+const card = (o: OrderView) => o.paymentMethod === 'CARD';
+
+export const STARTED_TEXT = 'Suất đã chiếu. Chỉ chủ rạp hủy được đơn này.';
+export const usedText = (labels: string[]) => `Vé ${[...labels].sort(byLabel).join(', ')} đã soát nên không hủy đơn được.`;
+
+/** Vì sao đơn đã trả tiền này chưa hủy được. */
+export function refundBlock(o: OrderView, owner: boolean, nowMs: number): string | undefined {
+  const used = o.tickets.filter((t) => t.status === 'USED').map((t) => t.seatLabel);
+  if (used.length) return usedText(used);
+  return !owner && Date.parse(o.showtime.startsAt) <= nowMs ? STARTED_TEXT : undefined;
+}
+
+export function refundQuestion(o: OrderView): string {
+  const money = formatVND(o.amount);
+  const back = !isCounter(o)
+    ? `Khách được hoàn ${money} qua cổng thanh toán.`
+    : `Khi hệ thống báo đã hủy, bạn ${card(o) ? `hoàn ${money} trên máy thẻ` : `trả khách ${money} tiền mặt`}.`;
+  return `Vé ${seatLabels(o)} hết hiệu lực ngay, ghế được bán lại. ${back}`;
+}
+
+/** Gửi hủy rồi mà không biết server đã làm chưa. */
+export const refundUnsure = (o: OrderView) =>
+  isCounter(o)
+    ? 'Chưa rõ đã hủy chưa. Bạn đừng trả tiền cho khách tới khi đơn hiện Đã hoàn tiền.'
+    : 'Chưa rõ đã hủy chưa. Có mạng lại thì bạn xem trạng thái đơn nhé. Tiền hoàn qua cổng thanh toán, bạn không trả cho khách.';
+
+export interface Notice {
+  tone: Extract<Tone, 'success' | 'warning' | 'danger' | 'info'>;
+  text: string;
+}
+
+/** Lời báo khi đơn vừa chuyển sang đã hủy. `mine`: do chính lần gửi vừa rồi; người khác hủy thì họ đã được dặn trả tiền. */
+export function refundNotice(o: OrderView, mine: boolean): Notice {
+  if (isCounter(o))
+    return mine
+      ? { tone: 'success', text: `Đã hủy đơn. Bây giờ bạn trả khách ${formatVND(o.amount)}${card(o) ? ' trên máy thẻ' : ' tiền mặt'}.` }
+      : { tone: 'warning', text: 'Đơn này đã được hủy từ trước, xem người hủy ở Lịch sử trạng thái. Bạn đừng trả tiền cho khách lần nữa.' };
+  if (!mine) return { tone: 'info', text: `Đơn ${o.code} đã được hủy từ trước.` };
+  return o.status === 'REFUNDED'
+    ? { tone: 'success', text: `Đã hủy đơn ${o.code} và hoàn tiền` }
+    : { tone: 'warning', text: `Đã hủy đơn ${o.code}. Cổng thanh toán chưa phản hồi, hệ thống tự hoàn tiền sau.` };
 }

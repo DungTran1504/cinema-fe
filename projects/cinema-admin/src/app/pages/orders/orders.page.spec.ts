@@ -1,17 +1,18 @@
 import { Location } from '@angular/common';
 import { provideHttpClient, withInterceptors } from '@angular/common/http';
 import { HttpTestingController, provideHttpClientTesting, TestRequest } from '@angular/common/http/testing';
-import { Component } from '@angular/core';
+import { Component, signal } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 import { provideRouter, Router, withComponentInputBinding } from '@angular/router';
 import { RouterTestingHarness } from '@angular/router/testing';
-import { AUTH_SESSION, OrderPage, ServerClock, ShowtimeView, staffAuthInterceptor, StaffRole } from '@cinema/api-client';
+import { AUTH_SESSION, OrderDetail, OrderPage, ServerClock, ShowtimeView, staffAuthInterceptor, StaffRole } from '@cinema/api-client';
 import { ToastService } from '@cinema/ui';
 import { routes } from '../../app.routes';
 import { RapStore } from '../../core/rap.store';
 import { AUTH, CINEMAS, CINEMAS_URL, flushRap, flushStart, KEY, TENANT, TENANT_URL, tokens } from '../../core/session.fixture';
 import { SessionStore } from '../../core/session.store';
-import { COUNTER, counterOrder, LATE_SHOW, LIST, NOW, order, ORDERS_URL, PAID, pageOf, SHOWS, uid, vnTime } from './orders.fixture';
+import { PendingRefunds } from '../../shared/pending-refunds';
+import { COUNTER, counterOrder, detail, LATE_SHOW, LIST, NOW, order, ORDERS_URL, PAID, pageOf, refunded, SHOWS, uid, vnTime } from './orders.fixture';
 import { OrdersPage } from './orders.page';
 
 const SHOWS_URL = '/api/v1/core/admin/showtimes';
@@ -34,14 +35,20 @@ const setOnLine = (v: boolean) => {
 const paramsOf = (r: TestRequest) => Object.fromEntries(r.request.params.keys().map((k) => [k, r.request.params.get(k)]));
 const TODAY = { cinemaId: 'c1', from: '2026-12-12', to: '2026-12-12', page: '0', size: '20' };
 
+const refunds = { count: signal(0), reload: vi.fn() };
+
 async function setup(roles: StaffRole[] = ['TENANT_OWNER'], cinemas = CINEMAS) {
   TestBed.configureTestingModule({
     providers: [
       provideRouter([{ path: 'don-hang', component: OrdersPage }, { path: '**', component: Blank }]),
       provideHttpClient(),
       provideHttpClientTesting(),
+      // Khung cung cấp thật; ở đây chỉ cần số và lời bảo hỏi lại.
+      { provide: PendingRefunds, useValue: refunds },
     ],
   });
+  refunds.count.set(0);
+  refunds.reload.mockClear();
   const harness = await RouterTestingHarness.create();
   const ctrl = TestBed.inject(HttpTestingController);
   const router = TestBed.inject(Router);
@@ -145,8 +152,28 @@ async function setup(roles: StaffRole[] = ['TENANT_OWNER'], cinemas = CINEMAS) {
     location[by]();
     await settle();
   };
+  /** Trả lời lời gọi đọc đơn của ngăn kéo. */
+  const serve = async (d: OrderDetail) => {
+    ctrl.expectOne((r) => r.method === 'GET' && r.url === `${ORDERS_URL}/${d.order.id}`).flush(d);
+    await settle();
+  };
+  const esc = async () => {
+    document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true, cancelable: true }));
+    await settle();
+  };
+  /** Hủy đơn đang mở trong ngăn kéo. */
+  const refund = async (d: OrderDetail) => {
+    await press('Hủy và hoàn tiền');
+    const why = $<HTMLTextAreaElement>('.cb-dialog textarea')!;
+    why.value = 'Khách đổi suất';
+    why.dispatchEvent(new Event('input', { bubbles: true }));
+    why.form!.requestSubmit();
+    await settle();
+    ctrl.expectOne(`${ORDERS_URL}/${d.order.id}/refund`).flush(d);
+    await settle();
+  };
   return {
-    harness, ctrl, router, location, rap, root, $, $$, settle, pause, calls, one, serveShows, reply, fails, goto, boot, beat, chip, chips, pick, box, type, enter, rows, cells, codes, button, press, sub,
+    serve, esc, refund, harness, ctrl, router, location, rap, root, $, $$, settle, pause, calls, one, serveShows, reply, fails, goto, boot, beat, chip, chips, pick, box, type, enter, rows, cells, codes, button, press, sub,
     toasts, go,
   };
 }
@@ -665,6 +692,130 @@ describe('OrdersPage', () => {
     });
   });
 
+  describe('ngăn kéo đơn', () => {
+    const drawer = (t: Awaited<ReturnType<typeof setup>>) => t.$('.cb-drawer');
+
+    it('bấm dòng thì mở; Esc xóa don khỏi địa chỉ, giữ bộ lọc, trả focus về dòng', async () => {
+      const t = await setup();
+      await t.boot('/don-hang?kenh=online');
+      t.rows()[1].focus();
+      t.rows()[1].click();
+      await t.settle();
+      await t.serve(detail(COUNTER));
+      expect([t.router.url, text(t.$('.cb-drawer__title'))]).toEqual([`/don-hang?kenh=online&don=${uid(2)}`, 'Đơn MX7K3Q02']);
+      await t.esc();
+      expect([drawer(t), t.router.url, document.activeElement === t.rows()[1]]).toEqual([null, '/don-hang?kenh=online', true]);
+      // đóng không thêm bước lịch sử: Back không mở lại đơn vừa đóng
+      await t.go('back');
+      expect([drawer(t), t.router.url.includes('don=')]).toEqual([null, false]);
+    });
+
+    it('mở từ link: đơn có trong trang thì đóng xong focus về dòng của nó', async () => {
+      const t = await setup();
+      await t.boot(`/don-hang?don=${uid(3)}`);
+      await t.serve(detail(LIST[2]));
+      await t.press('Đóng');
+      expect([drawer(t), t.router.url, document.activeElement === t.rows()[2]]).toEqual([null, '/don-hang', true]);
+    });
+
+    it('mở từ link tới đơn không nằm trong trang đang xem, ở cụm khác: vẫn mở; đóng thì focus về ô tìm', async () => {
+      const t = await setup();
+      await t.boot(`/don-hang?tt=da-huy&don=${uid(77)}`, pageOf([], 0, 0));
+      await t.serve(detail(order(77, { cinemaId: 'c2' })));
+      expect(text(t.$('.cb-drawer__title'))).toBe('Đơn MX7K3Q77');
+      await t.esc();
+      expect([drawer(t), t.router.url, document.activeElement === t.box()]).toEqual([null, '/don-hang?tt=da-huy', true]);
+    });
+
+    it('danh sách lỗi thì đơn trong link vẫn mở được', async () => {
+      const t = await setup();
+      await t.goto(`/don-hang?don=${uid(1)}`);
+      await t.fails(refuse(503));
+      await t.serve(detail(PAID));
+      expect(text(t.$('.cb-drawer__title'))).toBe('Đơn MX7K3Q01');
+    });
+
+    it('Back đóng ngăn kéo và trả focus về dòng; sang đơn khác bằng địa chỉ thì hiện đơn đó', async () => {
+      const t = await setup();
+      await t.boot();
+      t.rows()[0].focus();
+      t.rows()[0].click();
+      await t.settle();
+      await t.serve(detail(PAID));
+      await t.go('back');
+      expect([drawer(t), document.activeElement === t.rows()[0]]).toEqual([null, true]);
+      await t.goto(`/don-hang?don=${uid(1)}`);
+      await t.serve(detail(PAID));
+      await t.goto(`/don-hang?don=${uid(2)}`);
+      await t.serve(detail(COUNTER));
+      expect([t.$$('.cb-drawer').length, text(t.$('.cb-drawer__title')), t.$('.cb-drawer')!.contains(document.activeElement)]).toEqual([1, 'Đơn MX7K3Q02', true]);
+    });
+
+    it('lời dặn trả tiền của đơn này không theo sang đơn khác', async () => {
+      const t = await setup();
+      await t.boot(`/don-hang?don=${uid(2)}`);
+      await t.serve(detail(COUNTER));
+      await t.refund(refunded(detail(COUNTER), 'Thu ngân · Khách đổi suất'));
+      expect(text(t.$('.od-notice'))).toContain('Bây giờ bạn trả khách');
+      await t.goto(`/don-hang?don=${uid(9)}`);
+      await t.serve(detail(counterOrder(9)));
+      expect([text(t.$('.cb-drawer__title')), t.$('.od-notice')]).toEqual(['Đơn MX7K3Q09', null]);
+    });
+
+    it('hủy xong: danh sách và số đếm ở menu tải lại; dòng biến mất vì đang lọc thì ngăn kéo vẫn mở, đóng thì focus về ô tìm', async () => {
+      const t = await setup();
+      await t.boot(`/don-hang?tt=da-thanh-toan`, pageOf([PAID, COUNTER]));
+      t.rows()[1].focus();
+      t.rows()[1].click();
+      await t.settle();
+      await t.serve(detail(COUNTER));
+      expect([t.calls().length, refunds.reload.mock.calls.length]).toEqual([0, 0]);
+      await t.refund(refunded(detail(COUNTER), 'Thu ngân · Khách đổi suất'));
+      expect(refunds.reload).toHaveBeenCalledTimes(1);
+      await t.reply(pageOf([PAID]));
+      expect([t.codes(), text(t.$('.cb-drawer .cb-badge')), t.router.url.includes(`don=${uid(2)}`)]).toEqual([['MX7K3Q01'], 'Đã hoàn tiền', true]);
+      expect(text(t.$('.od-notice'))).toBe('Đã hủy đơn. Bây giờ bạn trả khách 190.000\u00a0₫ tiền mặt.');
+      await t.esc();
+      expect([drawer(t), document.activeElement === t.box()]).toEqual([null, true]);
+    });
+  });
+
+  describe('dòng nhắc đơn chờ hoàn tiền', () => {
+    const line = (t: Awaited<ReturnType<typeof setup>>) => text(t.$('.dh-refunds'));
+
+    it('có đơn chờ hoàn: nhắc và dẫn tới mọi ngày; đang xem đúng các đơn đó thì thôi', async () => {
+      const t = await setup(['CINEMA_MANAGER']);
+      await t.boot();
+      expect(line(t)).toBe('');
+      refunds.count.set(3);
+      await t.settle();
+      expect([line(t), t.$('.dh-refunds a')!.getAttribute('href')]).toEqual(['3 đơn đang chờ hoàn tiền · Xem', '/don-hang?tt=dang-hoan&ngay=moi-ngay']);
+      t.$('.dh-refunds a')!.click();
+      await t.settle();
+      expect(await t.reply()).toEqual({ cinemaId: 'c1', status: 'PAID_NO_SEAT,REFUND_PENDING', page: '0', size: '20' });
+      expect(line(t)).toBe('');
+      // chỉ còn hôm nay thì chưa đủ các đơn đó
+      await t.pick('Ngày', 'Hôm nay');
+      expect(line(t)).toBe('3 đơn đang chờ hoàn tiền · Xem');
+    });
+
+    it('đang lọc kênh, suất hay trang sau mà bấm Xem thì bỏ các lọc đó', async () => {
+      const t = await setup();
+      refunds.count.set(1);
+      await t.boot('/don-hang?kenh=quay&trang=2', pageOf(LIST, 45));
+      t.$('.dh-refunds a')!.click();
+      await t.settle();
+      expect(t.router.url).toBe('/don-hang?tt=dang-hoan&ngay=moi-ngay');
+    });
+
+    it('đang tìm thì không chen thêm dòng này', async () => {
+      const t = await setup();
+      refunds.count.set(1);
+      await t.boot('/don-hang?tim=ABCD2345');
+      expect(line(t)).toBe('');
+    });
+  });
+
   describe('theo vai trò', () => {
     it('thu ngân: không có Xuất CSV, có câu nhắc chỉ thấy đơn của mình; đang tìm thì thay bằng câu tìm', async () => {
       const { boot, button, $, type, enter, reply } = await setup(['CASHIER']);
@@ -778,7 +929,7 @@ describe('quyền vào /don-hang', () => {
   });
   afterEach(() => document.documentElement.removeAttribute('style'));
 
-  async function open(roles: StaffRole[], allowed: boolean) {
+  async function open(roles: StaffRole[], allowed: boolean, url = '/don-hang') {
     localStorage.setItem(KEY, 'R1');
     TestBed.configureTestingModule({
       providers: [
@@ -790,17 +941,46 @@ describe('quyền vào /don-hang', () => {
     });
     const harness = await RouterTestingHarness.create();
     const ctrl = TestBed.inject(HttpTestingController);
-    const nav = harness.navigateByUrl('/don-hang');
+    const nav = harness.navigateByUrl(url);
     await flushStart(ctrl, roles);
     if (allowed) await flushRap(ctrl);
     await nav;
-    return { ctrl, root: harness.fixture.nativeElement as HTMLElement };
+    const settle = async () => {
+      for (let i = 0; i < 3; i++) {
+        await new Promise((r) => setTimeout(r));
+        await harness.fixture.whenStable();
+      }
+    };
+    await settle();
+    return { ctrl, settle, root: harness.fixture.nativeElement as HTMLElement };
   }
 
   it('soát vé: không có quyền, không hỏi đơn', async () => {
     const { ctrl, root } = await open(['TICKET_CHECKER'], false);
     expect(text(root)).toContain('Bạn không có quyền xem trang này');
     expect(ctrl.match((r) => r.url === ORDERS_URL)).toEqual([]);
+  });
+
+  it('khung thật: hủy đơn xong thì số ở menu hỏi lại ngay, không chờ nhịp', async () => {
+    const { ctrl, root, settle } = await open(['TENANT_OWNER'], true, `/don-hang?don=${uid(1)}`);
+    const count = () => ctrl.match((r) => r.url === ORDERS_URL && r.params.get('size') === '1').filter((r) => !r.cancelled);
+    count()[0].flush(pageOf([], 0, 0));
+    ctrl.expectOne(`${ORDERS_URL}/${uid(1)}`).flush(detail(PAID));
+    await settle();
+    expect(root.querySelector('.ad-count')).toBeNull();
+    [...root.querySelectorAll<HTMLButtonElement>('.cb-drawer__foot button')].find((b) => text(b) === 'Hủy và hoàn tiền')!.click();
+    await settle();
+    const why = root.querySelector<HTMLTextAreaElement>('.cb-dialog textarea')!;
+    why.value = 'Khách đổi suất';
+    why.dispatchEvent(new Event('input', { bubbles: true }));
+    why.form!.requestSubmit();
+    await settle();
+    ctrl.expectOne(`${ORDERS_URL}/${uid(1)}/refund`).flush(refunded(detail(PAID), 'Thu ngân · Khách đổi suất', { pending: true }));
+    await settle();
+    count()[0].flush(pageOf([], 1, 2));
+    await settle();
+    expect(text(root.querySelector('.ad-count'))).toBe('1');
+    expect(text(root.querySelector('.dh-refunds'))).toBe('1 đơn đang chờ hoàn tiền · Xem');
   });
 
   it.each<StaffRole>(['CASHIER', 'CINEMA_MANAGER', 'TENANT_OWNER'])('%s vào được', async (role) => {

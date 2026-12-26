@@ -61,7 +61,7 @@ describe('attention', () => {
 
   it('đơn không giữ được ghế: đã hoàn, đang hoàn', () => {
     expect(only(summary({ noSeat: noSeat(1, 190_000) }))).toEqual([
-      { tone: 'danger', title: '1 đơn không giữ được ghế', desc: 'Đã hoàn tự động 190.000\u00a0₫ cho khách · MX8F2KQ' },
+      { tone: 'danger', title: '1 đơn không giữ được ghế', desc: 'Đã hoàn tự động 190.000\u00a0₫ cho khách · MX8F2KQ', link: { label: 'Xem', path: '/don-hang', query: { tim: 'MX8F2KQ' } } },
     ]);
     expect(only(summary({ noSeat: noSeat(1, 190_000, 1, 190_000) }))[0].desc).toBe('Đang hoàn 190.000\u00a0₫ cho khách · MX8F2KQ');
   });
@@ -70,6 +70,12 @@ describe('attention', () => {
     const [a] = only(summary({ noSeat: noSeat(3, 570_000, 1, 190_000) }));
     expect(a.title).toBe('3 đơn không giữ được ghế');
     expect(a.desc).toBe('Đang hoàn 190.000\u00a0₫, đã hoàn tự động 380.000\u00a0₫ cho khách · MX8F2KQ và 2 đơn khác');
+  });
+
+  it('đơn không giữ được ghế có link Xem: một đơn thì tìm đúng mã, nhiều đơn hoặc không có mã thì lọc theo trạng thái', () => {
+    const all = { label: 'Xem', path: '/don-hang', query: { tt: 'khong-giu-duoc-ghe', ngay: 'moi-ngay' } };
+    expect(only(summary({ noSeat: noSeat(2, 380_000) }))[0].link).toEqual(all);
+    expect(only(summary({ noSeat: { ...noSeat(1, 190_000), latestCode: null } }))[0].link).toEqual(all);
   });
 
   it('suất nháp ngày mai, suất hủy không tính', () => {

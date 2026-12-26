@@ -8,6 +8,8 @@
 .dh-day { width: 150px; }
 .dh-show { max-width: 340px; }
 .dh-note { gap: var(--space-2); margin: 0; padding: var(--space-2) var(--space-4); border-bottom: 1px solid var(--line); background: var(--info-soft); }
+/* Màu của số đếm ở menu, để nhận ra là cùng một việc. */
+.dh-refunds { background: var(--warning-soft); }
 .dh-state { padding: 40px var(--space-6); }
 .is-old { opacity: 0.6; }
 /* Bảng nằm sát dưới dòng nhắc có nền: góc bo của nó để hở hai mẩu trắng. */

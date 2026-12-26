@@ -1,4 +1,4 @@
-import { OrderAdminApi, OrderPage, OrderView, ShowtimeView } from '@cinema/api-client';
+import { OrderAdminApi, OrderDetail, OrderEvent, OrderPage, OrderStatus, OrderView, ShowtimeView } from '@cinema/api-client';
 import { of } from 'rxjs';
 
 export const ORDERS_URL = '/api/v1/booking/admin/orders';
@@ -41,6 +41,27 @@ export const NO_SEAT = order(
   ['L4*'],
 );
 export const LIST = [PAID, COUNTER, NO_SEAT];
+
+export const event = (status: OrderStatus, hms: string, note: string | null = null, day = '2026-12-12'): OrderEvent => ({
+  status, note, at: new Date(`${day}T${hms}+07:00`).toISOString(),
+});
+
+/** Đơn đã trả tiền với lịch sử như server ghi: đơn quầy không có bước chờ thanh toán. */
+export const detail = (o: OrderView, ...more: OrderEvent[]): OrderDetail => ({
+  order: o,
+  events: [...(o.channel === 'ONLINE' ? [event('PENDING_PAYMENT', '19:04:11', 'Tạo đơn, chờ thanh toán')] : []), event('PAID', '19:05:41', 'Đã thanh toán'), ...more],
+});
+
+/** Đơn sau khi rạp hủy, như server trả. `pending`: cổng thanh toán chưa hoàn xong. */
+export function refunded(d: OrderDetail, note: string, { at = NOW, pending = false } = {}): OrderDetail {
+  const online = d.order.channel === 'ONLINE';
+  const status = online && pending ? 'REFUND_PENDING' : 'REFUNDED';
+  const done = online && !pending ? [{ status, note: 'Đã hoàn tiền qua cổng thanh toán', at } as OrderEvent] : [];
+  return {
+    order: { ...d.order, status, qr: null, refundedAt: status === 'REFUNDED' ? at : null, tickets: d.order.tickets.map((t) => ({ ...t, status: 'VOID', qr: null })) },
+    events: [...d.events, { status: online ? 'REFUND_PENDING' : 'REFUNDED', note, at }, ...done],
+  };
+}
 
 export const pageOf = (items: OrderView[], total = items.length, tickets = total * 2): OrderPage => ({ items, total, tickets });
 

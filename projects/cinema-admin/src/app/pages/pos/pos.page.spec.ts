@@ -13,10 +13,10 @@ import { ToastService } from '@cinema/ui';
 import { RapStore } from '../../core/rap.store';
 import { AUTH, CINEMAS, CINEMAS_URL, REFUSED, TENANT, TENANT_URL, tokens } from '../../core/session.fixture';
 import { SessionStore } from '../../core/session.store';
+import { PrintService } from '../../shared/print.service';
 import { FakeResizeObserver } from '../../shared/resize-observer.fixture';
 import { CounterCart } from './counter-cart';
 import { PosPage } from './pos.page';
-import { PrintService } from './print.service';
 
 const ADMIN = '/api/v1/core/admin';
 const B = '/api/v1/booking';
@@ -1659,6 +1659,24 @@ describe('PosPage: tải lại trang, hết phiên', () => {
     await pick('g8');
     expect($('.pos-done')).toBeNull();
     expect(text($('.pos-carthead h2'))).toBe('1 ghế đã chọn');
+  });
+
+  it('đơn đã thu rồi bị hủy: quầy về Đơn mới, không hiện như vừa bán, không in vé', async () => {
+    sessionStorage.setItem(SAVED, JSON.stringify({ showtimeId: 's1', holdId: 'h1' }));
+    const { ctrl, $, button, settle, goto, flushDay, flushSeats } = await setup();
+    await goto('/quay?suat=s1');
+    await flushDay();
+    ctrl.expectOne(`${HOLDS}/h1`).flush(hold([], { status: 'CONVERTED', orderId: 'o1' }));
+    await settle();
+    ctrl.expectOne(`${B}/admin/orders/o1`).flush({ order: { ...ORDER, status: 'REFUNDED' } });
+    await settle();
+    await flushSeats();
+    expect([$('.pos-done'), button('In lại'), text($('.pos-carthead'))]).toEqual([null, undefined, 'Đơn mớiChưa có ghế']);
+    expect(TestBed.inject(ToastService).toasts().map((t) => t.message)).toEqual([
+      'Đơn 9PUUA8UA đã bị hủy, vé không còn hiệu lực. Bạn xem ở Đơn hàng trước khi trả hay thu thêm tiền nhé.',
+    ]);
+    await new Promise((r) => setTimeout(r, 50));
+    expect(print).not.toHaveBeenCalled();
   });
 
   it('đơn đã thu tìm thấy muộn, lúc chọn ghế tiếp', async () => {

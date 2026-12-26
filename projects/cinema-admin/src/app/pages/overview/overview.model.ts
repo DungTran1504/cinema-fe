@@ -99,11 +99,13 @@ function seatList(labels: string[]): string {
 function noSeatIssue({ noSeat: n }: ReportSummary): Attention {
   const refunded = n.amount - n.pendingAmount;
   const parts = [n.pending > 0 && `Đang hoàn ${formatVND(n.pendingAmount)}`, refunded > 0 && `Đã hoàn tự động ${formatVND(refunded)}`].filter(Boolean);
+  const query: Record<string, string> = n.orders === 1 && n.latestCode ? { tim: n.latestCode } : { tt: 'khong-giu-duoc-ghe', ngay: 'moi-ngay' };
   const code = n.latestCode && ` · ${n.latestCode}${n.orders > 1 ? ` và ${n.orders - 1} đơn khác` : ''}`;
   return {
     tone: 'danger',
     title: `${n.orders} đơn không giữ được ghế`,
     desc: `${parts.join(', ').replace(', Đã', ', đã')} cho khách${code ?? ''}`,
+    link: { label: 'Xem', path: '/don-hang', query },
   };
 }
 

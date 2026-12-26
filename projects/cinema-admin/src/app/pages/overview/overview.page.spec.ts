@@ -296,7 +296,7 @@ describe('OverviewPage', () => {
     expect(issues().map((i) => i[0])).toEqual(['2 suất ngày mai còn ở Nháp']);
   });
 
-  it('Cần chú ý: đủ ba loại việc, suất nháp và ghế hỏng có link', async () => {
+  it('Cần chú ý: đủ ba loại việc, việc nào cũng có link', async () => {
     const { goto, report, extras, issues, $, $$ } = await setup();
     await goto();
     await report(summary({ noSeat: { orders: 1, pending: 0, amount: 190_000, pendingAmount: 0, latestCode: '8F2KQ' } }));
@@ -307,7 +307,7 @@ describe('OverviewPage', () => {
       ['Phòng 3 có 2 ghế hỏng', 'F1 và H18 đang khóa, không bán'],
     ]);
     expect(text($('section[aria-labelledby="attn"] .cb-badge'))).toBe('3 việc');
-    expect($$('.ad-list a').map((a) => [text(a), a.getAttribute('href')])).toEqual([['Mở bán', `/lich-chieu?ngay=${TOMORROW}`], ['Sửa', '/cum-rap/phong/r3']]);
+    expect($$('.ad-list a').map((a) => [text(a), a.getAttribute('href')])).toEqual([['Xem', '/don-hang?tim=8F2KQ'], ['Mở bán', `/lich-chieu?ngay=${TOMORROW}`], ['Sửa', '/cum-rap/phong/r3']]);
   });
 
   it('không có việc nào', async () => {

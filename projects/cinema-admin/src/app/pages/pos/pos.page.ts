@@ -44,10 +44,11 @@ import { CHECKERS, hasRole, MANAGERS, roleName } from '../../core/staff.guard';
 import { DayShow, DayShowsLoader } from '../../shared/day-shows';
 import { moneyText, typeMoney } from '../../shared/money';
 import { pollWhileVisible } from '../../shared/poll';
+import { printTickets } from '../../shared/print-tickets';
+import { PrintService } from '../../shared/print.service';
 import { CounterCart } from './counter-cart';
 import { DONE_GUARD_MS, enterAction, enterTarget } from './pos-keys';
-import { changeOf, COUNTER_MAX_SEATS, PosShow, posShows, printTickets, QUICK, UNSURE_TEXT, withNote } from './pos.model';
-import { PrintService } from './print.service';
+import { changeOf, COUNTER_MAX_SEATS, PosShow, posShows, QUICK, UNSURE_TEXT, withNote } from './pos.model';
 
 const MINUTE = 60_000;
 const OCCUPANCY_MS = 15_000;

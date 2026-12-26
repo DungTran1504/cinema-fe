@@ -246,7 +246,7 @@
     3. Bỏ `Quầy 2`, `Cửa 1` khỏi chữ vì backend không có quầy, cửa.
     4. Mã vé là `<mã đơn>-<số thứ tự>`. Nhập tay nhận cả mã đơn (cả nhóm vào) lẫn mã vé (một ghế).
     5. Đọc QR bằng `jsqr` 1.4.0, chỉ tải ở màn Soát vé. Chưa thử điện thoại thật (cần HTTPS trong mạng LAN).
-    6. Hủy vé, hoàn tiền tại quầy: không làm ở bước 5, quyết khi làm màn Đơn hàng (bước 6).
+    6. Hủy vé, hoàn tiền tại quầy: không làm ở bước 5; từ 6c làm ở màn Đơn hàng, chỉ chủ rạp và quản lý.
   - Chênh lệch còn lại so với ảnh: các điểm "Khác nguồn" ghi ở ba mục trên; vé in của suất mở bán trước cinema-be 4b thiếu phân loại tuổi và định dạng.
   - Minor để sau:
     - Tab khác đăng nhập bằng người khác thì tab này tự đổi sang người đó ở lần làm mới token kế tiếp, danh sách cụm vẫn của người cũ.
@@ -290,7 +290,7 @@
   - Tự hỏi lại mỗi 15 giây (`summary` + `revenue-7d`); suất ngày mai và phòng chỉ hỏi khi mở trang, đổi cụm, sang ngày, hoặc hiện lại tab. Qua 0 giờ tự sang ngày mới.
   - Cách tính: doanh thu và vé theo ngày trả tiền; lấp đầy = ghế đã bán / ghế bán được của các suất trong ngày; so với cùng thứ tuần trước tới cùng giờ. Cột Doanh thu trong bảng là của cả suất nên cộng lại không bằng thẻ Doanh thu.
   - Khác nguồn `d4-Overview`, `d5-State`:
-    - Chưa có link `Xem` (đơn không giữ được ghế), chờ màn Đơn hàng (6c). Link `Sửa` (ghế hỏng) có từ 6b, mở đúng phòng trong Trình vẽ.
+    - Link `Xem` (đơn không giữ được ghế) có từ 6c, mở Đơn hàng. Link `Sửa` (ghế hỏng) có từ 6b, mở đúng phòng trong Trình vẽ.
     - `Xuất báo cáo` tải CSV của số đang hiện, tạo ngay trên trình duyệt.
     - Phân loại tuổi trong bảng không có chú giải khi rê chuột: khung cuộn của bảng cắt mất ở dòng đầu, và mỗi dòng thêm một lần Tab.
     - Khi đang kết nối lại vẫn giữ giờ cập nhật và nút `Xuất báo cáo` ở đầu trang.
@@ -452,12 +452,18 @@
   - Lưu chỉ gửi loại đã đổi. Mất phản hồi thì đọc lại rồi đối chiếu từng loại vừa gửi; không kiểm phiên bản nên hai người cùng sửa một loại thì người lưu sau thắng.
   - Khác ảnh: `Suất có giá khác bảng giá` thay cho `Suất đang có giá riêng`, mỗi dòng mở Lịch chiếu đúng ngày; suất chưa có giá ghi `0`, phòng không có loại ghế đó ghi `—`. Dưới 1280px hai cột xếp dọc, nhiều cụm thì tab xuống dòng.
   - Lối vào: dải báo mở bán lỗi vì chưa đặt giá (dặn sửa giá trong suất, vì Bảng giá chỉ áp cho suất tạo sau), dòng `Lấy từ Bảng giá…` ở hộp tạo suất (mở tab mới, quay lại thì ô chưa sửa lấy giá vừa đặt), chỗ trống ở bảng suất của Tổng quan.
-- [ ] Đơn hàng (`/don-hang`, chủ rạp, quản lý cụm, thu ngân) (+ ngăn kéo chi tiết: chưa làm, bấm dòng mới chỉ đổi `?don=`) (từ 6c, mới xem với API giả)
+- [x] Đơn hàng (`/don-hang`, chủ rạp, quản lý cụm, thu ngân) + ngăn kéo chi tiết, hộp hủy (từ 6c, mới xem với API giả)
   - Bộ lọc nằm hết ở địa chỉ: `ngay`, `suat`, `kenh`, `tt`, `tim`, `trang`, `don`; giá trị lạ về mặc định. Tự hỏi lại mỗi 30 giây; đổi trang giữ dòng cũ tới khi trang mới về; trang vượt cuối tự về trang cuối.
   - Đang tìm thì bỏ mọi bộ lọc và cụm: bốn chip khóa lại, có dòng nói đang tìm ở mọi ngày, mọi cụm được giao; `Bỏ tìm` thì về bộ lọc cũ. Phải gõ đủ mã đơn, mã vé hoặc số điện thoại.
   - Thu ngân chỉ thấy đơn mình bán, tìm đúng mã thì ra mọi đơn ở cụm được giao. Vào từ nút ở đầu quầy; ghế trong giỏ còn giữ để quay lại bán tiếp, không quay lại thì tự nhả khi hết hạn giữ.
   - `Xuất CSV` chỉ chủ rạp: theo bộ lọc lúc bấm, từng trang 100 đơn, tối đa 5.000 đơn, không có email. Đơn rời bộ lọc giữa chừng thì đọc lại trang trước để không sót; mất mạng thì không cho ra file.
-  - Số ở menu Đơn hàng là đơn còn nợ tiền khách của cụm đang chọn, hỏi lại mỗi phút, chỉ chủ rạp và quản lý.
+  - Số ở menu Đơn hàng là đơn còn nợ tiền khách của cụm đang chọn, hỏi lại mỗi phút và ngay sau khi hủy đơn, chỉ chủ rạp và quản lý. Có đơn như vậy thì trên bảng có dòng `N đơn đang chờ hoàn tiền · Xem`.
+  - Ngăn kéo theo `?don=`, mở được cả khi đơn không nằm trong trang đang xem; tự đọc lại mỗi 30 giây. `In vé` cho mọi vai trò, chỉ đơn đã thanh toán, bỏ vé đã hủy, vẫn in vé đã soát; địa chỉ theo cụm của đơn.
+  - `Hủy và hoàn tiền` chỉ chủ rạp và quản lý: khóa khi có vé đã soát, và với quản lý khi tới giờ chiếu (theo giờ server). Hủy cả đơn, bắt nhập lý do.
+  - Đơn quầy: chỉ dặn trả tiền khi server xác nhận chính lần gửi này đã hủy đơn (đúng tên, đúng lý do, không sớm hơn lúc gửi). Người khác đã hủy trước, hoặc mất phản hồi mà không đọc lại được, thì dặn đừng trả. Mở lại đơn đã hủy không dặn trả lần nữa.
+  - Khác ảnh ở ngăn kéo: không có hai bước `Chuyển sang cổng thanh toán`, `Cổng báo thanh toán thành công` (API không có); đơn ở cụm khác ghi thêm tên cụm; đơn quầy có `Hình thức` thay cho `Cổng`, `Mã giao dịch`.
+  - Lối vào: Tổng quan (`Xem` ở đơn không giữ được ghế), ngăn kéo suất ở Lịch chiếu (`Xem đơn`, cả khi hủy suất bị từ chối vì đã có vé).
+  - Quầy tìm lại đơn dở mà đơn đã bị hủy thì báo, không hiện như vừa bán xong và không in vé.
   - Khác ảnh: 20 dòng mỗi trang; đơn không tạo hôm nay ghi thêm ngày; dưới tên phim có ngày chiếu nếu không phải hôm nay, tên cụm nếu ở cụm khác. Dưới khoảng 1200px bảng cuộn ngang trong khung.
 - [x] Nhân viên (`/nhan-vien`, chỉ chủ rạp) + hộp mời, sửa (từ 6c, mới xem với API giả)
   - Không gửi email mời: tạo xong hiện mật khẩu tạm một lần để chủ rạp tự gửi. Không mời thêm chủ rạp được; hộp có thêm `Họ tên` và `Mọi cụm`.

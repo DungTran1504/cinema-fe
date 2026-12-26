@@ -1,9 +1,9 @@
 import { convertToParamMap, Params } from '@angular/router';
 import { OrderStatus } from '@cinema/api-client';
 import { STATUSES } from '@cinema/ui';
-import { counterOrder, order, showtime, SHOWS, uid, vnTime } from './orders.fixture';
+import { counterOrder, detail, event, order, showtime, SHOWS, uid, vnTime } from './orders.fixture';
 import {
-  CHANNEL_OPTIONS, createdText, dayText, orderBadge, OrderFilter, parseFilter, phoneText, seatsText, showLabel, showNote, showOptions, showsDay, STATUS_OPTIONS, toQuery,
+  CHANNEL_OPTIONS, createdText, dayText, orderBadge, OrderFilter, orderSteps, parseFilter, phoneText, seatsText, showLabel, showNote, showOptions, showsDay, STATUS_OPTIONS, toQuery,
 } from './orders.model';
 
 const TODAY = '2026-12-12';
@@ -147,5 +147,45 @@ describe('một dòng đơn', () => {
     expect(showNote(counterOrder(1, { showtime: { startsAt: vnTime('00:15', '2026-12-13') } }), 'c1', TODAY)).toBe('CN · 13/12');
     expect(showNote(order(1, other), 'c1', TODAY)).toBe('Mây Xanh Thủ Đức');
     expect(showNote(order(1, { ...other, showtime: { ...other.showtime, startsAt: vnTime('19:30', '2025-12-12') } }), 'c1', TODAY)).toBe('T6 · 12/12/2025 · Mây Xanh Thủ Đức');
+  });
+});
+
+describe('orderSteps', () => {
+  const steps = (o: ReturnType<typeof order>, ...events: ReturnType<typeof event>[]) => orderSteps({ order: o, events });
+
+  it('đơn online đủ hai bước: giờ kèm giây theo giờ Việt Nam, ghế theo thứ tự', () => {
+    expect(orderSteps(detail(order(1, {}, ['F10', 'F8', 'L4*'])))).toEqual([
+      { title: 'Tạo đơn, giữ ghế F8, F10, L4', time: '19:04:11', note: 'Tạo đơn, chờ thanh toán', kind: '', icon: 'armchair' },
+      { title: 'Đã thanh toán, phát vé', time: '19:05:41', note: 'Đã thanh toán', kind: 'ok', icon: 'check' },
+    ]);
+  });
+
+  it('đơn quầy: PAID là thu tiền tại quầy', () => {
+    expect(orderSteps(detail(counterOrder(2))).map((s) => [s.title, s.kind, s.icon])).toEqual([['Thu tiền tại quầy, phát vé', 'ok', 'check']]);
+  });
+
+  it.each<[OrderStatus, string, string, string]>([
+    ['EXPIRED', 'Hết hạn thanh toán, nhả ghế', '', 'hourglass'],
+    ['CANCELLED', 'Đơn bị hủy trước khi thanh toán', '', 'circle-x'],
+    ['PAID_NO_SEAT', 'Đã trả tiền nhưng ghế không còn', 'bad', 'triangle-alert'],
+    ['REFUND_PENDING', 'Hủy vé, đang hoàn tiền', 'brand', 'rotate-ccw'],
+    ['REFUNDED', 'Đã hoàn tiền', 'ok', 'check'],
+  ])('%s', (status, title, kind, icon) => {
+    expect(steps(order(1), event(status, '19:06:00', 'Lâm Hà · Khách đổi suất'))).toEqual([{ title, time: '19:06:00', note: 'Lâm Hà · Khách đổi suất', kind, icon }]);
+  });
+
+  it('khác ngày tạo đơn thì thêm ngày, khác năm thì thêm năm; không có ghi chú thì để trống', () => {
+    const o = order(1, { createdAt: vnTime('23:58', '2026-12-31') });
+    const list = steps(o, event('PENDING_PAYMENT', '23:58:09', null, '2026-12-31'), event('PAID', '00:00:05', null, '2027-01-01'));
+    expect(list.map((s) => [s.time, s.note])).toEqual([['23:58:09', ''], ['00:00:05, 01/01/2027', '']]);
+    expect(steps(order(1), event('REFUNDED', '08:00:00', null, '2026-12-13'))[0].time).toBe('08:00:00, 13/12');
+  });
+
+  it('nhiều vòng tạo đơn, trạng thái lạ: vẫn đủ dòng, đúng thứ tự', () => {
+    const list = steps(order(1), event('PENDING_PAYMENT', '19:04:11'), event('CANCELLED', '19:04:40'), event('PENDING_PAYMENT', '19:05:00'), event('ON_HOLD' as OrderStatus, '19:06:00', 'ghi chú'));
+    expect(list.map((s) => s.title)).toEqual(['Tạo đơn, giữ ghế F7, F8', 'Đơn bị hủy trước khi thanh toán', 'Tạo đơn, giữ ghế F7, F8', 'ON_HOLD']);
+    expect(list[3]).toEqual({ title: 'ON_HOLD', time: '19:06:00', note: 'ghi chú', kind: '', icon: 'info' });
+    expect(steps(order(1), event('constructor' as OrderStatus, '19:06:00'))[0].title).toBe('constructor');
+    expect(steps(order(1))).toEqual([]);
   });
 });

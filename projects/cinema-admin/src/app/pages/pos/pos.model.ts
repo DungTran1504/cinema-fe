@@ -1,5 +1,3 @@
-import { OrderView } from '@cinema/api-client';
-import { formatLabel, formatTime, PrintTicket, ticketDate, toRating } from '@cinema/ui';
 import { DayShow, dayNote } from '../../shared/day-shows';
 import { fold } from '../../shared/fold';
 
@@ -52,28 +50,4 @@ export function changeOf(given: number | null, total: number): { ok: boolean; la
   const change = (given ?? 0) - total;
   const ok = change >= 0;
   return { ok, label: ok ? 'Tiền thối' : 'Còn thiếu', amount: Math.abs(change) };
-}
-
-/** Mỗi vé một tờ in 80 mm. */
-export function printTickets(o: OrderView, ctx: { tenant: string; address: string | null; printedAt: Date }): PrintTicket[] {
-  const s = o.showtime;
-  return o.tickets.map((t) => {
-    const code = t.code ?? o.code;
-    return {
-      cinema: ctx.tenant,
-      cluster: s.cinemaName,
-      address: ctx.address,
-      movie: s.movieTitle,
-      rating: s.ageRating ? toRating(s.ageRating) : undefined,
-      format: s.format ? formatLabel(s.format, s.language ?? '') : undefined,
-      room: s.roomName,
-      seats: [t.seatLabel],
-      date: ticketDate(s.startsAt),
-      time: formatTime(new Date(s.startsAt)),
-      total: o.seats.find((x) => x.label === t.seatLabel)?.price ?? 0,
-      code,
-      qrValue: t.qr ?? code,
-      printedAt: formatTime(ctx.printedAt),
-    };
-  });
 }

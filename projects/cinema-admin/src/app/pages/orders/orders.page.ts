@@ -32,9 +32,11 @@ import { hasRole, MANAGERS } from '../../core/staff.guard';
 import { saveCsv } from '../../shared/csv';
 import { LiveData } from '../../shared/live-data';
 import { loadFailure } from '../../shared/load-failure';
+import { PendingRefunds } from '../../shared/pending-refunds';
 import { pollWhileVisible } from '../../shared/poll';
 import { StaleBannerComponent } from '../../shared/stale-banner';
 import { unsure, why } from '../../shared/unsure';
+import { OrderDrawerComponent } from './order-drawer';
 import { csvName, EXPORT_SIZE, exportOrders, ordersCsv, TooManyOrders } from './orders-csv';
 import {
   CHANNEL_OPTIONS,
@@ -98,6 +100,7 @@ interface Loaded extends OrderPage {
     FilterChipComponent,
     IconDirective,
     LiveIndicatorComponent,
+    OrderDrawerComponent,
     StaleBannerComponent,
     StatusBadgeComponent,
     VndPipe,
@@ -115,6 +118,8 @@ export class OrdersPage {
   private readonly injector = inject(Injector);
   private readonly destroyRef = inject(DestroyRef);
   private readonly session = inject(SessionStore);
+  private readonly pending = inject(PendingRefunds);
+  private readonly host = inject<ElementRef<HTMLElement>>(ElementRef).nativeElement;
   protected readonly cinema = inject(RapStore).cinema;
   protected readonly owner = this.session.owner;
   protected readonly manager = computed(() => hasRole(this.session.user()?.roles, MANAGERS));
@@ -217,6 +222,12 @@ export class OrdersPage {
     const { ngay, suat, kenh, tt } = this.filter();
     return !!(ngay || suat || kenh || tt);
   });
+  /** Số đơn chờ hoàn tiền không thấy hết trong bộ lọc này; thu ngân thì luôn 0. */
+  protected readonly refunds = computed(() => {
+    const { ngay, suat, kenh, tt, tim } = this.filter();
+    return tim || (tt === 'dang-hoan' && ngay === 'moi-ngay' && !suat && !kenh) ? 0 : this.pending.count();
+  });
+  protected readonly refundsQuery = { tt: 'dang-hoan', ngay: 'moi-ngay' };
   private readonly dayName = computed(() => {
     const [{ ngay, suat }, show] = [this.filter(), this.show()];
     if (!suat) return dayText(ngay);
@@ -277,6 +288,13 @@ export class OrdersPage {
       clearTimeout(this.typing);
       this.text.set(tim);
     });
+    // Đóng ngăn kéo (Esc, Back) mà nơi mở nó không còn thì focus rơi về <body>: đưa về dòng của đơn, hoặc ô tìm.
+    let opened = '';
+    effect(() => {
+      const { don } = this.filter();
+      if (opened && !don) untracked(() => this.refocus(opened));
+      opened = don;
+    });
     effect(() => {
       if (!this.pastEnd()) return;
       const [last, before] = [Math.ceil(this.loaded()!.total / PAGE_SIZE), this.filter().trang - 1];
@@ -317,6 +335,16 @@ export class OrdersPage {
 
   protected openOrder(id: string): void {
     void this.go({ don: id });
+  }
+
+  /** Thay bước lịch sử, để Back sau khi đóng không mở lại đơn. */
+  protected closeOrder(): void {
+    void this.go({ don: '' }, true);
+  }
+
+  protected onOrderChanged(): void {
+    void this.live.reload();
+    this.pending.reload();
   }
 
   protected type(text: string): void {
@@ -386,6 +414,17 @@ export class OrdersPage {
     } catch {
       // trình duyệt không cho tự mở lịch: ô đã có focus, bấm hoặc gõ được
     }
+  }
+
+  private refocus(id: string): void {
+    afterNextRender(
+      () => {
+        if (document.activeElement !== document.body) return;
+        const row = this.host.querySelectorAll<HTMLElement>('.dh-body tbody tr').item(this.rows().findIndex((r) => r.id === id));
+        (row ?? this.box()?.nativeElement)?.focus();
+      },
+      { injector: this.injector },
+    );
   }
 
   private async moveTo(cinemaId: string): Promise<void> {

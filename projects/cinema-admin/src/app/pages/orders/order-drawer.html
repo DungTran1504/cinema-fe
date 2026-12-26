@@ -1,0 +1,106 @@
+<cb-drawer width="min(460px, 100%)" [title]="title()" [subtitle]="sub()" (dismiss)="dismiss.emit()">
+  <div class="od-body">
+    <!-- Ngoài phần đơn: mất quyền, mất mạng cũng không được làm mất lời dặn trả tiền. -->
+    @if (notice(); as n) {
+      <div #noticeBox class="ad-banner od-notice" [class]="'ad-banner--' + n.tone" [attr.role]="n.tone === 'success' ? 'status' : 'alert'" tabindex="-1">
+        <svg cbIcon [name]="n.tone === 'success' ? 'circle-check' : 'triangle-alert'" [size]="20"></svg>
+        <span>{{ n.text }}</span>
+      </div>
+    }
+    @if (view(); as v) {
+      @if (staleAt(); as at) {
+        <div class="ad-banner od-stale" role="status">
+          <svg cbIcon name="wifi-off" [size]="20"></svg>
+          <span>Mất kết nối. Đơn bên dưới là bản lúc {{ at }}.</span>
+        </div>
+      }
+      <div class="ad-row od-badges"><cb-status-badge [status]="v.badge" size="lg" /><cb-status-badge [status]="v.channel" size="lg" /></div>
+      <section class="ad-col od-part" aria-label="Khách">
+        <h3 class="ad-micro">Khách</h3>
+        @if (v.customer.length) {
+          <dl class="ad-dl od-dl">
+            @for (r of v.customer; track r[0]) {
+              <dt>{{ r[0] }}</dt>
+              <dd>{{ r[1] }}</dd>
+            }
+          </dl>
+        } @else {
+          <span class="ad-cap">Khách tại quầy</span>
+        }
+      </section>
+      <hr class="ad-rule" />
+      <section class="ad-col od-part" aria-label="Vé">
+        <h3 class="ad-micro">Suất và vé</h3>
+        <span><b>{{ v.movie }}</b>@if (v.rating) { · {{ v.rating }}}</span>
+        <span class="ad-cap ad-num od-show">{{ v.show }}</span>
+        <ul class="ad-list">
+          @for (s of v.seats; track s.label) {
+            <li><b class="od-seat">{{ s.label }}</b><span class="ad-cap ad-num od-price">{{ s.text }}</span>@if (s.badge) {<cb-status-badge [status]="s.badge" />}</li>
+          }
+        </ul>
+      </section>
+      <hr class="ad-rule" />
+      <section class="ad-col od-part" aria-label="Thanh toán">
+        <h3 class="ad-micro">Thanh toán</h3>
+        <dl class="ad-dl od-dl">
+          <dt>Số tiền</dt>
+          <dd>{{ v.amount }}</dd>
+          @for (r of v.payment; track r[0]) {
+            <dt>{{ r[0] }}</dt>
+            <dd>{{ r[1] }}</dd>
+          }
+          @if (v.transaction) {
+            <dt>Mã giao dịch</dt>
+            <dd class="ad-mono od-code">{{ v.transaction }}</dd>
+          }
+        </dl>
+      </section>
+      <hr class="ad-rule" />
+      <section class="ad-col od-steps" aria-label="Lịch sử trạng thái">
+        <h3 class="ad-micro">Lịch sử trạng thái</h3>
+        <ol class="ad-steps">
+          @for (s of v.steps; track $index) {
+            <li>
+              <span class="ad-steps__dot" [class]="s.kind && 'is-' + s.kind"><svg cbIcon [name]="s.icon" [size]="12" [strokeWidth]="3"></svg></span>
+              <span class="ad-col od-step"><b>{{ s.title }}</b><span class="ad-cap ad-num">{{ s.time }}{{ s.note && ' · ' + s.note }}</span></span>
+            </li>
+          }
+        </ol>
+      </section>
+    } @else if (live.status() === 'loading') {
+      <div class="ad-col" aria-busy="true" aria-label="Đang tải đơn">
+        <cb-skeleton width="40%" />
+        <cb-skeleton [lines]="3" />
+        <cb-skeleton shape="rect" height="120px" />
+        <cb-skeleton [lines]="3" />
+      </div>
+    } @else if (failure(); as f) {
+      <cb-error-state [kind]="f.kind" [description]="f.description">
+        @if (retryable()) {
+          <button cbButton cbActions variant="primary" icon="refresh-cw" (click)="live.reload()">Thử lại</button>
+        }
+      </cb-error-state>
+    } @else {
+      <cb-empty-state icon="receipt" title="Không tìm thấy đơn này" description="Đơn không có, hoặc không thuộc rạp của bạn. Bạn thử tìm bằng mã đơn hoặc số điện thoại nhé." />
+    }
+  </div>
+  @if (printable()) {
+    <div cbFooter class="od-foot">
+      @if (block(); as why) {
+        <span class="ad-cap od-block">{{ why }}</span>
+      }
+      <div class="ad-row">
+        @if (refundable()) {
+          <button cbButton variant="danger" icon="rotate-ccw" [disabled]="!!block() || offline()" (click)="asking.set(true)">Hủy và hoàn tiền</button>
+        }
+        <span class="ad-spacer"></span>
+        <!-- detail 2: cú thứ hai của bấm đúp, để không in trùng vé -->
+        <button cbButton icon="printer" (click)="$event.detail < 2 && print()">In vé</button>
+      </div>
+    </div>
+  }
+</cb-drawer>
+
+@if (asking() && detail(); as d) {
+  <app-refund-dialog [order]="d.order" [block]="block()" [offline]="offline()" (done)="onDone($event)" (recheck)="live.reload()" (dismiss)="asking.set(false)" />
+}
