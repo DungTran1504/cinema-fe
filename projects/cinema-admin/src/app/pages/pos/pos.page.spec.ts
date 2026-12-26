@@ -612,6 +612,40 @@ describe('PosPage: đầu trang', () => {
     }
   });
 
+  it('sang Đơn hàng rồi quay lại: ghế trong giỏ còn, không nhả', async () => {
+    const { ctrl, $, $$, router, boot, pick, settle, goto, flushDay, released } = await setup();
+    await boot();
+    await pick('g9');
+    const link = $<HTMLAnchorElement>('.pos-top a[aria-label="Đơn hàng"]')!;
+    expect([link.getAttribute('href'), link.querySelector('svg.cb-icon') !== null]).toEqual(['/don-hang', true]);
+    link.click();
+    await settle();
+    expect([router.url, released()]).toEqual(['/don-hang', []]);
+    expect(JSON.parse(sessionStorage.getItem(SAVED)!)).toEqual({ showtimeId: 's1', holdId: 'h1' });
+    ctrl.match(() => true);
+    await goto('/quay');
+    await flushDay();
+    ctrl.expectOne(`${HOLDS}/h1`).flush(hold(['g9']));
+    await settle();
+    ctrl.expectOne(`${B}/showtimes/s1/seats`).flush(snap('s1'));
+    await settle();
+    expect($$('.pos-line__seat').map(text)).toEqual(['G9']);
+    ctrl.expectNone((r) => r.method === 'DELETE');
+  });
+
+  it('có lối Đổi mật khẩu, nhớ địa chỉ đang mở; còn ghế trong giỏ thì nhả như khi sang màn khác', async () => {
+    const { ctrl, $, router, boot, pick, settle, released } = await setup();
+    await boot();
+    await pick('g9');
+    const link = $<HTMLAnchorElement>('.pos-top a[aria-label="Đổi mật khẩu"]')!;
+    expect([link.getAttribute('href'), link.querySelector('svg.cb-icon') !== null]).toEqual(['/doi-mat-khau?tiep=%2Fquay%3Fsuat%3Ds1', true]);
+    link.click();
+    await settle();
+    expect(router.url).toBe('/doi-mat-khau?tiep=%2Fquay%3Fsuat%3Ds1');
+    expect(released()).toEqual([`${HOLDS}/h1`]);
+    ctrl.match(() => true);
+  });
+
   it('một cụm không có ô chọn cụm', async () => {
     const { $, goto } = await setup();
     await goto();

@@ -15,7 +15,7 @@
         <ul class="ad-nav">
           @for (it of g.items; track it.path) {
             <li>
-              <a [routerLink]="it.path" routerLinkActive ariaCurrentWhenActive="page"><svg cbIcon [name]="it.icon" [size]="20"></svg>{{ it.label }}</a>
+              <a [routerLink]="it.path" routerLinkActive ariaCurrentWhenActive="page"><svg cbIcon [name]="it.icon" [size]="20"></svg>{{ it.label }}@if (it.path === '/don-hang' && refunds(); as n) {<span class="ad-count" role="img" [attr.aria-label]="n + ' đơn đang chờ hoàn tiền'">{{ n }}</span>}</a>
             </li>
           }
         </ul>

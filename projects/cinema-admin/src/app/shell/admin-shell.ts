@@ -1,17 +1,19 @@
-import { ChangeDetectionStrategy, Component, computed, DestroyRef, ElementRef, inject, signal, viewChild } from '@angular/core';
+import { ChangeDetectionStrategy, Component, computed, DestroyRef, effect, ElementRef, inject, signal, untracked, viewChild } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { NavigationEnd, Router, RouterLink, RouterLinkActive, RouterOutlet } from '@angular/router';
-import { ServerClock } from '@cinema/api-client';
+import { OrderAdminApi, ServerClock } from '@cinema/api-client';
 import { ActionsSlotDirective, ButtonComponent, CinemaLogoComponent, DialogComponent, FieldComponent, FieldInputDirective, IconDirective, initials, ticketDate } from '@cinema/ui';
-import { filter } from 'rxjs';
+import { filter, firstValueFrom, map } from 'rxjs';
 import { RapStore } from '../core/rap.store';
 import { SessionStore } from '../core/session.store';
-import { roleName } from '../core/staff.guard';
+import { hasRole, MANAGERS, roleName } from '../core/staff.guard';
+import { LiveData } from '../shared/live-data';
 import { pollWhileVisible } from '../shared/poll';
 import { UnsavedChanges } from '../shared/unsaved-changes';
 import { NavItem, navFor } from './nav';
 
 const DATE_MS = 30_000;
+const REFUNDS_MS = 60_000;
 
 interface NavGroup {
   label?: string;
@@ -40,6 +42,7 @@ interface NavGroup {
 })
 export class AdminShell {
   private readonly clock = inject(ServerClock);
+  private readonly orders = inject(OrderAdminApi);
   protected readonly router = inject(Router);
   private readonly session = inject(SessionStore);
   protected readonly rap = inject(RapStore);
@@ -62,6 +65,15 @@ export class AdminShell {
   });
   protected readonly today = signal(this.dateText());
 
+  /** Số đơn của cụm còn nợ tiền khách; chỉ người hoàn được tiền mới cần biết. */
+  private readonly refundsOf = computed(() => (hasRole(this.roles(), MANAGERS) ? this.rap.cinema()?.id : undefined));
+  private readonly live = new LiveData<number>(
+    (cinemaId) => firstValueFrom(this.orders.list({ cinemaId, status: ['PAID_NO_SEAT', 'REFUND_PENDING'], page: 0, size: 1 }).pipe(map((p) => p.total))),
+    REFUNDS_MS,
+  );
+  /** Hỏi lỗi thì ẩn: số cũ có thể đã sai. */
+  protected readonly refunds = computed(() => (this.refundsOf() && !this.live.error() ? (this.live.data() ?? 0) : 0));
+
   protected readonly menu = signal(false);
   protected readonly loggingOut = signal(false);
   private readonly account = viewChild.required<ElementRef<HTMLElement>>('account');
@@ -69,6 +81,10 @@ export class AdminShell {
   private readonly page = viewChild.required<ElementRef<HTMLElement>>('page');
 
   constructor() {
+    effect(() => {
+      const id = this.refundsOf();
+      if (id) untracked(() => this.live.open(id));
+    });
     inject(DestroyRef).onDestroy(pollWhileVisible(() => this.today.set(this.dateText()), DATE_MS));
     this.router.events.pipe(filter((e) => e instanceof NavigationEnd), takeUntilDestroyed()).subscribe(() => this.close());
   }

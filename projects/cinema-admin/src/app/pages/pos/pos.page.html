@@ -20,12 +20,14 @@
       <span class="ad-avatar" aria-hidden="true">{{ avatar() }}</span>
       <span class="pos-user__name"><b>{{ userName() }}</b><span class="ad-cap">{{ roleName() }}</span></span>
     </span>
+    <a class="ad-iconbtn" routerLink="/don-hang" aria-label="Đơn hàng" title="Đơn hàng"><svg cbIcon name="receipt" [size]="18"></svg></a>
     @if (canManage()) {
       <a class="ad-iconbtn" routerLink="/tong-quan" aria-label="Về trang quản trị"><svg cbIcon name="layout-dashboard" [size]="18"></svg></a>
     }
     @if (canCheck()) {
       <a class="ad-iconbtn" routerLink="/soat-ve" aria-label="Soát vé"><svg cbIcon name="scan-line" [size]="18"></svg></a>
     }
+    <a class="ad-iconbtn" routerLink="/doi-mat-khau" [queryParams]="{ tiep: router.url }" aria-label="Đổi mật khẩu" title="Đổi mật khẩu"><svg cbIcon name="lock" [size]="18"></svg></a>
     <button type="button" class="ad-iconbtn" aria-label="Đăng xuất" [disabled]="loggingOut()" (click)="logout()">
       <svg cbIcon name="log-out" [size]="18"></svg>
     </button>

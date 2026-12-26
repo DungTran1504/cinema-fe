@@ -1,0 +1,103 @@
+@if (offline() && live.at(); as at) {
+  <app-stale-banner [at]="at" (retry)="live.reload()" />
+}
+<div class="ad-head">
+  <div class="ad-col dh-title">
+    <h1 class="ad-h1">Đơn hàng</h1>
+    @if (cinema()) {
+      <p class="ad-sub">{{ sub() }}</p>
+    }
+  </div>
+  <span class="ad-spacer"></span>
+  @if (live.status() === 'stale') {
+    <cb-live-indicator status="reconnecting" />
+  }
+  @if (owner() && cinema()) {
+    <button #exportButton cbButton variant="secondary" icon="download" [disabled]="offline() || !data()?.total" [loading]="!!exporting()" (click)="export()">{{ exporting() || 'Xuất CSV' }}</button>
+  }
+</div>
+
+@if (!cinema()) {
+  <section class="ad-card dh-state">
+    <cb-empty-state icon="building-2" title="Rạp chưa có cụm nào" description="Thêm cụm rạp và phòng chiếu trước khi bán vé.">
+      @if (owner()) {
+        <a cbButton cbActions variant="primary" icon="plus" routerLink="/cum-rap">Thêm cụm rạp</a>
+      }
+    </cb-empty-state>
+  </section>
+} @else {
+  @let f = filter();
+  @let searching = !!f.tim;
+  <section class="ad-card dh-list">
+    <div class="ad-row ad-wrap dh-tools">
+      <form class="dh-find" role="search" (submit)="submit($event)">
+        <cb-text-field size="sm" prefixIcon="search">
+          <input #q cbInput type="text" aria-label="Tìm đơn" placeholder="Mã đơn hoặc số điện thoại" autocomplete="off" spellcheck="false" enterkeyhint="search"
+            [attr.maxlength]="searchMax" [value]="text()" (input)="type(q.value)" />
+        </cb-text-field>
+      </form>
+      <!-- Đang tìm thì bộ lọc không áp dụng: khóa lại và ghi đúng phạm vi đang tìm. -->
+      <cb-filter-chip #dayChip label="Ngày" [options]="dayOptions()" [value]="searching ? 'moi-ngay' : f.ngay" [active]="!searching && !f.suat && f.ngay !== 'moi-ngay'" [disabled]="searching"
+        (picked)="pickDay($event)" />
+      @if (picking() && !searching) {
+        <cb-text-field class="dh-day" size="sm">
+          <input #day cbInput type="date" aria-label="Chọn ngày" min="2020-01-01" [max]="today()" [value]="f.ngay" (change)="typeDay(day)" (blur)="picking.set(false)"
+            (keydown.enter)="closeDay($event)" (keydown.escape)="closeDay($event)" />
+        </cb-text-field>
+      }
+      <cb-filter-chip class="dh-show" label="Suất" [options]="showOptions()" [value]="searching ? '' : f.suat" [active]="!searching && !!f.suat" [disabled]="searching" (picked)="narrow({ suat: $event })" />
+      <cb-filter-chip label="Kênh" [options]="channelOptions" [value]="searching ? '' : f.kenh" [active]="!searching && !!f.kenh" [disabled]="searching" (picked)="narrow({ kenh: $event })" />
+      <cb-filter-chip label="Trạng thái" [options]="statusOptions" [value]="searching ? '' : f.tt" [active]="!searching && !!f.tt" [disabled]="searching" (picked)="narrow({ tt: $event })" />
+    </div>
+    @if (searching) {
+      <div class="ad-row dh-note">
+        <svg cbIcon name="search" [size]="16"></svg>
+        <span role="status">Đang tìm ở mọi ngày, mọi cụm bạn được giao. Các bộ lọc bên cạnh tạm không áp dụng.</span>
+        <button cbButton variant="ghost" size="sm" icon="x" (click)="stopSearch()">Bỏ tìm</button>
+      </div>
+    } @else if (!manager()) {
+      <p class="dh-note">Bạn thấy đơn do mình bán. Muốn xem đơn khác thì tìm đúng mã đơn hoặc số điện thoại.</p>
+    }
+
+    @if (data() || waiting()) {
+      <div class="dh-body" [class.is-old]="offline()" [class.is-busy]="waiting() && !!data()" [attr.aria-busy]="waiting() || null">
+        <cb-data-table [caption]="caption()" [columns]="columns" [rows]="rows()" [rowKey]="rowKey" [loading]="!data()" [clickable]="true" [selectedKey]="f.don || undefined"
+          [page]="f.trang" [pageSize]="pageSize" [total]="data()?.total" (rowClick)="openOrder($event.id)" (pageChange)="goPage($event)">
+          <ng-template cbCell="code" [cbCellOf]="rows()" let-r>
+            <span class="ad-col dh-two dh-nowrap"><span class="ad-mono dh-code">{{ r.code }}</span><span class="ad-cap ad-num">{{ r.created }}</span></span>
+          </ng-template>
+          <ng-template cbCell="customer" [cbCellOf]="rows()" let-r>
+            @if (r.name) {
+              <span class="ad-col dh-two dh-who"><b>{{ r.name }}</b><span class="ad-cap ad-num">{{ r.phone }}</span></span>
+            } @else {
+              <span class="ad-cap">Khách tại quầy</span>
+            }
+          </ng-template>
+          <ng-template cbCell="show" [cbCellOf]="rows()" let-r>
+            <span class="ad-col dh-two dh-movie"><span class="ad-num">{{ r.show }}</span>@if (r.note) {<span class="ad-cap ad-num">{{ r.note }}</span>}</span>
+          </ng-template>
+          <ng-template cbCell="seats" [cbCellOf]="rows()" let-r><b class="dh-seats">{{ r.seats }}</b></ng-template>
+          <ng-template cbCell="channel" [cbCellOf]="rows()" let-r><cb-status-badge [status]="r.channel" /></ng-template>
+          <ng-template cbCell="status" [cbCellOf]="rows()" let-r><cb-status-badge [status]="r.badge" /></ng-template>
+          <ng-template cbCell="total" [cbCellOf]="rows()" let-r><span class="dh-nowrap">{{ r.total | vnd }}</span></ng-template>
+          @if (searching) {
+            <cb-empty-state cbEmpty icon="search" title="Không tìm thấy đơn nào" [compact]="true"
+              description="Bạn gõ đủ mã đơn, mã vé hoặc số điện thoại nhé. Đơn ở cụm bạn không được giao thì không hiện." />
+          } @else {
+            <cb-empty-state cbEmpty icon="receipt" title="Không có đơn nào khớp bộ lọc" [compact]="true">
+              @if (filtered()) {
+                <button cbButton cbActions variant="secondary" size="sm" (click)="clear()">Xóa bộ lọc</button>
+              }
+            </cb-empty-state>
+          }
+        </cb-data-table>
+      </div>
+    } @else {
+      <div class="dh-state">
+        <cb-error-state [kind]="failure().kind" [description]="failure().description">
+          <button cbButton cbActions variant="primary" icon="refresh-cw" (click)="live.reload()">Thử lại</button>
+        </cb-error-state>
+      </div>
+    }
+  </section>
+}

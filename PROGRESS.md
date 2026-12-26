@@ -446,13 +446,19 @@
   - Mật khẩu tạm: `roles` rỗng nên mở màn nào cũng về đây, nhớ địa chỉ ở `?tiep=`, không tải rạp. Người đã có mật khẩu vào từ menu tài khoản trong khung.
   - Đổi xong mọi phiên khác của tài khoản bị thu hồi: tab cùng nhớ máy dùng tiếp phiên mới, máy khác và tab không nhớ máy phải đăng nhập lại.
   - Mất phản hồi thì không tự gửi lại, dặn đăng nhập bằng mật khẩu mới trước.
-  - Quầy và Soát vé không có menu tài khoản nên thu ngân, soát vé chưa có lối tự đổi, phải mở thẳng địa chỉ.
+  - Quầy và Soát vé không có menu tài khoản nên có nút hình ổ khóa ở đầu màn. Ở quầy đang có ghế trong giỏ thì nhả, như khi sang màn khác.
 - [x] Bảng giá (`/bang-gia`, chủ rạp và quản lý cụm) (từ 6c, mới xem với API giả)
   - Cụm đang xem là cụm ở thanh trên; bản đang sửa giữ riêng từng cụm, rời trang thì hỏi và nói rõ cụm nào chưa lưu. Tự hỏi lại mỗi 60 giây: ô chưa sửa theo giá mới, ô đang sửa thì giữ.
   - Lưu chỉ gửi loại đã đổi. Mất phản hồi thì đọc lại rồi đối chiếu từng loại vừa gửi; không kiểm phiên bản nên hai người cùng sửa một loại thì người lưu sau thắng.
   - Khác ảnh: `Suất có giá khác bảng giá` thay cho `Suất đang có giá riêng`, mỗi dòng mở Lịch chiếu đúng ngày; suất chưa có giá ghi `0`, phòng không có loại ghế đó ghi `—`. Dưới 1280px hai cột xếp dọc, nhiều cụm thì tab xuống dòng.
   - Lối vào: dải báo mở bán lỗi vì chưa đặt giá (dặn sửa giá trong suất, vì Bảng giá chỉ áp cho suất tạo sau), dòng `Lấy từ Bảng giá…` ở hộp tạo suất (mở tab mới, quay lại thì ô chưa sửa lấy giá vừa đặt), chỗ trống ở bảng suất của Tổng quan.
-- [ ] Đơn hàng (+ ngăn kéo chi tiết)
+- [ ] Đơn hàng (`/don-hang`, chủ rạp, quản lý cụm, thu ngân) (+ ngăn kéo chi tiết: chưa làm, bấm dòng mới chỉ đổi `?don=`) (từ 6c, mới xem với API giả)
+  - Bộ lọc nằm hết ở địa chỉ: `ngay`, `suat`, `kenh`, `tt`, `tim`, `trang`, `don`; giá trị lạ về mặc định. Tự hỏi lại mỗi 30 giây; đổi trang giữ dòng cũ tới khi trang mới về; trang vượt cuối tự về trang cuối.
+  - Đang tìm thì bỏ mọi bộ lọc và cụm: bốn chip khóa lại, có dòng nói đang tìm ở mọi ngày, mọi cụm được giao; `Bỏ tìm` thì về bộ lọc cũ. Phải gõ đủ mã đơn, mã vé hoặc số điện thoại.
+  - Thu ngân chỉ thấy đơn mình bán, tìm đúng mã thì ra mọi đơn ở cụm được giao. Vào từ nút ở đầu quầy; ghế trong giỏ còn giữ để quay lại bán tiếp, không quay lại thì tự nhả khi hết hạn giữ.
+  - `Xuất CSV` chỉ chủ rạp: theo bộ lọc lúc bấm, từng trang 100 đơn, tối đa 5.000 đơn, không có email. Đơn rời bộ lọc giữa chừng thì đọc lại trang trước để không sót; mất mạng thì không cho ra file.
+  - Số ở menu Đơn hàng là đơn còn nợ tiền khách của cụm đang chọn, hỏi lại mỗi phút, chỉ chủ rạp và quản lý.
+  - Khác ảnh: 20 dòng mỗi trang; đơn không tạo hôm nay ghi thêm ngày; dưới tên phim có ngày chiếu nếu không phải hôm nay, tên cụm nếu ở cụm khác. Dưới khoảng 1200px bảng cuộn ngang trong khung.
 - [x] Nhân viên (`/nhan-vien`, chỉ chủ rạp) + hộp mời, sửa (từ 6c, mới xem với API giả)
   - Không gửi email mời: tạo xong hiện mật khẩu tạm một lần để chủ rạp tự gửi. Không mời thêm chủ rạp được; hộp có thêm `Họ tên` và `Mọi cụm`.
   - Khác ảnh: không có `Đang trực tuyến · Quầy 2`; dòng của chủ rạp không có `Sửa`; người chờ đổi mật khẩu có cả `Cấp lại mật khẩu tạm` lẫn `Sửa`. Hộp sửa có thêm `Khóa tài khoản` và `Cấp lại mật khẩu tạm` (cho người quên mật khẩu).

@@ -9,6 +9,7 @@ import { routes } from '../app.routes';
 import { RapStore } from '../core/rap.store';
 import { AUTH, CINEMAS, CINEMAS_URL, settle, TENANT, TENANT_URL, tokens } from '../core/session.fixture';
 import { SessionStore } from '../core/session.store';
+import { ORDERS_URL } from '../pages/orders/orders.fixture';
 import { UnsavedChanges } from '../shared/unsaved-changes';
 import { NAV, navFor } from './nav';
 
@@ -87,7 +88,7 @@ describe('AdminShell', () => {
     document.documentElement.removeAttribute('style');
   });
 
-  it('menu: 8 mục đúng thứ tự, chỉ mục có màn', async () => {
+  it('menu: 9 mục đúng thứ tự, chỉ mục có màn', async () => {
     const { $, $$, links } = await setup();
     expect($('nav')!.getAttribute('aria-label')).toBe('Quản trị rạp');
     expect(links().map((a) => [text(a), a.getAttribute('href')])).toEqual([
@@ -96,28 +97,29 @@ describe('AdminShell', () => {
       ['Phim', '/phim'],
       ['Cụm rạp & Phòng chiếu', '/cum-rap'],
       ['Bảng giá', '/bang-gia'],
+      ['Đơn hàng', '/don-hang'],
       ['Bán tại quầy', '/quay'],
       ['Soát vé', '/soat-ve'],
       ['Nhân viên', '/nhan-vien'],
     ]);
     expect($$('.ad-navlabel').map(text)).toEqual(['Tại rạp', 'Quản lý']);
-    expect($$('ul.ad-nav').map((ul) => ul.querySelectorAll('li > a').length)).toEqual([5, 2, 1]);
-    expect(text($('nav'))).not.toContain('Đơn hàng');
+    expect($$('ul.ad-nav').map((ul) => ul.querySelectorAll('li > a').length)).toEqual([6, 2, 1]);
+    expect(text($('nav'))).not.toContain('Cài đặt rạp');
     expect(links().every((a) => a.querySelector('svg.cb-icon'))).toBe(true);
   });
 
   it('mọi mục menu đều có route', () => {
-    expect(NAV).toHaveLength(8);
+    expect(NAV).toHaveLength(9);
     for (const it of NAV) expect(paths(routes)).toContain(it.path);
   });
 
   it('menu theo vai trò', () => {
     const labels = (...roles: StaffUser['roles']) => navFor(roles).map((it) => it.label);
     expect(labels('TENANT_OWNER').at(-1)).toBe('Nhân viên');
-    expect(labels('CINEMA_MANAGER')).toEqual(['Tổng quan', 'Lịch chiếu', 'Phim', 'Cụm rạp & Phòng chiếu', 'Bảng giá', 'Bán tại quầy', 'Soát vé']);
-    expect(labels('CASHIER')).toEqual(['Bán tại quầy']);
+    expect(labels('CINEMA_MANAGER')).toEqual(['Tổng quan', 'Lịch chiếu', 'Phim', 'Cụm rạp & Phòng chiếu', 'Bảng giá', 'Đơn hàng', 'Bán tại quầy', 'Soát vé']);
+    expect(labels('CASHIER')).toEqual(['Đơn hàng', 'Bán tại quầy']);
     expect(labels('TICKET_CHECKER')).toEqual(['Soát vé']);
-    expect(labels('CASHIER', 'TICKET_CHECKER')).toEqual(['Bán tại quầy', 'Soát vé']);
+    expect(labels('CASHIER', 'TICKET_CHECKER')).toEqual(['Đơn hàng', 'Bán tại quầy', 'Soát vé']);
   });
 
   it('đánh dấu mục đang mở, kể cả khi địa chỉ có ngày hoặc ở trang con', async () => {
@@ -165,7 +167,7 @@ describe('AdminShell', () => {
     for (const cinemas of [CINEMAS.slice(0, 1), []]) {
       const { $, links } = await setup({ user: { roles: ['CINEMA_MANAGER'] }, cinemas });
       expect($('select')).toBeNull();
-      expect(links()).toHaveLength(7);
+      expect(links()).toHaveLength(8);
       TestBed.resetTestingModule();
     }
   });
@@ -193,10 +195,13 @@ describe('AdminShell', () => {
     expect(text($('.ad-top .ad-num'))).toBe('CN · 13/12/2026');
   });
 
-  it('rời khung thì hết nhịp đồng hồ', async () => {
+  it('rời khung thì hết nhịp đồng hồ và nhịp hỏi số đơn chờ hoàn tiền', async () => {
     vi.useFakeTimers({ toFake: ['setInterval', 'clearInterval'] });
-    const { harness } = await setup();
-    expect(vi.getTimerCount()).toBe(1);
+    const { harness, ctrl, draw } = await setup();
+    // lời gọi còn chờ thì có thêm đồng hồ quá giờ của nó
+    ctrl.expectOne((r) => r.url === ORDERS_URL).flush({ items: [], total: 0, tickets: 0 });
+    await draw();
+    expect(vi.getTimerCount()).toBe(2);
     await harness.navigateByUrl('/khong-co-quyen');
     expect(vi.getTimerCount()).toBe(0);
   });
@@ -325,6 +330,63 @@ describe('AdminShell', () => {
     await press('Rời trang');
     ctrl.expectOne(`${AUTH}/logout`);
     expect([$('.cb-dialog'), session.state(), router.url]).toEqual([null, 'out', '/dang-nhap']);
+  });
+
+  describe('số đơn chờ hoàn tiền ở menu Đơn hàng', () => {
+    const calls = (ctrl: HttpTestingController) => ctrl.match((r) => r.url === ORDERS_URL).filter((r) => !r.cancelled);
+    const orders = (links: () => HTMLAnchorElement[]) => links().find((a) => a.getAttribute('href') === '/don-hang')!;
+    const page = (total: number) => ({ items: [], total, tickets: 0 });
+
+    it.each<StaffUser['roles'][number]>(['TENANT_OWNER', 'CINEMA_MANAGER'])('%s: hiện số kèm nhãn đọc, hỏi lại mỗi phút, hết đơn thì ẩn', async (role) => {
+      vi.useFakeTimers({ toFake: ['setInterval', 'clearInterval'] });
+      const { ctrl, links, draw } = await setup({ user: { roles: [role] } });
+      expect(text(orders(links))).toBe('Đơn hàng');
+      const [first, ...more] = calls(ctrl);
+      expect([more.length, first.request.params.toString()]).toEqual([0, 'cinemaId=c1&status=PAID_NO_SEAT,REFUND_PENDING&page=0&size=1']);
+      first.flush(page(3));
+      await draw();
+      const badge = orders(links).querySelector('.ad-count')!;
+      expect([text(badge), badge.getAttribute('role'), badge.getAttribute('aria-label')]).toEqual(['3', 'img', '3 đơn đang chờ hoàn tiền']);
+      vi.advanceTimersByTime(60_000);
+      calls(ctrl)[0].flush(page(0));
+      await draw();
+      expect(orders(links).querySelector('.ad-count')).toBeNull();
+    });
+
+    it('hỏi lỗi thì ẩn số, lần sau hỏi được thì hiện lại', async () => {
+      vi.useFakeTimers({ toFake: ['setInterval', 'clearInterval'] });
+      const { ctrl, links, draw } = await setup();
+      calls(ctrl)[0].flush(page(2));
+      await draw();
+      vi.advanceTimersByTime(60_000);
+      calls(ctrl)[0].flush({ code: 'X', message: 'x', details: {} }, { status: 503, statusText: 'x' });
+      await draw();
+      expect(orders(links).querySelector('.ad-count')).toBeNull();
+      vi.advanceTimersByTime(60_000);
+      calls(ctrl)[0].flush(page(1));
+      await draw();
+      expect(text(orders(links).querySelector('.ad-count'))).toBe('1');
+    });
+
+    it('đổi cụm thì hỏi lại, không giữ số của cụm cũ', async () => {
+      const { ctrl, links, rap, draw } = await setup();
+      calls(ctrl)[0].flush(page(2));
+      await draw();
+      rap.selectCinema('c2');
+      await draw();
+      expect(orders(links).querySelector('.ad-count')).toBeNull();
+      const [r] = calls(ctrl);
+      expect(r.request.params.get('cinemaId')).toBe('c2');
+      r.flush(page(5));
+      await draw();
+      expect(text(orders(links).querySelector('.ad-count'))).toBe('5');
+    });
+
+    it('thu ngân không hỏi, và chỉ thấy Đơn hàng với Bán tại quầy', async () => {
+      const { ctrl, links } = await setup({ user: { roles: ['CASHIER'] }, url: '/don-hang' });
+      expect(calls(ctrl)).toHaveLength(0);
+      expect(links().map((a) => a.getAttribute('href'))).toEqual(['/don-hang', '/quay']);
+    });
   });
 
   it('Bỏ qua menu: điểm dừng Tab đầu tiên, nhảy tới nội dung mà không đổi địa chỉ', async () => {

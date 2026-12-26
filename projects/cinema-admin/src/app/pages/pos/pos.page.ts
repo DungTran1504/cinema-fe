@@ -121,7 +121,7 @@ export class PosPage {
   private readonly days = inject(DayShowsLoader);
   private readonly rap = inject(RapStore);
   private readonly route = inject(ActivatedRoute);
-  private readonly router = inject(Router);
+  protected readonly router = inject(Router);
   private readonly session = inject(SessionStore);
   private readonly socket = inject(SeatSocket);
   private readonly toast = inject(ToastService);
@@ -310,8 +310,8 @@ export class PosPage {
       stops.forEach((stop) => stop());
       clearInterval(tick);
       this.closeFeed();
-      // Hết phiên thì giữ bản lưu để đăng nhập lại còn thấy ghế.
-      if (this.session.state() === 'in') this.cart.leave();
+      // Hết phiên, hoặc sang Đơn hàng tra cứu giữa chừng, thì giữ bản lưu để quay lại còn thấy ghế.
+      if (this.session.state() === 'in' && !/^\/don-hang\b/.test(this.router.url)) this.cart.leave();
     });
 
     effect(() => {

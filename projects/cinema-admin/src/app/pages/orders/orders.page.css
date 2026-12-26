@@ -1,0 +1,30 @@
+/* Phần viết thẳng trong d4-Orders; bố cục chung ở styles/admin.css. */
+:host { display: contents; }
+.dh-title { gap: 2px; min-width: 0; }
+.dh-title .ad-sub { overflow-wrap: anywhere; }
+.dh-list { overflow: hidden; }
+.dh-tools { gap: var(--space-2); padding: 12px 16px; border-bottom: 1px solid var(--line); }
+.dh-find { width: 280px; }
+.dh-day { width: 150px; }
+.dh-show { max-width: 340px; }
+.dh-note { gap: var(--space-2); margin: 0; padding: var(--space-2) var(--space-4); border-bottom: 1px solid var(--line); background: var(--info-soft); }
+.dh-state { padding: 40px var(--space-6); }
+.is-old { opacity: 0.6; }
+/* Bảng nằm sát dưới dòng nhắc có nền: góc bo của nó để hở hai mẩu trắng. */
+.dh-body ::ng-deep .cb-table-wrap { border: 0; border-radius: 0; }
+/* Mạng nhanh thì đổi trang không kịp nháy mờ. */
+.dh-body { transition: opacity var(--duration-fast); }
+.dh-body.is-busy { opacity: 0.6; transition-delay: var(--duration-fast); }
+
+.dh-two { gap: 0; }
+.dh-nowrap { white-space: nowrap; }
+.dh-code { font-size: 13px; }
+/* Tên dài thì xuống dòng; màn hẹp thì bảng cuộn trong khung chứ cột không bị ép. */
+.dh-who { min-width: 130px; overflow-wrap: anywhere; }
+.dh-movie { min-width: 160px; overflow-wrap: anywhere; }
+.dh-seats { display: block; min-width: 72px; }
+
+@media (max-width: 1365px) {
+  /* Lề ngang của ô trong cb-data-table lấy từ --space-4. */
+  .dh-body cb-data-table { --space-4: var(--space-2); }
+}

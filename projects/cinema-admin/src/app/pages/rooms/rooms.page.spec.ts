@@ -10,6 +10,7 @@ import { AUTH, CINEMAS_URL, TENANT, TENANT_URL, tokens } from '../../core/sessio
 import { SessionStore } from '../../core/session.store';
 import { AdminShell } from '../../shell/admin-shell';
 import { LAYOUTS } from '../editor/editor.fixture';
+import { NO_REFUNDS } from '../orders/orders.fixture';
 import { Q1, roomOf, ROOMS, TD } from './rooms.fixture';
 import { RoomsPage } from './rooms.page';
 
@@ -35,6 +36,7 @@ async function setup(cinemas: AdminCinemaView[] = [Q1, TD], roles: StaffRole[] =
       provideRouter([{ path: '', component: AdminShell, children: [{ path: 'cum-rap', component: RoomsPage }, { path: '**', component: Blank }] }]),
       provideHttpClient(),
       provideHttpClientTesting(),
+      NO_REFUNDS,
     ],
   });
   const harness = await RouterTestingHarness.create();

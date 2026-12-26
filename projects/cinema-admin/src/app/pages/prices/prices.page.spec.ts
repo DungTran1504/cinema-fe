@@ -11,6 +11,7 @@ import { RapStore } from '../../core/rap.store';
 import { AUTH, CINEMAS_URL, flushRap, flushStart, KEY, TENANT, TENANT_URL, tokens } from '../../core/session.fixture';
 import { SessionStore } from '../../core/session.store';
 import { AdminShell } from '../../shell/admin-shell';
+import { NO_REFUNDS } from '../orders/orders.fixture';
 import { Q1, TD } from '../rooms/rooms.fixture';
 import { unsavedGuard } from '../../shared/unsaved-changes';
 import { board, CORE, DIFFERENT, TD_BOARD } from './prices.fixture';
@@ -44,6 +45,7 @@ async function setup(cinemas: AdminCinemaView[] = [Q1, TD], roles: StaffRole[] =
       ]),
       provideHttpClient(),
       provideHttpClientTesting(),
+      NO_REFUNDS,
     ],
   });
   const harness = await RouterTestingHarness.create();

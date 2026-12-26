@@ -9,6 +9,7 @@
       }
       <h1>Soát vé</h1>
       <span class="ad-spacer"></span>
+      <a class="gt-back" routerLink="/doi-mat-khau" [queryParams]="{ tiep: router.url }" aria-label="Đổi mật khẩu"><svg cbIcon name="lock" [size]="20"></svg></a>
       <span class="ad-avatar" aria-hidden="true">{{ avatar() }}</span>
     </div>
     @if (cinemas().length > 1) {

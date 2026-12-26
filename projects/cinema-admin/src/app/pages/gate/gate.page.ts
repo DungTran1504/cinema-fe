@@ -88,7 +88,7 @@ export class GatePage {
   private readonly clock = inject(ServerClock);
   private readonly days = inject(DayShowsLoader);
   private readonly rap = inject(RapStore);
-  private readonly router = inject(Router);
+  protected readonly router = inject(Router);
   private readonly scanner = inject(QrScanner);
   private readonly session = inject(SessionStore);
   private readonly toast = inject(ToastService);
