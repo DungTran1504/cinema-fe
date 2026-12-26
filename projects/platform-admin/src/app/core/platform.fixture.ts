@@ -1,4 +1,4 @@
-import { PlatformOverview, PlatformTenant, StaffUser } from '@cinema/api-client';
+import { PlatformOverview, PlatformTenant, PlatformTenantDetail, StaffMember, StaffUser } from '@cinema/api-client';
 
 /** Khóa đang nằm trên máy người dùng: viết thẳng ra để đổi tên là thấy ngay. */
 export const KEY = 'cb-platform-refresh';
@@ -24,5 +24,20 @@ export function overview(over: Partial<PlatformOverview> = {}): PlatformOverview
     chaos: null,
     asOf: '2026-12-26T05:00:00Z',
     ...over,
+  };
+}
+
+/** Chủ rạp vừa tạo, chưa đăng nhập lần nào. */
+export function owner(over: Partial<StaffMember> = {}): StaffMember {
+  return {
+    id: 'o1', email: 'chu-rap@sen-hong.example.com', name: 'Trần Sen', roles: ['TENANT_OWNER'], cinemaIds: [], active: true,
+    mustChangePassword: true, tempPasswordExpiresAt: '2026-12-28T05:00:00Z', lastSeenAt: null, ...over,
+  };
+}
+
+export function tenantDetail(over: Partial<PlatformTenantDetail> = {}): PlatformTenantDetail {
+  return {
+    tenant: tenant(), owners: [owner()], cinemas: [], rooms: 0, seats: 0, accounts: 1,
+    revenueThisMonth: 0, merchantCode: 'MSENHONG1', webhooks: null, ...over,
   };
 }

@@ -65,11 +65,19 @@ describe('TempPasswordComponent', () => {
   it('mật khẩu trong ô chữ mono chỉ đọc, có email để gửi, dặn chỉ hiện một lần', async () => {
     const { $, box, button } = await setup();
     expect(text($('.cb-dialog__title'))).toBe('Mật khẩu tạm của Lê Duyên');
-    expect(text($('.cb-dialog__desc'))).toContain('duyen.le@example.com');
+    expect(text($('.cb-dialog__desc'))).toBe('Gửi cho nhân viên cùng email đăng nhập duyen.le@example.com. Mật khẩu có hiệu lực 48 giờ.');
     expect([box().value, box().readOnly, box().getAttribute('aria-label'), box().autocomplete]).toEqual([SECRET, true, 'Mật khẩu tạm', 'off']);
     expect(box().classList).toContain('cb-field__input--mono');
     expect(text($('.cb-dialog__body'))).toContain('Mật khẩu này chỉ hiện một lần. Đóng rồi mà quên thì cấp lại mật khẩu khác.');
     expect(document.activeElement).toBe(button('Sao chép'));
+  });
+
+  it('mật khẩu của chủ rạp thì dặn gửi cho chủ rạp', async () => {
+    const f = TestBed.createComponent(TempPasswordComponent);
+    f.componentRef.setInput('staff', DUYEN);
+    f.componentRef.setInput('to', 'chủ rạp');
+    await f.whenStable();
+    expect(text((f.nativeElement as HTMLElement).querySelector('.cb-dialog__desc'))).toBe('Gửi cho chủ rạp cùng email đăng nhập duyen.le@example.com. Mật khẩu có hiệu lực 48 giờ.');
   });
 
   it('Sao chép: đúng mật khẩu, báo đã chép', async () => {

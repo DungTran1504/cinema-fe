@@ -14,7 +14,7 @@ import { ActionsSlotDirective, ButtonComponent, DialogComponent, FieldComponent,
     .tp-box { flex: 1; min-width: 0; }
   `,
   template: `
-    <cb-dialog icon="lock" [title]="'Mật khẩu tạm của ' + staff().name" [description]="'Gửi cho nhân viên cùng email đăng nhập ' + staff().email + '. Mật khẩu có hiệu lực 48 giờ.'"
+    <cb-dialog icon="lock" [title]="'Mật khẩu tạm của ' + staff().name" [description]="'Gửi cho ' + to() + ' cùng email đăng nhập ' + staff().email + '. Mật khẩu có hiệu lực 48 giờ.'"
       [backdropDismiss]="false" (dismiss)="dismiss.emit()">
       <div class="ad-col tp">
         <div class="ad-row tp-row">
@@ -32,6 +32,8 @@ import { ActionsSlotDirective, ButtonComponent, DialogComponent, FieldComponent,
 })
 export class TempPasswordComponent {
   readonly staff = input.required<IssuedStaff>();
+  /** Người nhận mật khẩu. */
+  readonly to = input('nhân viên');
   readonly dismiss = output<void>();
 
   private readonly box = viewChild.required<ElementRef<HTMLInputElement>>('box');

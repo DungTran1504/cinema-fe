@@ -1,7 +1,7 @@
 import { ChangeDetectionStrategy, Component, computed, ElementRef, inject, signal, viewChild } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { NavigationEnd, Router, RouterLink, RouterOutlet } from '@angular/router';
-import { AccountMenuComponent, SessionStore, UnsavedChanges } from '@cinema/staff';
+import { AccountMenuComponent, SessionStore, UnsavedChanges, UnsavedDialogComponent } from '@cinema/staff';
 import { FieldComponent, FieldInputDirective, IconDirective, PLATFORM_NAME, StatusBadgeComponent } from '@cinema/ui';
 import { filter } from 'rxjs';
 import { GRAFANA_URL } from '../core/platform-app';
@@ -16,7 +16,7 @@ const SEARCH_MAX = 80;
   selector: 'app-platform-shell',
   changeDetection: ChangeDetectionStrategy.OnPush,
   providers: [PlatformData],
-  imports: [RouterLink, RouterOutlet, AccountMenuComponent, FieldComponent, FieldInputDirective, IconDirective, StatusBadgeComponent],
+  imports: [RouterLink, RouterOutlet, AccountMenuComponent, FieldComponent, FieldInputDirective, IconDirective, StatusBadgeComponent, UnsavedDialogComponent],
   templateUrl: './platform-shell.html',
   styleUrl: './platform-shell.css',
 })

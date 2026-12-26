@@ -1,10 +1,10 @@
 import { Component } from '@angular/core';
 import { Routes } from '@angular/router';
-import { loadLoginPage, loadPasswordPage, passwordGuard } from '@cinema/staff';
+import { loadLoginPage, loadPasswordPage, passwordGuard, unsavedGuard } from '@cinema/staff';
 import { platformGuard } from './core/platform.guard';
 import { OfflinePage } from './pages/offline.page';
 
-/** Chỗ trống của hai màn Tạo rạp mới, Chi tiết rạp. */
+/** Chỗ trống của màn Chi tiết rạp. */
 @Component({ selector: 'app-empty-page', template: '' })
 class EmptyPage {}
 
@@ -21,7 +21,7 @@ export const routes: Routes = [
     canActivateChild: [platformGuard],
     children: [
       { path: 'rap', loadComponent: () => import('./pages/tenants/tenants.page').then((m) => m.TenantsPage) },
-      { path: 'rap/moi', component: EmptyPage },
+      { path: 'rap/moi', loadComponent: () => import('./pages/tenant-new/tenant-new.page').then((m) => m.TenantNewPage), canDeactivate: [unsavedGuard] },
       { path: 'rap/:id', component: EmptyPage },
     ],
   },

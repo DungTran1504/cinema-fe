@@ -1,0 +1,113 @@
+<div class="ad-head">
+  <div class="ad-col tn-title">
+    <a class="ad-link ad-row tn-back" routerLink="/rap"><svg cbIcon name="chevron-left" [size]="16"></svg>Rạp</a>
+    <h1 class="ad-h1">Tạo rạp mới</h1>
+  </div>
+</div>
+<div class="ad-split tn-split">
+  <section class="ad-card" aria-label="Thông tin rạp">
+    @let d = draft();
+    @let err = errors();
+    <form novalidate (submit)="$event.preventDefault(); submit()">
+      <div class="tn-grid">
+        <cb-text-field class="tn-wide" label="Tên rạp" [required]="true" [error]="err.name">
+          <input #name cbInput type="text" maxlength="80" autocomplete="off" [readOnly]="sending()" [value]="d.name" (input)="set('name', name.value)" (blur)="leave('name')" />
+        </cb-text-field>
+        <cb-text-field label="Tên chủ rạp" [required]="true" [error]="err.ownerName">
+          <input #ownerName cbInput type="text" maxlength="80" autocomplete="off" [readOnly]="sending()" [value]="d.ownerName" (input)="set('ownerName', ownerName.value)" (blur)="leave('ownerName')" />
+        </cb-text-field>
+        <cb-text-field label="Email chủ rạp" hint="Dùng để đăng nhập trang quản trị rạp" [required]="true" [error]="err.ownerEmail">
+          <input #ownerEmail cbInput type="email" maxlength="254" autocomplete="off" autocapitalize="none" spellcheck="false" [readOnly]="sending()"
+            [value]="d.ownerEmail" (input)="set('ownerEmail', ownerEmail.value)" (blur)="leave('ownerEmail')" />
+        </cb-text-field>
+        <div class="ad-col tn-wide tn-slug">
+          <cb-text-field label="Tên miền con" hint="Khách vào trang bán vé bằng địa chỉ này" [required]="true" [error]="err.slug">
+            <input #slug cbInput [mono]="true" type="text" autocomplete="off" autocapitalize="none" spellcheck="false" aria-describedby="tn-free" [readOnly]="sending()"
+              [value]="d.slug" (input)="typeSlug(slug, $event)" (compositionend)="typeSlug(slug)" (blur)="leave('slug')" />
+            @if (suffix) {
+              <span cbSuffix>{{ suffix }}</span>
+            }
+          </cb-text-field>
+          @if (address(); as a) {
+            <span class="ad-row ad-cap tn-free" id="tn-free" [class.is-free]="free()">
+              <svg cbIcon [name]="free() ? 'circle-check' : 'globe'" [size]="16"></svg>
+              <span>{{ free() ? 'Còn trống · trang bán vé sẽ ở' : 'Trang bán vé sẽ ở' }} <b class="ad-mono">{{ a }}</b></span>
+            </span>
+          }
+        </div>
+        <div class="ad-col tn-group" role="group" aria-labelledby="tn-logo">
+          <div class="ad-row tn-logo-head">
+            <span class="tn-label ad-spacer" id="tn-logo">Logo</span>
+            @if (logo()) {
+              <button cbButton variant="ghost" size="sm" [disabled]="sending()" (click)="removeLogo()">Xóa logo</button>
+            }
+          </div>
+          <input #file type="file" hidden aria-label="Chọn ảnh logo" [accept]="accept" (change)="pickLogo(file)" />
+          <button type="button" class="ad-drop" [class.is-over]="dragging()" aria-describedby="tn-logo-error" [disabled]="sending()" (click)="file.click()"
+            (dragover)="drag($event, true)" (dragleave)="drag($event, false)" (drop)="drop($event)">
+            @if (logo(); as l) {
+              <img [src]="l.url" alt="" />
+              <span class="tn-file"><b>{{ l.file.name }}</b> · bấm để chọn ảnh khác</span>
+            } @else {
+              <svg cbIcon name="download" [size]="20"></svg>
+              <span><b>Kéo ảnh vào đây</b> hoặc bấm để chọn</span>
+            }
+            <span class="ad-cap">PNG, JPG hoặc WebP, tối thiểu 256 × 256 px, tối đa 2 MB. Có thể thêm sau.</span>
+          </button>
+          @if (logoError(); as text) {
+            <span class="ad-cap tn-bad tn-logo-error" id="tn-logo-error" role="alert">{{ text }}</span>
+          }
+        </div>
+        <div class="ad-col tn-group">
+          <span class="tn-label">Màu thương hiệu</span>
+          <div class="ad-row ad-wrap tn-swatches" role="radiogroup" aria-label="Màu thương hiệu">
+            @for (s of swatches(); track s.hex; let i = $index) {
+              <button type="button" role="radio" class="tn-swatch" [style.background]="s.hex" [attr.aria-checked]="s.on" [attr.aria-label]="s.label" [tabIndex]="s.on ? 0 : -1"
+                [disabled]="sending()" (click)="color.set(s.hex)" (keydown)="stepColor($event, i)"></button>
+            }
+          </div>
+          @let b = sample();
+          <div class="ad-row tn-sample">
+            <span class="tn-button" [style.background]="b.brand" [style.color]="b.ink">Tiếp tục</span>
+            <span class="ad-cap">Nút trên trang bán vé (nền tối) · {{ b.ratio }} : 1</span>
+          </div>
+        </div>
+      </div>
+      @if (alert(); as text) {
+        <div class="ad-banner ad-banner--danger tn-alert" role="alert">
+          <svg cbIcon name="triangle-alert" [size]="20" class="tn-bad"></svg>
+          <span class="ad-spacer">{{ text }}</span>
+          @if (offline()) {
+            <button cbButton size="sm" icon="refresh-cw" (click)="retry()">Thử lại</button>
+          }
+        </div>
+      }
+      <div class="ad-row tn-foot">
+        <a cbButton variant="ghost" routerLink="/rap">Hủy</a>
+        <button cbButton class="tn-send" variant="primary" icon="check" type="submit" [disabled]="!canSend()" [loading]="sending()">Tạo rạp</button>
+      </div>
+    </form>
+  </section>
+  <aside class="ad-card ad-pad ad-col">
+    <h2 class="ad-h3">Sau khi bấm Tạo rạp</h2>
+    <ol class="ad-steps">
+      <li>
+        <span class="ad-steps__dot is-brand"><svg cbIcon name="user" [size]="12" [strokeWidth]="3"></svg></span>
+        <span class="ad-col tn-step"><b>Tạo tài khoản chủ rạp</b><span class="ad-cap">Mật khẩu tạm hiện một lần, hiệu lực 48 giờ</span></span>
+      </li>
+      <li>
+        <span class="ad-steps__dot is-brand"><svg cbIcon name="credit-card" [size]="12" [strokeWidth]="3"></svg></span>
+        <span class="ad-col tn-step"><b>Tạo merchant thanh toán thử nghiệm</b><span class="ad-cap">Mã merchant và khóa bí mật riêng cho rạp</span></span>
+      </li>
+      <li>
+        <span class="ad-steps__dot is-brand"><svg cbIcon name="globe" [size]="12" [strokeWidth]="3"></svg></span>
+        <span class="ad-col tn-step"><b>Bật trang bán vé</b><span class="ad-cap">Hiện “Rạp chưa mở bán suất nào” cho đến khi rạp mở bán</span></span>
+      </li>
+    </ol>
+    <div class="ad-banner ad-banner--info"><svg cbIcon name="info" [size]="18"></svg><span>Tên miền con không đổi được sau khi tạo.</span></div>
+  </aside>
+</div>
+
+@if (issued(); as i) {
+  <app-temp-password to="chủ rạp" [staff]="i.owner" (dismiss)="closeIssued()" />
+}

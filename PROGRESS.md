@@ -504,6 +504,11 @@
   - Khác ảnh: chữ viết tắt trên nền xanh dương, cam đỏ, xanh ngọc là chữ tối vì tương phản hơn chữ trắng; ở máy mình thẻ cuối ghi `Grafana chỉ có trên cụm`; dưới 1200px thẻ số xếp hai cột, bảng cuộn trong khung.
   - Tháng trước chưa có vé tới cùng thời điểm thì ghi `Cùng kỳ tháng 11 chưa có vé`. Tăng từ 11 lần trở lên ghi `gấp 11 lần`.
   - Chưa kiểm với API thật (chờ cinema-be bước 7): số liệu trong ảnh là giả.
-- [ ] Tạo rạp mới (kiểm tên miền con)
+- [x] Tạo rạp mới (`/rap/moi`)
+  - Mất phản hồi lúc tạo: hỏi lại `overview`, nhận rạp của mình theo tên miền con, giờ tạo (giờ server) và email chủ rạp, rồi sang `/rap/:id?cap-lai=1` để cấp lại mật khẩu tạm. Hỏi không được thì ghi `Chưa rõ đã tạo chưa`; bấm lại thì tìm trước rồi mới gửi.
+  - Rời trang lúc đang gửi thì kết quả hiện ở thông báo giữ tới khi đóng, không có mật khẩu. Đăng xuất hoặc người khác đăng nhập thì không báo.
+  - `Còn trống` chỉ hiện khi danh sách vừa hỏi xong; danh sách cũ hoặc chưa tải được thì ghi `Trang bán vé sẽ ở …`, server kiểm lần cuối.
+  - Khác ảnh: có `Tên chủ rạp` nên `Tên rạp` chiếm cả hàng; không nhận SVG; nút `Tạo rạp` không khóa khi tên miền con sai, bấm thì focus về ô sai; lỗi hiện khi rời ô chứ không theo từng chữ (chữ có dấu, ký tự lạ thì báo ngay).
+  - Chưa kiểm với API thật (chờ cinema-be bước 7): ảnh chụp với API giả.
 - [ ] Chi tiết rạp (merchant, khóa/mở)
 - [ ] Nút vặn sự cố (payment-mock)

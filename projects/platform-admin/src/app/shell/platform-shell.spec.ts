@@ -326,10 +326,11 @@ describe('PlatformShell', () => {
       logout.click();
       await settle();
       expect([unsaved.asking(), t.session.state()]).toEqual([true, 'in']);
-      // hộp hỏi cần chỗ trả focus: menu đã đóng
-      expect(document.activeElement).toBe(account);
+      expect([text(t.$('.cb-dialog__title')), text(document.activeElement)]).toEqual(['Bạn có thay đổi chưa lưu', 'Ở lại']);
       unsaved.answer(false);
       await t.draw();
+      // nút Đăng xuất mất cùng menu nên focus về nút tài khoản
+      expect(document.activeElement).toBe(account);
       expect([t.session.state(), t.router.url]).toEqual(['in', '/rap/moi']);
       const again = await open(t);
       again.logout.click();
