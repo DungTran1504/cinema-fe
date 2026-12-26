@@ -240,7 +240,7 @@
           } @else if (listState().kind === 'loading') {
             <cb-skeleton shape="rect" width="100%" height="44px" radius="var(--radius-sm)" />
             <cb-skeleton shape="rect" width="100%" height="44px" radius="var(--radius-sm)" />
-          } @else {
+          } @else if (!cart.unsure()) {
             <cb-empty-state
               icon="armchair"
               title="Chưa chọn ghế"

@@ -161,7 +161,7 @@ describe('OrderDrawerComponent', () => {
         ['F7', 'VIP · 95.000\u00a0₫', 'Chưa soát'], ['F8', 'VIP · 95.000\u00a0₫', 'Chưa soát'],
       ]);
       expect(t.dl('Thanh toán')).toEqual([['Số tiền', '190.000\u00a0₫'], ['Cổng', 'Cổng thanh toán thử nghiệm'], ['Mã giao dịch', 'PAY-20261212-48213']]);
-      expect(t.steps()).toEqual([['Tạo đơn, giữ ghế F7, F8', '19:04:11 · Tạo đơn, chờ thanh toán'], ['Đã thanh toán, phát vé', '19:05:41 · Đã thanh toán']]);
+      expect(t.steps()).toEqual([['Tạo đơn, giữ ghế F7, F8', '19:04:11'], ['Đã thanh toán, phát vé', '19:05:41']]);
       expect(t.$$('.ad-steps__dot').map((d) => d.className)).toEqual(['ad-steps__dot', 'ad-steps__dot is-ok']);
       expect([t.$$('.cb-drawer__foot button').map(text), t.notice(), t.host.log]).toEqual([['Hủy và hoàn tiền', 'In vé'], null, []]);
     });
@@ -174,7 +174,7 @@ describe('OrderDrawerComponent', () => {
       await t.open({ ...d, order: { ...d.order, paymentId: 'pay-quay' } });
       expect([text(t.$('.cb-drawer__sub'))?.split(' · ')[0], t.badges()]).toEqual(['Tại quầy', ['Đã thanh toán', 'Tại quầy']]);
       expect([text(t.section('Khách')), t.dl('Thanh toán')]).toEqual(['KháchKhách tại quầy', [['Số tiền', '190.000\u00a0₫'], ['Hình thức', how]]]);
-      expect(t.steps()).toEqual([['Thu tiền tại quầy, phát vé', '19:05:41 · Đã thanh toán']]);
+      expect(t.steps()).toEqual([['Thu tiền tại quầy, phát vé', '19:05:41']]);
     });
 
     it('đơn hết hạn: không có nút, ghế không có nhãn soát', async () => {
@@ -184,7 +184,7 @@ describe('OrderDrawerComponent', () => {
       expect([t.badges()[0], t.$('.cb-drawer__foot'), t.$('.cb-drawer__body button')]).toEqual(['Hết hạn', null, null]);
       expect([...t.section('Vé').querySelectorAll('li')].map(text)).toEqual(['L4Đôi · 95.000\u00a0₫']);
       expect([t.dl('Khách').map(([k]) => k), t.dl('Thanh toán').map(([k]) => k)]).toEqual([['Họ tên', 'Số điện thoại'], ['Số tiền', 'Cổng']]);
-      expect(t.steps()).toEqual([['Tạo đơn, giữ ghế L4', '19:04:11'], ['Hết hạn thanh toán, nhả ghế', '19:14:12 · Hết hạn thanh toán']]);
+      expect(t.steps()).toEqual([['Tạo đơn, giữ ghế L4', '19:04:11'], ['Hết hạn thanh toán, nhả ghế', '19:14:12']]);
     });
 
     it('vé đã soát, vé đã hủy có nhãn riêng; đơn không giữ được ghế không có nút', async () => {

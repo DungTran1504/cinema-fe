@@ -4,7 +4,7 @@ import { applied, brandReport, holdOptions, parseHex, parseSeats, PRESETS, rebas
 
 const RULE = 'Mã màu gồm 6 ký tự 0–9, A–F';
 const aa = (ratio: string) => `Chữ trên nút đạt ${ratio} : 1, đủ chuẩn AA.`;
-const on = (ground: 'sáng' | 'tối', hex: string) => ` Ở nền ${ground}, nút được chỉnh thành ${hex} để đọc rõ.`;
+const on = (ground: 'nền sáng' | 'nền tối' | 'cả nền sáng và nền tối', hex: string) => ` Ở ${ground}, nút được chỉnh thành ${hex} để đọc rõ.`;
 
 describe('brandReport', () => {
   it('sáu màu gợi ý như bản thiết kế', () => {
@@ -14,24 +14,24 @@ describe('brandReport', () => {
   });
 
   it.each([
-    ['2f80ed', aa('4,6') + on('sáng', '#2073df')],
-    ['f2542d', aa('4,6') + on('sáng', '#d93b0c')],
-    ['12a594', aa('5,9') + on('sáng', '#009f8e')],
+    ['2f80ed', aa('4,6') + on('cả nền sáng và nền tối', '#2073df')],
+    ['f2542d', aa('4,6') + on('cả nền sáng và nền tối', '#d93b0c')],
+    ['12a594', aa('5,9') + on('nền sáng', '#009f8e')],
     ['8e4ec6', aa('5,2')],
-    ['e5484d', aa('4,5') + on('sáng', '#d83b43')],
-    ['f5d90a', aa('5,8') + on('sáng', '#a08d00')],
+    ['e5484d', aa('4,5') + on('cả nền sáng và nền tối', '#d83b43')],
+    ['f5d90a', aa('5,8') + on('nền sáng', '#a08d00')],
   ])('màu gợi ý %s', (hex, want) => {
     expect(brandReport(hex)).toEqual({ text: want });
   });
 
-  it('màu quá tối: tỉ lệ là số thấp hơn của hai nền, nói cả màu ở trang bán vé nền tối', () => {
+  it('mỗi nền chỉnh một màu: tỉ lệ là số thấp hơn của hai nền, nói cả màu ở trang bán vé nền tối', () => {
     // riêng nền sáng đạt 20,7 : 1
-    expect(brandReport('000000')).toEqual({ text: aa('4,5') + on('sáng', '#020202') + on('tối', '#7a7a7a') });
-    expect(brandReport('0000ff')).toEqual({ text: aa('4,6') + on('tối', '#3670ff') });
+    expect(brandReport('000000')).toEqual({ text: aa('4,5') + on('nền sáng', '#020202') + on('nền tối', '#7a7a7a') });
+    expect(brandReport('0000ff')).toEqual({ text: aa('4,6') + on('nền tối', '#3670ff') });
   });
 
   it('có dấu # và chữ hoa cũng như nhau', () => {
-    expect([brandReport('#2F80ED'), brandReport('2F80ED')]).toEqual(Array(2).fill({ text: aa('4,6') + on('sáng', '#2073df') }));
+    expect([brandReport('#2F80ED'), brandReport('2F80ED')]).toEqual(Array(2).fill({ text: aa('4,6') + on('cả nền sáng và nền tối', '#2073df') }));
   });
 
   it.each(['2f8', '#2f8', '', '2f80e', '2f80edd', 'xanh12', 'rgb(47'])('%j: báo lỗi', (hex) => {

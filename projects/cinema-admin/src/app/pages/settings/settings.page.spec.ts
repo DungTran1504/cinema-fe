@@ -19,7 +19,7 @@ import { SettingsPage } from './settings.page';
 
 const RULE = 'Mã màu gồm 6 ký tự 0–9, A–F';
 const SEATS_RULE = 'Số ghế từ 1 đến 10';
-const AA_BLUE = 'Chữ trên nút đạt 4,6 : 1, đủ chuẩn AA. Ở nền sáng, nút được chỉnh thành #2073df để đọc rõ.';
+const AA_BLUE = 'Chữ trên nút đạt 4,6 : 1, đủ chuẩn AA. Ở cả nền sáng và nền tối, nút được chỉnh thành #2073df để đọc rõ.';
 const LATER = 'Mất kết nối mạng nên chưa lưu được. Bạn bấm lưu lại nhé.';
 const UNKNOWN = 'Mất kết nối mạng, chưa rõ đã lưu chưa. Có mạng lại thì bạn bấm lưu lần nữa nhé.';
 const SAVE = 'Lưu cài đặt';
@@ -35,6 +35,14 @@ const html = document.documentElement;
 /** Màu đang áp cho cả khung quản trị. */
 const frameInk = () => html.style.getPropertyValue('--brand-ink');
 const ink = (hex: string) => deriveBrand(hex, 'light')['brand-ink'];
+
+/** Tab khác đăng nhập rạp khác: lần làm mới phiên của tab này nhận phiên đó. */
+const switchTenant = async (session: SessionStore, ctrl: HttpTestingController) => {
+  const again = session.refresh();
+  await new Promise((x) => setTimeout(x));
+  ctrl.expectOne(`${AUTH}/refresh`).flush(tokens(5, { id: 'u9', tenantId: 't9', roles: ['TENANT_OWNER'] }));
+  await again;
+};
 
 /** Trang nằm trong khung thật, để thấy logo ở thanh bên và hộp hỏi khi rời trang. */
 async function setup(size: ImageSize = async () => ({ w: 512, h: 512 })) {
@@ -189,11 +197,11 @@ describe('SettingsPage', () => {
       expect(swatches().map((s) => [s.getAttribute('aria-label'), s.tabIndex])).toEqual([['Xanh dương', 0], ['Cam đỏ', -1], ['Xanh ngọc', -1], ['Tím', -1], ['Đỏ', -1], ['Vàng chanh', -1]]);
       expect([chosen(), hex().value, text(hex().closest('.cb-field__control')), picker().value, report()]).toEqual([['Xanh dương'], '2f80ed', '#', '#2f80ed', AA_BLUE]);
       expect([[...hold().options].map(text), text(hold().selectedOptions[0]), text(field('Thời gian giữ ghế').querySelector('.cb-field__hint'))]).toEqual([
-        ['5 phút', '7 phút', '10 phút', '15 phút'], '10 phút', 'Khách phải thanh toán trong thời gian này',
+        ['5 phút', '7 phút', '10 phút', '15 phút'], '10 phút', 'Khách phải bấm thanh toán trong thời gian này',
       ]);
       const box = field('Số ghế tối đa mỗi lượt');
       expect([seats().value, seats().inputMode, text(box.querySelector('.cb-field__affix')), text(box.querySelector('.cb-field__hint'))]).toEqual(['8', 'numeric', 'ghế', 'Từ 1 đến 10']);
-      expect([isOn(), text(online())]).toEqual([true, 'Đang mở bán vé onlineTắt khi cần tạm ngưng: khách vẫn xem được lịch chiếu nhưng không đặt được vé.']);
+      expect([isOn(), text(online())]).toEqual([true, 'Đang mở bán vé onlineTắt khi cần tạm ngưng: trang bán vé chỉ hiện thông báo tạm ngưng, khách vẫn tra cứu được vé đã mua.']);
       expect([text($('aside.st-preview b')), text($('aside.st-preview .ad-mono')), shown()]).toEqual(['Xem trước trang bán vé', 'may-xanh', '#2073df']);
       expect([button(SAVE)!.disabled, $('app-shop-preview [data-theme]') !== null]).toEqual([true, true]);
     });
@@ -393,10 +401,48 @@ describe('SettingsPage', () => {
       yes.click();
       yes.click();
       await settle();
+      await read();
       const r = put();
       expect(r.request.body).toEqual({ logoUrl: null, brandColor: '#2f80ed', holdMinutes: 10, maxSeatsPerHold: 6, onlineSalesEnabled: false });
       await stored(r, { maxSeatsPerHold: 6, onlineSalesEnabled: false });
       expect([toasts(), isOn()]).toEqual([[['success', 'Đã lưu cài đặt']], false]);
+    });
+
+    describe('hộp hỏi để mở lâu rồi mới bấm Tạm ngưng', () => {
+      const ask = async () => {
+        const t = await setup();
+        await t.boot();
+        await t.flip();
+        await t.type(t.seats(), '6');
+        await t.press(SAVE);
+        await t.read();
+        await t.press('Tạm ngưng');
+        return t;
+      };
+
+      it('đọc bản mới rồi mới gửi: ô tab khác vừa lưu giữ nguyên, không hỏi lần nữa', async () => {
+        const { read, put, stored, dialog, toasts } = await ask();
+        const now = { logoUrl: 'https://cdn/logo.png', brandColor: '#12a594', holdMinutes: 15 };
+        await read(now);
+        const r = put();
+        expect([dialog()[0], r.request.body]).toEqual(['', { ...now, maxSeatsPerHold: 6, onlineSalesEnabled: false }]);
+        await stored(r, { ...now, maxSeatsPerHold: 6, onlineSalesEnabled: false });
+        expect(toasts()).toEqual([['success', 'Đã lưu cài đặt']]);
+      });
+
+      it('tab khác đã đăng nhập rạp khác trong lúc hộp mở: không tắt bán của rạp đó', async () => {
+        const { one, after, session, ctrl, alert, calls } = await ask();
+        const r = one('GET', SETTINGS_URL);
+        await switchTenant(session, ctrl);
+        await after((x) => x.flush(rapSettings()), r);
+        expect([alert(), calls()]).toEqual(['Trình duyệt này vừa đăng nhập rạp khác nên chưa lưu. Bạn tải lại trang nhé.', []]);
+      });
+
+      it('không đọc được bản mới: chưa gửi gì', async () => {
+        const { one, after, alert, calls, isOn } = await ask();
+        await after(lose, one('GET', SETTINGS_URL));
+        expect([alert(), calls(), isOn()]).toEqual([LATER, [], false]);
+      });
     });
 
     it('bật lại thì không hỏi', async () => {
@@ -505,12 +551,22 @@ describe('SettingsPage', () => {
       await type(hex(), 'f2542d');
       await press(SAVE);
       const r = one('GET', SETTINGS_URL);
-      const again = session.refresh();
-      await new Promise((x) => setTimeout(x));
-      ctrl.expectOne(`${AUTH}/refresh`).flush(tokens(5, { id: 'u9', tenantId: 't9', roles: ['TENANT_OWNER'] }));
-      await again;
+      await switchTenant(session, ctrl);
       await after((x) => x.flush(rapSettings({ brandColor: '#12a594' })), r);
       expect([alert(), calls()]).toEqual(['Trình duyệt này vừa đăng nhập rạp khác nên chưa lưu. Bạn tải lại trang nhé.', []]);
+    });
+
+    it('phiên đổi sang rạp khác trong lúc đang gửi: kết quả là của rạp cũ, không báo, không áp màu cho rạp kia', async () => {
+      const { boot, hex, type, press, read, put, after, session, calls, alert, toasts, ctrl } = await setup();
+      await boot();
+      await type(hex(), 'f2542d');
+      await press(SAVE);
+      await read();
+      const r = put();
+      await switchTenant(session, ctrl);
+      const before = frameInk();
+      await after((x) => x.flush(rapSettings({ brandColor: '#f2542d' })), r);
+      expect([alert(), toasts(), calls(), frameInk()]).toEqual(['', [], [], before]);
     });
 
     it('bấm đúp chỉ gửi một lần; đang lưu thì khóa mọi ô', async () => {
@@ -690,6 +746,7 @@ describe('SettingsPage', () => {
       await press(SAVE);
       await read();
       await press('Tạm ngưng');
+      await read();
       await after(lose, put());
       await after(lose, one('GET', SETTINGS_URL));
       await flip();

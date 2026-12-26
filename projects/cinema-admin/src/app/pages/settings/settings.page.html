@@ -74,7 +74,7 @@
       <section class="ad-card" aria-labelledby="st-sell">
         <div class="ad-cardhead"><h2 id="st-sell" class="ad-h2">Bán vé online</h2></div>
         <div class="st-sell">
-          <cb-select label="Thời gian giữ ghế" hint="Khách phải thanh toán trong thời gian này">
+          <cb-select label="Thời gian giữ ghế" hint="Khách phải bấm thanh toán trong thời gian này">
             <select #hold cbInput [disabled]="saving()" (change)="set('holdMinutes', +hold.value)">
               @for (m of holds(); track m) {
                 <option [value]="m" [selected]="m === d.holdMinutes">{{ m }} phút</option>
@@ -85,7 +85,7 @@
             <input #seats cbInput type="text" inputmode="numeric" autocomplete="off" [readOnly]="saving()" [value]="d.seats" (input)="typeSeats(seats.value)" (blur)="typing.set(undefined)" />
             <span cbSuffix>ghế</span>
           </cb-text-field>
-          <button cbSwitch class="st-online" label="Đang mở bán vé online" description="Tắt khi cần tạm ngưng: khách vẫn xem được lịch chiếu nhưng không đặt được vé."
+          <button cbSwitch class="st-online" label="Đang mở bán vé online" description="Tắt khi cần tạm ngưng: trang bán vé chỉ hiện thông báo tạm ngưng, khách vẫn tra cứu được vé đã mua."
             [checked]="d.online" [disabled]="saving()" (checkedChange)="set('online', $event)"></button>
         </div>
       </section>

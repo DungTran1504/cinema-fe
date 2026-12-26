@@ -155,8 +155,8 @@ describe('orderSteps', () => {
 
   it('đơn online đủ hai bước: giờ kèm giây theo giờ Việt Nam, ghế theo thứ tự', () => {
     expect(orderSteps(detail(order(1, {}, ['F10', 'F8', 'L4*'])))).toEqual([
-      { title: 'Tạo đơn, giữ ghế F8, F10, L4', time: '19:04:11', note: 'Tạo đơn, chờ thanh toán', kind: '', icon: 'armchair' },
-      { title: 'Đã thanh toán, phát vé', time: '19:05:41', note: 'Đã thanh toán', kind: 'ok', icon: 'check' },
+      { title: 'Tạo đơn, giữ ghế F8, F10, L4', time: '19:04:11', note: '', kind: '', icon: 'armchair' },
+      { title: 'Đã thanh toán, phát vé', time: '19:05:41', note: '', kind: 'ok', icon: 'check' },
     ]);
   });
 
@@ -172,6 +172,21 @@ describe('orderSteps', () => {
     ['REFUNDED', 'Đã hoàn tiền', 'ok', 'check'],
   ])('%s', (status, title, kind, icon) => {
     expect(steps(order(1), event(status, '19:06:00', 'Lâm Hà · Khách đổi suất'))).toEqual([{ title, time: '19:06:00', note: 'Lâm Hà · Khách đổi suất', kind, icon }]);
+  });
+
+  it.each<[OrderStatus, string, string]>([
+    ['PENDING_PAYMENT', 'Tạo đơn, chờ thanh toán', ''],
+    ['PAID', 'Đã thanh toán', ''],
+    ['EXPIRED', 'Hết hạn thanh toán', ''],
+    ['PAID_NO_SEAT', 'Đã thanh toán nhưng ghế đã bị lấy', ''],
+    ['REFUNDED', 'Đã hoàn tiền tự động', 'Tự động'],
+    ['REFUNDED', 'Đã hoàn tiền qua cổng thanh toán', 'Qua cổng thanh toán'],
+    // lý do thì giữ
+    ['CANCELLED', 'Thanh toán thất bại', 'Thanh toán thất bại'],
+    ['CANCELLED', 'Khách hủy đơn để đổi ghế', 'Khách hủy đơn để đổi ghế'],
+    ['REFUNDED', 'Lâm Hà · Đã thanh toán', 'Lâm Hà · Đã thanh toán'],
+  ])('%s, server ghi "%s": dòng dưới chỉ còn "%s"', (status, note, want) => {
+    expect(steps(order(1), event(status, '19:06:00', note))[0].note).toBe(want);
   });
 
   it('khác ngày tạo đơn thì thêm ngày, khác năm thì thêm năm; không có ghi chú thì để trống', () => {

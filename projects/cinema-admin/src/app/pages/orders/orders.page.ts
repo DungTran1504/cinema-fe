@@ -335,6 +335,8 @@ export class OrdersPage {
   }
 
   protected openOrder(id: string): void {
+    // Đang gõ dở: lượt tìm tự gửi sẽ đóng đơn vừa mở. Chữ đã gõ vẫn còn, Enter là tìm.
+    clearTimeout(this.typing);
     void this.go({ don: id });
   }
 

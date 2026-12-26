@@ -45,10 +45,9 @@ export function brandReport(hex: string): { text: string; error?: undefined } | 
   try {
     const [dark, light] = [deriveBrand(color, 'dark'), deriveBrand(color, 'light')];
     const ratio = Math.min(...[dark, light].map((t) => contrast(t['on-brand'], t.brand)));
-    const parts = [`Chữ trên nút đạt ${ratioText(ratio)} : 1, đủ chuẩn AA.`];
-    if (light.brand !== color) parts.push(`Ở nền sáng, nút được chỉnh thành ${light.brand} để đọc rõ.`);
-    if (dark.brand !== color && dark.brand !== light.brand) parts.push(`Ở nền tối, nút được chỉnh thành ${dark.brand} để đọc rõ.`);
-    return { text: parts.join(' ') };
+    const grounds = light.brand === dark.brand ? [['cả nền sáng và nền tối', light.brand]] : [['nền sáng', light.brand], ['nền tối', dark.brand]];
+    const changed = grounds.filter(([, brand]) => brand !== color).map(([ground, brand]) => `Ở ${ground}, nút được chỉnh thành ${brand} để đọc rõ.`);
+    return { text: [`Chữ trên nút đạt ${ratioText(ratio)} : 1, đủ chuẩn AA.`, ...changed].join(' ') };
   } catch {
     return { error: COLOR_RULE };
   }

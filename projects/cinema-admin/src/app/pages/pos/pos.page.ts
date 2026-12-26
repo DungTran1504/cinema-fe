@@ -46,6 +46,7 @@ import { moneyText, typeMoney } from '../../shared/money';
 import { pollWhileVisible } from '../../shared/poll';
 import { printTickets } from '../../shared/print-tickets';
 import { PrintService } from '../../shared/print.service';
+import { savedShow } from '../../shared/saved-hold';
 import { CounterCart } from './counter-cart';
 import { DONE_GUARD_MS, enterAction, enterTarget } from './pos-keys';
 import { changeOf, COUNTER_MAX_SEATS, PosShow, posShows, QUICK, UNSURE_TEXT, withNote } from './pos.model';
@@ -256,7 +257,10 @@ export class PosPage {
       .map((s) => ({ id: s.seatId, label: s.label, type: SEAT_TYPES[toSeatType(s.type)], price: s.price }));
   });
   protected readonly total = computed(() => this.lines().reduce((n, l) => n + l.price, 0));
-  protected readonly countText = computed(() => (this.lines().length ? `${this.lines().length} ghế đã chọn` : 'Chưa có ghế'));
+  protected readonly countText = computed(() => {
+    const n = this.cart.unsure() ? this.cart.mine().size : this.lines().length;
+    return n ? `${n} ghế đã chọn` : 'Chưa có ghế';
+  });
 
   // Trả tiền
   protected readonly quick = QUICK.map((value) => ({ value, label: formatVND(value, { unit: false }) }));
@@ -266,7 +270,7 @@ export class PosPage {
   protected readonly givenText = computed(() => moneyText(this.given()));
   protected readonly change = computed(() => changeOf(this.given(), this.total()));
   protected readonly payable = computed(
-    () => !!this.lines().length && !this.cart.confirming() && (this.method() === 'CARD' || this.cart.unsure() || this.change().ok),
+    () => !this.cart.confirming() && (this.cart.unsure() || (!!this.lines().length && (this.method() === 'CARD' || this.change().ok))),
   );
 
   // Đã thanh toán
@@ -348,6 +352,21 @@ export class PosPage {
     effect(() => {
       const order = this.cart.recovered();
       if (order) untracked(() => this.finish(order, null));
+    });
+    // Chưa rõ kết quả: hiện đúng cách trả và số tiền của lần đã gửi, kể cả sau khi rời trang.
+    effect(() => {
+      const p = this.cart.payment();
+      if (!p) return;
+      this.method.set(p.method);
+      this.given.set(p.given);
+    });
+    // Tab khác đăng nhập người khác thì phiên của tab này đổi theo.
+    let cashier = this.user()?.id;
+    effect(() => {
+      const id = this.user()?.id;
+      if (!id || id === cashier) return;
+      cashier = id;
+      untracked(() => this.handOver());
     });
     // Ghế 409: realtime đã báo không còn trống thì thôi giữ trong taken, lần về AVAILABLE sau hiện đúng.
     effect(() => {
@@ -436,7 +455,7 @@ export class PosPage {
   protected async confirm(): Promise<void> {
     if (!this.payable()) return;
     const given = this.given();
-    const order = await this.cart.confirm(this.method());
+    const order = await this.cart.confirm(this.method(), given, this.show());
     // Rời trang rồi thì thôi: bản lưu còn đó, lần sau vào vẫn thấy đơn.
     if (!order || this.gone) return;
     this.finish(order, given);
@@ -553,11 +572,37 @@ export class PosPage {
   }
 
   private async recover(): Promise<void> {
+    // Chưa rõ đã thu tiền: mở lại ngay đúng suất đó, không chờ server hay danh sách suất.
+    const unsure = this.cart.unsureShow();
+    if (unsure) {
+      this.recovering.set(false);
+      this.backToCinema(unsure.cinemaId);
+      return this.open(unsure);
+    }
     const r = await this.cart.recover();
     if (this.gone) return;
     if (r.order) this.finish(r.order, null);
     this.reopen = r.showtimeId;
     this.recovering.set(false);
+  }
+
+  private backToCinema(id: string): void {
+    const cinema = this.cinemas().find((c) => c.id === id);
+    if (!cinema || id === this.cinemaId()) return;
+    this.rap.selectCinema(id);
+    this.toast.show({ tone: 'info', message: `Đã mở lại ${cinema.name} vì đơn đang chưa rõ thuộc cụm này.`, duration: 8000 });
+  }
+
+  /** Người khác vừa đăng nhập: màn mở lại từ đầu, không còn giỏ và đơn của người trước. */
+  private handOver(): void {
+    this.paid.set(null);
+    this.cart.reset();
+    this.closeFeed();
+    this.show.set(undefined);
+    this.resetPay();
+    this.recovering.set(true);
+    this.rap.load().catch(() => undefined);
+    void this.recover();
   }
 
   /** Thu ngân đổi suất hoặc đổi cụm: sang khách khác. */
@@ -574,6 +619,7 @@ export class PosPage {
     this.reopen = undefined;
     this.resetPay();
     this.show.set(show);
+    savedShow.save(this.user()?.id, show?.id);
     if (!show) return;
     const feed = this.socket.watch(show.id);
     this.feed.set(feed);
@@ -604,9 +650,11 @@ export class PosPage {
     if (cur) this.toast.show({ tone: 'info', message: `Suất ${cur.time} đã ngừng bán` });
     // Còn giữ ghế thì mở lại đúng suất đó dù vừa đóng bán: server vẫn cho thu.
     const held = cur ? undefined : this.list()?.find((s) => s.id === this.reopen);
-    const asked = cur ? undefined : open.find((s) => s.id === this.suat());
-    const next = held ?? asked ?? open.find((s) => s.soon) ?? open.at(0);
+    const onSale = (id: string | undefined) => (cur ? undefined : open.find((s) => s.id === id));
+    const next = held ?? onSale(this.suat()) ?? onSale(savedShow.read(this.user()?.id)) ?? open.find((s) => s.soon) ?? open.at(0);
     if (cur || next) this.open(next);
+    // Cụm này không còn suất nào: quên suất đã mở, kể cả của cụm khác.
+    else savedShow.save(this.user()?.id, undefined);
   }
 
   /** ?suat= đổi từ ngoài (Quay lại, Tiến, gõ địa chỉ). Không mở được suất đó thì trả địa chỉ về suất đang mở. */

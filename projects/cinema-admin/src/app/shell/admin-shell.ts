@@ -1,7 +1,7 @@
 import { ChangeDetectionStrategy, Component, computed, DestroyRef, ElementRef, inject, signal, viewChild } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { NavigationEnd, Router, RouterLink, RouterLinkActive, RouterOutlet } from '@angular/router';
-import { ServerClock } from '@cinema/api-client';
+import { CounterApi, ServerClock } from '@cinema/api-client';
 import { ActionsSlotDirective, ButtonComponent, CinemaLogoComponent, DialogComponent, FieldComponent, FieldInputDirective, IconDirective, initials, ticketDate } from '@cinema/ui';
 import { filter } from 'rxjs';
 import { RapStore } from '../core/rap.store';
@@ -9,6 +9,7 @@ import { SessionStore } from '../core/session.store';
 import { roleName } from '../core/staff.guard';
 import { PendingRefunds } from '../shared/pending-refunds';
 import { pollWhileVisible } from '../shared/poll';
+import { releaseSavedHold } from '../shared/saved-hold';
 import { UnsavedChanges } from '../shared/unsaved-changes';
 import { NavItem, navFor } from './nav';
 
@@ -42,6 +43,7 @@ interface NavGroup {
 })
 export class AdminShell {
   private readonly clock = inject(ServerClock);
+  private readonly counter = inject(CounterApi);
   protected readonly router = inject(Router);
   private readonly session = inject(SessionStore);
   protected readonly rap = inject(RapStore);
@@ -105,6 +107,8 @@ export class AdminShell {
     // Nút Đăng xuất mất cùng menu, nên đưa focus về nút tài khoản trước để hộp hỏi có chỗ trả lại.
     if (this.unsaved.asking()) this.close();
     if (!(await leave)) return this.loggingOut.set(false);
+    // Như nút Đăng xuất ở quầy: đăng xuất rồi thì không còn token để nhả ghế.
+    await releaseSavedHold(this.counter);
     void this.session.logout();
     await this.router.navigateByUrl('/dang-nhap');
   }

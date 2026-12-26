@@ -4,6 +4,9 @@ import { createEnvironmentInjector, EnvironmentInjector } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 import { HoldResult, OrderView, serverTimeInterceptor } from '@cinema/api-client';
 import { ToastService } from '@cinema/ui';
+import { AUTH, tokens } from '../../core/session.fixture';
+import { SessionStore } from '../../core/session.store';
+import { DayShow } from '../../shared/day-shows';
 import { CounterCart } from './counter-cart';
 
 const B = '/api/v1/booking';
@@ -20,6 +23,11 @@ const ORDER = { id: 'o1', code: '9PUUA8UA', status: 'PAID', amount: 150000 } as 
 const SOLD = hold([], { status: 'CONVERTED', orderId: 'o1' });
 const VOIDED = 'Đơn 9PUUA8UA đã bị hủy, vé không còn hiệu lực. Bạn xem ở Đơn hàng trước khi trả hay thu thêm tiền nhé.';
 
+const LAPSED = 'Đã hết giờ giữ ghế, ghế chọn trước đó đã được nhả. Bạn chọn lại ghế nhé.';
+const RELEASED = 'Ghế đang giữ ở suất trước đã được nhả. Bạn chọn lại ghế nhé.';
+const NOT_SOLD = 'Đơn trước chưa được ghi nhận và ghế đã được nhả. Bạn chọn lại ghế, khách đã trả tiền thì đừng thu lần hai.';
+const SHOW = { id: 's1', cinemaId: 'c1', time: '19:30' } as DayShow;
+
 type Err = [status: number, code: string, details?: Record<string, unknown>, message?: string];
 const refuse = (req: TestRequest, [status, code, details = {}, message = 'Lỗi từ máy chủ']: Err) => req.flush({ code, message, details }, { status, statusText: String(status) });
 const lost = (...seatIds: string[]): Err => [409, 'SEAT_UNAVAILABLE', { seatIds }, 'Ghế vừa có người khác chọn'];
@@ -30,6 +38,8 @@ const codeOf = (req: TestRequest) => (req.request.body as { holdId: string }).ho
 
 const settle = () => vi.advanceTimersByTimeAsync(0);
 const saved = () => JSON.parse(sessionStorage.getItem(KEY) ?? 'null') as unknown;
+/** Bản lưu khi đã gửi thu tiền mặt mà chưa rõ kết quả. */
+const unsureAt = (...seats: string[]) => ({ showtimeId: 's1', holdId: 'h1', unsure: { method: 'CASH', given: null, seats } });
 const save = (showtimeId: string, holdId = 'h1') => sessionStorage.setItem(KEY, JSON.stringify({ showtimeId, holdId }));
 
 let http: HttpTestingController | undefined;
@@ -956,7 +966,7 @@ describe('CounterCart: xác nhận', () => {
     cart.leave();
     await quiet();
     expect(mine()).toEqual(['a1', 'a2']);
-    expect(saved()).toEqual({ showtimeId: 's1', holdId: 'h1' });
+    expect(saved()).toEqual(unsureAt('a1', 'a2'));
     const p = cart.confirm('CASH');
     const again = await req('POST', SELL);
     expect(again.request.body).toEqual({ holdId: 'h1', paymentMethod: 'CASH' });
@@ -1020,7 +1030,7 @@ describe('CounterCart: xác nhận', () => {
     expect(await p).toBeNull();
     expect(cart.unsure()).toBe(true);
     expect(messages()).toEqual(['Lỗi từ máy chủ']);
-    expect(saved()).toEqual({ showtimeId: 's1', holdId: 'h1' });
+    expect(saved()).toEqual(unsureAt('a1'));
   });
 
   it('chưa rõ kết quả, bấm lại báo hết hạn: đơn chưa tạo, mở hộp thoại hết giờ', async () => {
@@ -1074,7 +1084,7 @@ describe('CounterCart: xác nhận', () => {
     refuse(await req('POST', SELL), [410, 'HOLD_EXPIRED']);
     offline(await req('GET', H1));
     expect(await p).toBeNull();
-    expect([cart.unsure(), cart.expired(), mine(), saved()]).toEqual([true, false, ['a1'], { showtimeId: 's1', holdId: 'h1' }]);
+    expect([cart.unsure(), cart.expired(), mine(), saved()]).toEqual([true, false, ['a1'], unsureAt('a1')]);
   });
 
   it('suất ngừng bán khi xác nhận', async () => {
@@ -1122,7 +1132,7 @@ describe('CounterCart: xác nhận', () => {
     next.flush(hold(['a5'], { holdId: 'h2' }));
     await p2;
     expect(mine()).toEqual(['a5']);
-    expect(messages()).toEqual([]);
+    expect(messages()).toEqual([RELEASED]);
   });
 });
 
@@ -1220,11 +1230,12 @@ describe('CounterCart: tải lại trang', () => {
     expect(saved()).toEqual({ showtimeId: 's9', holdId: 'h1' });
   });
 
-  it('lượt giữ của suất khác thì nhả', async () => {
-    const { cart, mine, req, p, get } = await reload('s9');
+  it('lượt giữ của suất khác thì nhả và nói', async () => {
+    const { cart, mine, req, p, get, messages } = await reload('s9');
     get.flush(hold(['a1']));
     (await req('DELETE', H1)).flush(null);
     expect(await p).toBeNull();
+    expect(messages()).toEqual([RELEASED]);
     expect(mine()).toEqual([]);
     expect(cart.expiresAt()).toBeUndefined();
     expect(saved()).toBeNull();
@@ -1300,14 +1311,18 @@ describe('CounterCart: tải lại trang', () => {
     expect(saved()).toEqual(held && { showtimeId: 's1', holdId: id });
   });
 
-  it('lượt giữ đã hết hạn thì bỏ, không báo', async () => {
+  it.each([
+    ['EXPIRED', [LAPSED]],
+    // đã nhả ở chỗ khác (đăng xuất, tab chép): không phải hết giờ
+    ['RELEASED', []],
+  ] as const)('lượt giữ không còn (%s) thì bỏ, hết giờ thì nói', async (status, said) => {
     const { cart, p, get, messages, quiet } = await reload();
-    get.flush(hold([], { status: 'EXPIRED' }));
+    get.flush(hold([], { status }));
     expect(await p).toBeNull();
     await quiet();
     expect(saved()).toBeNull();
     expect(cart.expired()).toBe(false);
-    expect(messages()).toEqual([]);
+    expect(messages()).toEqual(said);
   });
 
   it('mất mạng: giữ bản lưu, báo lỗi, chọn ghế thì kiểm tra lại trước', async () => {
@@ -1453,13 +1468,13 @@ describe('CounterCart: tìm lại khách đang dở trước khi mở suất', (
   });
 
   it('hỏi lại lần nữa thì theo câu trả lời mới của server', async () => {
-    const { cart, req, p, get } = await start();
+    const { cart, req, p, get, messages } = await start();
     get.flush(hold(['a1']));
     await p;
     const p2 = cart.recover();
     (await req('GET', H1)).flush(hold([], { status: 'EXPIRED' }));
     expect(await p2).toEqual({});
-    expect(saved()).toBeNull();
+    expect([saved(), messages()]).toEqual([null, [LAPSED]]);
   });
 
   it('mất mạng: báo lỗi, giữ bản lưu, mở đúng suất đó thì hỏi lại', async () => {
@@ -1472,5 +1487,221 @@ describe('CounterCart: tìm lại khách đang dở trước khi mở suất', (
     (await req('GET', H1)).flush(hold(['a1']));
     await p2;
     expect([cart.pending(), mine()]).toEqual([false, ['a1']]);
+  });
+});
+
+describe('CounterCart: chưa rõ đã thu tiền còn nhớ tới lần mở sau', () => {
+  const DUE = { showtimeId: 's1', holdId: 'h1', unsure: { method: 'CASH', given: 200000, seats: ['a1'], show: SHOW } };
+  /** Trang cũ mất phản hồi lúc thu tiền rồi đóng; mở giỏ mới ở cùng suất. */
+  const back = async (showtimeId = 's1') => {
+    sessionStorage.setItem(KEY, JSON.stringify(DUE));
+    const t = setup();
+    const p = t.cart.init(showtimeId, t.resync);
+    return { ...t, p, get: await t.req('GET', H1) };
+  };
+  const signIn = async (id: string) => {
+    const login = TestBed.inject(SessionStore).login('a@b.c', 'mat-khau', false);
+    TestBed.inject(HttpTestingController).expectOne(`${AUTH}/login`).flush(tokens(1, { id }));
+    await login;
+  };
+
+  it('dấu chưa rõ nằm trong bản lưu từ trước khi gửi; thu xong thì hết', async () => {
+    const { cart, req, holding } = setup();
+    await holding(A1);
+    const p = cart.confirm('CASH', 200000, SHOW);
+    const sell = await req('POST', SELL);
+    expect([saved(), cart.unsure()]).toEqual([DUE, false]);
+    sell.flush(ORDER);
+    await p;
+    expect(saved()).toEqual({ showtimeId: 's1', holdId: 'h1' });
+  });
+
+  it.each<Err>([
+    [400, 'VALIDATION_FAILED'],
+    [401, 'SESSION_EXPIRED'],
+    [410, 'HOLD_EXPIRED'],
+  ])('server từ chối rõ ràng (%i) thì hết dấu', async (...err) => {
+    const { cart, req, holding } = setup();
+    await holding(A1);
+    const p = cart.confirm('CASH');
+    refuse(await req('POST', SELL), err);
+    await p;
+    expect(saved()).toEqual({ showtimeId: 's1', holdId: 'h1' });
+  });
+
+  it('rời trang lúc đang gửi rồi bị từ chối: hết dấu dù không còn ai xem', async () => {
+    const { page, cart, req, holding } = setup();
+    await holding(A1);
+    const p = cart.confirm('CASH');
+    const sell = await req('POST', SELL);
+    cart.leave();
+    page.destroy();
+    refuse(sell, [409, 'SALES_CLOSED']);
+    await p;
+    expect(saved()).toEqual({ showtimeId: 's1', holdId: 'h1' });
+  });
+
+  it('mở lại, ghế còn giữ: vẫn chưa rõ ngay từ đầu, khóa giỏ, không nhả; bấm lại đúng lượt giữ đó', async () => {
+    const { cart, mine, req, p, get, quiet } = await back();
+    const state = () => [cart.unsure(), cart.locked(), mine(), cart.payment()?.method, cart.payment()?.given];
+    expect(state()).toEqual([true, true, ['a1'], 'CASH', 200000]);
+    get.flush(hold(['a1']));
+    expect(await p).toBeNull();
+    expect(state()).toEqual([true, true, ['a1'], 'CASH', 200000]);
+    expect(cart.expiresAt()).toBe(Date.parse(EXP));
+    void cart.clear();
+    void cart.unselect('a1');
+    void cart.select([A2]);
+    cart.leave();
+    await quiet();
+    expect(saved()).toEqual(DUE);
+    const p2 = cart.confirm('CASH', 200000);
+    const again = await req('POST', SELL);
+    expect(again.request.body).toEqual({ holdId: 'h1', paymentMethod: 'CASH' });
+    again.flush(ORDER);
+    expect(await p2).toEqual(ORDER);
+    expect([cart.unsure(), mine(), saved()]).toEqual([false, [], { showtimeId: 's1', holdId: 'h1' }]);
+  });
+
+  it('mở lại lúc mất mạng: vẫn chưa rõ, bấm lại được mà không cần hỏi lượt giữ', async () => {
+    const { cart, mine, req, p, get } = await back();
+    offline(get);
+    await p;
+    expect([cart.unsure(), cart.pending(), mine(), saved()]).toEqual([true, true, ['a1'], DUE]);
+    const p2 = cart.confirm('CASH', 200000);
+    (await req('POST', SELL)).flush(ORDER);
+    expect(await p2).toEqual(ORDER);
+  });
+
+  it('server đã ghi đơn: ra đơn, hết chưa rõ', async () => {
+    const { cart, mine, req, p, get, messages } = await back();
+    get.flush(SOLD);
+    (await req('GET', `${B}/admin/orders/o1`)).flush({ order: ORDER, events: [] });
+    expect(await p).toEqual(ORDER);
+    expect([cart.locked(), mine(), saved(), messages()]).toEqual([false, [], { showtimeId: 's1', holdId: 'h1' }, []]);
+  });
+
+  it('hết hạn đúng lúc đơn vừa ghi: có mã đơn là đã bán', async () => {
+    const { req, p, get } = await back();
+    get.flush(hold([], { status: 'EXPIRED', orderId: 'o1' }));
+    (await req('GET', `${B}/admin/orders/o1`)).flush({ order: ORDER, events: [] });
+    expect(await p).toEqual(ORDER);
+  });
+
+  it('đơn đã ghi rồi bị hủy: nói rõ, mở khóa', async () => {
+    const { cart, mine, req, p, get, messages } = await back();
+    get.flush(SOLD);
+    (await req('GET', `${B}/admin/orders/o1`)).flush({ order: { ...ORDER, status: 'REFUNDED' }, events: [] });
+    expect(await p).toBeNull();
+    expect([cart.locked(), mine(), saved(), messages()]).toEqual([false, [], null, [VOIDED]]);
+  });
+
+  it.each<[string, (r: TestRequest) => void]>([
+    ['hết hạn', (r) => r.flush(hold([], { status: 'EXPIRED' }))],
+    ['đã nhả ở tab khác', (r) => r.flush(hold([], { status: 'RELEASED' }))],
+    ['không có lượt giữ này', (r) => refuse(r, [404, 'HOLD_NOT_FOUND'])],
+  ])('chắc chắn chưa thành đơn (%s): hết chưa rõ, dặn đừng thu lần hai cho tới khi bấm đóng', async (_name, reply) => {
+    const { cart, mine, p, get, toasts, quiet } = await back();
+    reply(get);
+    expect(await p).toBeNull();
+    await quiet();
+    expect([cart.locked(), mine(), saved()]).toEqual([false, [], null]);
+    expect(toasts().map((t) => [t.message, t.duration])).toEqual([[NOT_SOLD, 0]]);
+  });
+
+  it('lời dặn đừng thu lần hai hết khi bán xong đơn kế, không dính sang khách sau', async () => {
+    const { cart, req, p, get, messages } = await back();
+    get.flush(hold([], { status: 'EXPIRED' }));
+    await p;
+    const p2 = cart.select([A2]);
+    (await req('POST', HOLDS)).flush(hold(['a2'], { holdId: 'h2' }));
+    await p2;
+    expect(messages()).toEqual([NOT_SOLD]);
+    const p3 = cart.confirm('CASH', 200000, SHOW);
+    (await req('POST', SELL)).flush(ORDER);
+    await p3;
+    expect(messages()).toEqual([]);
+  });
+
+  it('rời trang lúc đang hỏi: không nuốt lời dặn, lần sau mở mới nói', async () => {
+    const { page, p, get, messages } = await back();
+    page.destroy();
+    refuse(get, [404, 'HOLD_NOT_FOUND']);
+    await p;
+    expect([saved(), messages()]).toEqual([DUE, []]);
+  });
+
+  it.each<Err>([
+    [403, 'FORBIDDEN'],
+    [404, 'HTTP_404'],
+    [401, 'SESSION_EXPIRED'],
+  ])('lời từ chối không nói gì về lượt giữ (%i %s): vẫn chưa rõ', async (...err) => {
+    const { cart, p, get } = await back();
+    refuse(get, err);
+    await p;
+    expect([cart.unsure(), saved()]).toEqual([true, DUE]);
+  });
+
+  it('đã thành đơn mà không đọc được đơn: vẫn chưa rõ', async () => {
+    const { cart, req, p, get } = await back();
+    get.flush(SOLD);
+    refuse(await req('GET', `${B}/admin/orders/o1`), [403, 'FORBIDDEN']);
+    await p;
+    expect([cart.unsure(), saved()]).toEqual([true, DUE]);
+  });
+
+  it('lỡ mở suất khác: không nhả, không đè bản lưu, vẫn chưa rõ', async () => {
+    const { cart, p, get, quiet } = await back('s2');
+    get.flush(hold(['a1']));
+    await p;
+    await quiet();
+    expect([cart.unsure(), saved()]).toEqual([true, DUE]);
+  });
+
+  it('người khác đăng nhập: không thấy, không hỏi, không nhả; đúng người quay lại thì còn', async () => {
+    const old = setup();
+    await signIn('u1');
+    await old.lostReply(A1);
+    const kept = saved();
+    expect(kept).toMatchObject({ holdId: 'h1', unsure: { userId: 'u1' } });
+
+    TestBed.resetTestingModule();
+    const other = setup();
+    await signIn('u2');
+    expect(await other.cart.recover()).toEqual({});
+    await other.cart.init('s1', other.resync);
+    await other.quiet();
+    expect([other.cart.unsure(), other.mine(), other.messages(), saved()]).toEqual([false, [], [], kept]);
+
+    TestBed.resetTestingModule();
+    const same = setup();
+    await signIn('u1');
+    const p = same.cart.init('s1', same.resync);
+    expect([same.cart.unsure(), same.mine()]).toEqual([true, ['a1']]);
+    (await same.req('GET', H1)).flush(hold(['a1']));
+    await p;
+  });
+
+  it('đổi người ngay trên trang: bỏ giỏ và đơn của người trước, không nhả hộ', async () => {
+    const { cart, mine, quiet, lostReply } = setup();
+    await signIn('u1');
+    await lostReply(A1);
+    await signIn('u2');
+    cart.reset();
+    expect([cart.unsure(), mine(), cart.expiresAt()]).toEqual([false, [], undefined]);
+    await quiet();
+    expect(saved()).toMatchObject({ holdId: 'h1', unsure: { userId: 'u1' } });
+  });
+
+  it.each([
+    ['kiểu cũ, chưa có dấu', { showtimeId: 's1', holdId: 'h1' }],
+    ['dấu hỏng', { showtimeId: 's1', holdId: 'h1', unsure: { method: 'CASH' } }],
+  ])('bản lưu %s: khôi phục như thường', async (_name, v) => {
+    sessionStorage.setItem(KEY, JSON.stringify(v));
+    const { cart, mine, req, resync } = setup();
+    const p = cart.init('s1', resync);
+    (await req('GET', H1)).flush(hold(['a1']));
+    await p;
+    expect([cart.unsure(), mine()]).toEqual([false, ['a1']]);
   });
 });

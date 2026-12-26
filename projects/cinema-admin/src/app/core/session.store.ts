@@ -1,5 +1,6 @@
 import { computed, inject, Injectable, signal } from '@angular/core';
 import { ApiError, AuthApi, AuthSession, StaffUser, toApiError, TokenResponse } from '@cinema/api-client';
+import { ToastService } from '@cinema/ui';
 import { firstValueFrom } from 'rxjs';
 
 export type SessionState = 'unknown' | 'in' | 'out' | 'expired' | 'error';
@@ -16,6 +17,7 @@ const expiredError = () => new ApiError(401, 'SESSION_EXPIRED', 'Phiên đăng n
 @Injectable({ providedIn: 'root' })
 export class SessionStore implements AuthSession {
   private readonly api = inject(AuthApi);
+  private readonly toasts = inject(ToastService);
   private readonly stateSig = signal<SessionState>('unknown');
   private readonly userSig = signal<StaffUser | null>(null);
   private access: { token: string; until: number } | null = null;
@@ -24,6 +26,8 @@ export class SessionStore implements AuthSession {
   /** Tăng khi đăng nhập/đăng xuất: lần làm mới bắt đầu trước đó không được ghi vào phiên hiện tại. */
   private epoch = 0;
   private refreshing: Promise<string> | null = null;
+  /** Người dùng gần nhất của tab, nhớ cả sau khi đăng xuất. */
+  private last?: string;
 
   readonly state = this.stateSig.asReadonly();
   /** Hết phiên vẫn giữ, để màn đang xem phía sau hộp thoại không trống. */
@@ -79,6 +83,7 @@ export class SessionStore implements AuthSession {
   async logout(): Promise<void> {
     const token = this.read();
     this.reset();
+    this.toasts.clear();
     this.userSig.set(null);
     this.stateSig.set('out');
     if (token) await this.revoke(token);
@@ -152,6 +157,9 @@ export class SessionStore implements AuthSession {
   }
 
   private accept(r: TokenResponse): void {
+    // Lời dặn còn treo (vd. trả tiền cho khách) là của người trước.
+    if (this.last && this.last !== r.user.id) this.toasts.clear();
+    this.last = r.user.id;
     this.access = { token: r.accessToken, until: Date.now() + r.expiresIn * 1000 };
     this.userSig.set(r.user);
     this.stateSig.set('in');

@@ -23,6 +23,9 @@ const B = '/api/v1/booking';
 const HOLDS = `${B}/holds`;
 const SELL = `${B}/counter/orders`;
 const LOST = 'Chưa biết đơn đã ghi nhận hay chưa. Bấm Xác nhận lại để kiểm tra, đừng thu tiền lần hai.';
+const LAPSED = 'Đã hết giờ giữ ghế, ghế chọn trước đó đã được nhả. Bạn chọn lại ghế nhé.';
+const RELEASED = 'Ghế đang giữ ở suất trước đã được nhả. Bạn chọn lại ghế nhé.';
+const NOT_SOLD = 'Đơn trước chưa được ghi nhận và ghế đã được nhả. Bạn chọn lại ghế, khách đã trả tiền thì đừng thu lần hai.';
 const SAVED = 'cb-pos-hold';
 const MINUTE = 60_000;
 
@@ -2024,6 +2027,358 @@ describe('PosPage: tìm lại khách đang dở không phụ thuộc suất đan
     await search('');
     await settle();
     expect(pressed()).toEqual(['19:30']);
+  });
+});
+
+describe('PosPage: chưa rõ đã thu tiền, rời quầy rồi quay lại', () => {
+  const TWO = hold(['g9', 'g10']);
+  const banner = (t: Page) => text(t.$('.pos-cartbody .ad-banner--danger[role="alert"]'));
+  /** Khách đưa 200.000 cho hai ghế, bấm Xác nhận rồi mất phản hồi. */
+  const lose = async (user: Partial<StaffUser> = {}, cinemas = CINEMAS) => {
+    const t = await setup(user, cinemas);
+    await t.boot();
+    await t.pickTwo();
+    await t.give('200000');
+    await t.key('Enter');
+    offline(t.ctrl.expectOne(SELL));
+    await t.settle();
+    expect(banner(t)).toBe(LOST);
+    return t;
+  };
+  const click = async (t: Page, label: string) => {
+    t.$<HTMLAnchorElement>(`.pos-top a[aria-label="${label}"]`)!.click();
+    await t.settle();
+    expect(t.$('.pos')).toBeNull();
+  };
+  const expire = async (t: Page) => {
+    const refresh = t.session.refresh().catch(() => undefined);
+    await t.settle();
+    t.ctrl.expectOne(`${AUTH}/refresh`).flush(...REFUSED);
+    await refresh;
+    await t.router.navigateByUrl('/dang-nhap');
+  };
+  const signIn = async (t: Page, user: Partial<StaffUser> = {}) => {
+    const login = t.session.login('a@b.c', 'mat-khau', true);
+    t.ctrl.expectOne(`${AUTH}/login`).flush(tokens(3, user));
+    await login;
+  };
+  const noDelete = (t: Page) => t.ctrl.expectNone((r) => r.method === 'DELETE');
+  const back = async (t: Page, url = '/quay') => {
+    noDelete(t);
+    t.ctrl.match(() => true);
+    await t.goto(url);
+  };
+
+  const ways: [string, (t: Page) => Promise<Page>][] = [
+    ...['Đơn hàng', 'Đổi mật khẩu', 'Về trang quản trị', 'Soát vé'].map((label): [string, (t: Page) => Promise<Page>] => [
+      `sang ${label}`,
+      async (t) => {
+        await click(t, label);
+        return t;
+      },
+    ]),
+    ['F5', () => reload({ roles: ['TENANT_OWNER'] }, CINEMAS)],
+    ['hết phiên, đăng nhập lại cùng người', async (t) => {
+      await expire(t);
+      await signIn(t, { roles: ['TENANT_OWNER'] });
+      return t;
+    }],
+  ];
+  it.each(ways)('%s: vẫn là màn chưa rõ, đủ ghế và tiền khách đưa; bấm lại đúng lượt giữ đó', async (_name, away) => {
+    const t = await away(await lose({ roles: ['TENANT_OWNER'] }));
+    await back(t);
+    // chưa có câu trả lời nào của server
+    expect([banner(t), t.sell().disabled]).toEqual([LOST, false]);
+    await t.flushDay();
+    await t.flushSeats();
+    t.ctrl.expectOne(`${HOLDS}/h1`).flush(TWO);
+    await t.settle();
+    expect([banner(t), t.pressed(), t.location.path()]).toEqual([LOST, ['19:30'], '/quay?suat=s1']);
+    expect(t.$$('.pos-line__seat').map(text)).toEqual(['G9', 'G10']);
+    expect([t.money().value, t.money().readOnly, t.change()]).toEqual(['200.000', true, 'Tiền thối10.000\u00a0₫']);
+    await t.chooseShow('19:45');
+    expect(t.pressed()).toEqual(['19:30']);
+    await t.key('Escape');
+    noDelete(t);
+    await t.key('Enter');
+    const again = t.ctrl.expectOne(SELL);
+    expect(again.request.body).toEqual({ holdId: 'h1', paymentMethod: 'CASH' });
+    again.flush(ORDER);
+    await t.settle();
+    expect(text(t.$('.pos-done__change'))).toBe('10.000\u00a0₫');
+    expect([banner(t), saved()]).toEqual(['', { showtimeId: 's1', holdId: 'h1' }]);
+  });
+
+  it('F5 ngay lúc đang chờ phản hồi cũng là chưa rõ', async () => {
+    const old = await setup();
+    await old.boot();
+    await old.pickTwo();
+    await old.give('200000');
+    await old.key('Enter');
+    old.ctrl.expectOne(SELL);
+    const t = await reload();
+    await t.goto();
+    expect(banner(t)).toBe(LOST);
+  });
+
+  it('quẹt thẻ: nhớ đúng cách trả', async () => {
+    const t = await setup();
+    await t.boot();
+    await t.pickTwo();
+    await t.mouse(t.button('Thẻ tại quầy')!);
+    t.sell().click();
+    await t.settle();
+    offline(t.ctrl.expectOne(SELL));
+    await t.settle();
+    await click(t, 'Đơn hàng');
+    await back(t);
+    await t.flushDay();
+    await t.flushSeats();
+    expect([banner(t), t.button('Thẻ tại quầy')!.getAttribute('aria-pressed')]).toEqual([LOST, 'true']);
+    t.ctrl.expectOne(`${HOLDS}/h1`).flush(TWO);
+    await t.settle();
+    await t.key('Enter');
+    expect((t.ctrl.expectOne(SELL).request.body as { paymentMethod: string }).paymentMethod).toBe('CARD');
+  });
+
+  it('quay lại lúc còn mất mạng: vẫn dặn, vẫn bấm lại được, không mời chọn ghế', async () => {
+    const t = await lose();
+    await click(t, 'Đơn hàng');
+    await back(t);
+    t.ctrl.match(() => true).filter((r) => !r.cancelled).forEach(offline);
+    await t.settle();
+    expect([banner(t), t.sell().disabled, text(t.$('.pos-carthead h2')), text(t.$('.pos-cartbody'))]).toEqual([LOST, false, '2 ghế đã chọn', LOST]);
+    await t.key('Enter');
+    t.ctrl.expectOne(SELL).flush(ORDER);
+    await t.settle();
+    expect(t.$('.pos-done')).not.toBeNull();
+  });
+
+  it('server đã ghi đơn: ra màn đã thanh toán như thường, không tự in', async () => {
+    const t = await lose();
+    await click(t, 'Đơn hàng');
+    await back(t);
+    await t.flushDay();
+    await t.flushSeats();
+    await t.flushSold();
+    expect([text(t.$('.pos-carthead')), banner(t), t.messages()]).toEqual(['Đơn 9PUUA8UAĐã thanh toán · Tiền mặt', '', []]);
+    expect(print).not.toHaveBeenCalled();
+  });
+
+  it('chắc chắn chưa thành đơn: về Đơn mới ở đúng suất đó, dặn đừng thu lần hai', async () => {
+    const t = await setup();
+    await t.boot('/quay?suat=s3', 's3');
+    await t.pick('g9');
+    await t.loseReply();
+    await click(t, 'Đơn hàng');
+    vi.setSystemTime(new Date(later(NOW, 11)));
+    await back(t);
+    await t.flushDay();
+    t.ctrl.expectOne(`${HOLDS}/h1`).flush(hold([], { status: 'EXPIRED' }));
+    await t.settle();
+    await t.flushSeats('s3');
+    expect([banner(t), text(t.$('.pos-carthead h2')), t.pressed(), t.messages(), saved()]).toEqual(['', 'Chưa có ghế', ['21:45'], [NOT_SOLD], null]);
+    await t.pick('g8');
+    expect(text(t.$('.pos-line__seat'))).toBe('G8');
+  });
+
+  it('đã đổi cụm ở khung: mở lại cụm của đơn đó và nói, không nhả ghế', async () => {
+    const t = await lose({ roles: ['CINEMA_MANAGER'] });
+    await click(t, 'Về trang quản trị');
+    t.rap.selectCinema('c2');
+    await back(t);
+    expect([t.rap.cinema()?.id, banner(t), t.messages()]).toEqual(['c1', LOST, ['Đã mở lại Mây Xanh Quận 1 vì đơn đang chưa rõ thuộc cụm này.']]);
+    t.ctrl.expectOne(`${HOLDS}/h1`).flush(TWO);
+    await t.settle();
+    noDelete(t);
+    t.ctrl.match(() => true);
+  });
+
+  it('suất không còn trong danh sách (qua ngày, bị hủy): vẫn mở đúng suất đó', async () => {
+    const t = await lose();
+    await click(t, 'Đơn hàng');
+    await back(t);
+    await t.flushDay(SHOWS.filter((s) => s.id !== 's1'));
+    t.ctrl.expectOne(`${HOLDS}/h1`).flush(TWO);
+    await t.settle();
+    await t.flushSeats();
+    expect([banner(t), t.pressed(), t.$$('.pos-line__seat').map(text)]).toEqual([LOST, ['19:30'], ['G9', 'G10']]);
+    noDelete(t);
+  });
+
+  it('người khác đăng nhập: không thấy giỏ, không hỏi server về nó, bán bình thường', async () => {
+    const t = await lose();
+    await expire(t);
+    await signIn(t, { id: 'u2', name: 'Người khác' });
+    await back(t);
+    await t.flushDay();
+    t.ctrl.expectNone((r) => r.url.startsWith(HOLDS));
+    expect([banner(t), text(t.$('.pos-carthead h2')), t.messages()]).toEqual(['', 'Chưa có ghế', []]);
+    await t.flushSeats();
+    await t.pick('g8');
+    expect(text(t.$('.pos-line__seat'))).toBe('G8');
+  });
+
+  /** Tab khác đăng nhập người khác: lần làm mới phiên của tab này nhận người đó, trang không tải lại. */
+  const takeOver = async (t: Page) => {
+    const refresh = t.session.refresh();
+    await t.settle();
+    t.ctrl.expectOne(`${AUTH}/refresh`).flush(tokens(5, { id: 'u2', name: 'Người khác' }));
+    await refresh;
+    await t.settle();
+    t.ctrl.expectOne(TENANT_URL).flush(TENANT);
+    t.ctrl.expectOne(CINEMAS_URL).flush(CINEMAS.slice(0, 1));
+    await t.settle();
+  };
+
+  it('đổi người ngay trên trang: giỏ của người trước biến mất, không nhả hộ', async () => {
+    const t = await lose();
+    t.ctrl.match(() => true);
+    await takeOver(t);
+    expect([banner(t), text(t.$('.pos-carthead h2')), text(t.$('.pos-user__name b')), t.pressed()]).toEqual(['', 'Chưa có ghế', 'Người khác', ['19:30']]);
+    t.ctrl.expectNone((r) => r.url.startsWith(HOLDS));
+    expect(saved()).toMatchObject({ holdId: 'h1', unsure: { userId: 'u1' } });
+  });
+
+  it('đổi người lúc đang chờ thu: đơn của người trước không hiện, không in', async () => {
+    const t = await setup();
+    await t.boot();
+    await t.pickTwo();
+    await t.give('200000');
+    await t.key('Enter');
+    const sell = t.ctrl.expectOne(SELL);
+    await takeOver(t);
+    sell.flush(ORDER);
+    await new Promise((r) => setTimeout(r, 50));
+    expect([t.$('.pos-done'), print.mock.calls.length]).toEqual([null, 0]);
+    t.ctrl.match(() => true);
+  });
+});
+
+describe('PosPage: giữ giỏ khi sang Đơn hàng', () => {
+  const away = async (t: Page) => {
+    t.$<HTMLAnchorElement>('.pos-top a[aria-label="Đơn hàng"]')!.click();
+    await t.settle();
+    t.ctrl.match(() => true);
+  };
+  const expired = async (t: Page) => {
+    t.ctrl.expectOne(`${HOLDS}/h1`).flush(hold([], { status: 'EXPIRED' }));
+    await t.settle();
+  };
+
+  it('hết giờ giữ lúc đang xem đơn: nói rõ, mở lại đúng suất đang bán', async () => {
+    const t = await setup();
+    await t.boot('/quay?suat=s3', 's3');
+    await t.pick('g9');
+    await away(t);
+    vi.setSystemTime(new Date(later(NOW, 11)));
+    await t.goto();
+    await t.flushDay();
+    await expired(t);
+    expect([t.messages(), t.pressed(), saved()]).toEqual([[LAPSED], ['21:45'], null]);
+  });
+
+  it('suất đó đã đóng bán, hoặc địa chỉ chỉ rõ suất khác: vẫn nói, mở suất kia', async () => {
+    const t = await setup();
+    await t.boot();
+    await t.pick('g9');
+    await away(t);
+    vi.setSystemTime(new Date(vn('19:46')));
+    await t.goto();
+    await t.flushDay();
+    await expired(t);
+    expect([t.messages(), t.pressed()]).toEqual([[LAPSED], ['21:45']]);
+    t.ctrl.match(() => true);
+    TestBed.resetTestingModule();
+
+    sessionStorage.setItem(SAVED, JSON.stringify({ showtimeId: 's3', holdId: 'h1' }));
+    vi.setSystemTime(new Date(NOW));
+    const u = await setup();
+    await u.goto('/quay?suat=s2');
+    await u.flushDay();
+    await expired(u);
+    expect([u.messages(), u.pressed()]).toEqual([[LAPSED], ['19:45']]);
+  });
+
+  describe('giỏ trống: mở lại suất đang xem', () => {
+    const at = async (id: string, time: string, user: Partial<StaffUser> = {}) => {
+      const t = await setup(user, CINEMAS);
+      await t.boot();
+      await t.chooseShow(time);
+      await t.flushSeats(id);
+      await away(t);
+      return t;
+    };
+
+    it('còn bán thì mở lại, hết bán thì về mặc định', async () => {
+      const t = await at('s3', '21:45');
+      await t.goto();
+      await t.flushDay();
+      expect([t.pressed(), t.location.path()]).toEqual([['21:45'], '/quay?suat=s3']);
+      await away(t);
+      await t.goto();
+      await t.flushDay(SHOWS.map((s) => (s.id === 's3' ? { ...s, status: 'CANCELLED' } : s)));
+      expect([t.pressed(), t.messages()]).toEqual([['19:30'], []]);
+    });
+
+    it('địa chỉ chỉ rõ suất khác thì theo địa chỉ', async () => {
+      const t = await at('s3', '21:45');
+      await t.goto('/quay?suat=s2');
+      await t.flushDay();
+      expect(t.pressed()).toEqual(['19:45']);
+    });
+
+    it.each<[string, (t: Page) => Promise<void>]>([
+      ['ở quầy', async (t) => {
+        await t.goto();
+        await t.flushDay();
+        const sel = t.$<HTMLSelectElement>('select')!;
+        sel.value = 'c2';
+        sel.dispatchEvent(new Event('change'));
+        await t.settle();
+        // rời quầy trước khi suất của cụm kia kịp về
+        await away(t);
+      }],
+      ['ở khung', async (t) => {
+        t.rap.selectCinema('c2');
+        await t.goto();
+        await t.flushDay([]);
+        await away(t);
+      }],
+    ])('đổi cụm %s thì quên', async (_name, change) => {
+      const t = await at('s3', '21:45');
+      await change(t);
+      t.rap.selectCinema('c1');
+      await t.goto();
+      await t.flushDay();
+      expect(t.pressed()).toEqual(['19:30']);
+    });
+
+    it('người khác đăng nhập trên tab này thì về mặc định', async () => {
+      const t = await at('s3', '21:45');
+      void t.session.logout();
+      const login = t.session.login('a@b.c', 'mat-khau', true);
+      t.ctrl.expectOne(`${AUTH}/login`).flush(tokens(3, { id: 'u2' }));
+      await login;
+      await t.goto();
+      await t.flushDay();
+      expect(t.pressed()).toEqual(['19:30']);
+    });
+  });
+
+  it('đổi cụm ở khung rồi về quầy: ghế được nhả và nói rõ', async () => {
+    const t = await setup({}, CINEMAS);
+    await t.boot();
+    await t.pick('g9');
+    await away(t);
+    t.rap.selectCinema('c2');
+    await t.goto();
+    await t.flushDay([show('t1', '20:00', 'm1', 'Phòng 1', { cinemaId: 'c2' })]);
+    t.ctrl.expectOne(`${HOLDS}/h1`).flush(hold(['g9']));
+    await t.settle();
+    expect(t.released()).toEqual([`${HOLDS}/h1`]);
+    await t.settle();
+    expect([t.messages(), t.pressed(), saved()]).toEqual([[RELEASED], ['20:00'], null]);
   });
 });
 

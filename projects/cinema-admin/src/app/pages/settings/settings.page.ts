@@ -200,6 +200,11 @@ export class SettingsPage {
     this.typing.set(undefined);
     this.failed.set(undefined);
     if (this.errors().color || this.errors().seats) return this.refocus();
+    await this.check();
+  }
+
+  /** `agreed`: đã đồng ý tạm ngưng bán online. */
+  private async check(agreed = false): Promise<void> {
     this.saving.set(true);
     // PUT ghi lại cả bốn ô: đọc bản mới để ô chưa đụng tới không về giá trị cũ, và để biết lần gửi trước đã ghi chưa.
     const { ok: now, error } = await attempt(this.staff.settings());
@@ -209,18 +214,17 @@ export class SettingsPage {
     this.rebase(now);
     if (!this.dirty()) return this.saved(now);
     const leaving = this.unsaved.asking();
-    if (!leaving && (this.draft().online || !now.onlineSalesEnabled)) return this.send(now);
+    if (!leaving && (agreed || this.draft().online || !now.onlineSalesEnabled)) return this.send(now);
     this.saving.set(false);
     this.pausing.set(!leaving);
   }
 
   protected pause(): void {
-    const base = this.base();
     // Cú bấm thứ hai của lần bấm đúp.
-    if (!this.pausing() || !base) return;
+    if (!this.pausing()) return;
     this.pausing.set(false);
-    this.saving.set(true);
-    void this.send(base);
+    // Hộp hỏi có thể đã mở lâu nên đọc lại cài đặt.
+    void this.check(true);
   }
 
   protected later(): void {

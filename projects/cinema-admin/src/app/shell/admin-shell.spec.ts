@@ -1,5 +1,5 @@
 import { provideHttpClient, withInterceptors } from '@angular/common/http';
-import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
+import { HttpTestingController, provideHttpClientTesting, TestRequest } from '@angular/common/http/testing';
 import { Component, DestroyRef, signal } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 import { provideRouter, Router, Routes, withComponentInputBinding } from '@angular/router';
@@ -303,9 +303,43 @@ describe('AdminShell', () => {
     expect(router.url).toBe('/dang-nhap');
   });
 
+  describe('đăng xuất khi quầy còn lượt giữ đã lưu', () => {
+    const HOLD = '/api/v1/booking/holds/h1';
+    const PLAIN = { showtimeId: 's1', holdId: 'h1' };
+    const start = async (saved: object) => {
+      const t = await setup({ url: '/don-hang' });
+      sessionStorage.setItem('cb-pos-hold', JSON.stringify(saved));
+      await t.openMenu();
+      t.logout()!.click();
+      await t.draw();
+      return { ...t, kept: () => JSON.parse(sessionStorage.getItem('cb-pos-hold') ?? 'null') as unknown };
+    };
+
+    it.each<[string, (r: TestRequest) => void]>([
+      ['nhả được', (r) => r.flush(null)],
+      ['mất mạng', (r) => r.error(new ProgressEvent('error'))],
+    ])('nhả ghế trước khi bỏ phiên (%s)', async (_name, reply) => {
+      const { ctrl, session, router, draw, kept } = await start(PLAIN);
+      expect(session.state()).toBe('in');
+      reply(ctrl.expectOne((r) => r.method === 'DELETE' && r.url === HOLD));
+      await draw();
+      ctrl.expectOne(`${AUTH}/logout`);
+      expect([session.state(), router.url, kept()]).toEqual(['out', '/dang-nhap', null]);
+    });
+
+    it('đang chưa rõ đã thu tiền: không nhả vì có thể đã thành đơn, giữ bản lưu cho người đó quay lại', async () => {
+      const unsure = { ...PLAIN, unsure: { userId: 'u1', method: 'CASH', given: 200000, seats: ['g9'] } };
+      const { ctrl, session, router, kept } = await start(unsure);
+      ctrl.expectNone((r) => r.url === HOLD);
+      ctrl.expectOne(`${AUTH}/logout`);
+      expect([session.state(), router.url, kept()]).toEqual(['out', '/dang-nhap', unsure]);
+    });
+  });
+
   it('đăng xuất cũng hỏi', async () => {
     const { $, $$, ctrl, router, session, account, logout, openMenu, draw } = await setup();
     const dirty = signal(true);
+    sessionStorage.setItem('cb-pos-hold', JSON.stringify({ showtimeId: 's1', holdId: 'h1' }));
     TestBed.inject(UnsavedChanges).track(dirty, TestBed.inject(DestroyRef));
     const press = async (label: string) => {
       $$<HTMLButtonElement>('.cb-dialog__actions button').find((b) => text(b) === label)!.click();
@@ -323,11 +357,14 @@ describe('AdminShell', () => {
     expect([$$('.cb-dialog').length, text(document.activeElement)]).toEqual([1, 'Ở lại']);
     await press('Ở lại');
     ctrl.expectNone(`${AUTH}/logout`);
+    ctrl.expectNone((r) => r.method === 'DELETE');
     expect([$('.cb-dialog'), session.state(), router.url]).toEqual([null, 'in', '/tong-quan']);
     // nút Đăng xuất đã mất cùng menu
     expect(document.activeElement).toBe(account());
     await askLogout();
     await press('Rời trang');
+    ctrl.expectOne((r) => r.method === 'DELETE').flush(null);
+    await draw();
     ctrl.expectOne(`${AUTH}/logout`);
     expect([$('.cb-dialog'), session.state(), router.url]).toEqual([null, 'out', '/dang-nhap']);
   });

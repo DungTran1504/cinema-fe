@@ -233,7 +233,7 @@
     - Thu tiền khi access token hết hạn: server từ chối token hết hạn thật sau 16 phút, 401 giả một lần, và token hết hạn theo đồng hồ máy ⇒ cả ba tự làm mới, đơn tạo đúng một lần, in một lần.
     - Hết phiên thật (refresh token bị thu hồi) khi đang giữ ghế, và đúng lúc bấm Xác nhận: hộp thoại hết phiên, không tạo đơn; đăng nhập lại về đúng suất, ghế còn trong giỏ (ca đang giữ ghế đã bán tiếp được).
     - Dừng `realtime-gateway`: dải `Đang kết nối lại…`, không chọn được ghế mới bằng chuột hay bàn phím, ghế đã giữ vẫn thu tiền và in được. Bật lại ⇒ tự nối, sơ đồ đúng.
-    - Tải lại trang quầy: giỏ còn ghế ⇒ ghế và đồng hồ còn nguyên, ô Khách đưa trống; đang chờ phản hồi thu tiền ⇒ hiện lại đúng đơn, không tự in; đang ở màn đã thanh toán ⇒ đơn còn (không hiện lại tiền thối), không tự in, `In lại` được, kể cả khi lệnh in vừa lỗi hoặc đã hết suất bán; bấm Đơn mới, chọn ghế mới, đổi suất, đổi cụm hoặc đăng xuất thì thôi.
+    - Tải lại trang quầy: giỏ còn ghế ⇒ ghế và đồng hồ còn nguyên, ô Khách đưa trống; đang chờ phản hồi thu tiền ⇒ hiện lại đúng đơn, không tự in (từ 6c: server chưa ghi thì vẫn là màn chưa rõ, còn ghế, cách trả và tiền khách đưa); đang ở màn đã thanh toán ⇒ đơn còn (không hiện lại tiền thối), không tự in, `In lại` được, kể cả khi lệnh in vừa lỗi hoặc đã hết suất bán; bấm Đơn mới, chọn ghế mới, đổi suất, đổi cụm hoặc đăng xuất thì thôi.
     - Kéo một vùng mà một ghế vừa mất: báo đúng ghế đó, giữ các ghế còn lại.
     - Quản lý cụm đi quầy ⇄ soát vé: ghế được nhả khi rời quầy, đơn vừa thu còn khi quay lại, theme đổi tối/sáng đúng. Thu ngân mở `/soat-ve`, người soát vé mở `/quay` ⇒ trang không có quyền.
     - Suất sau 0 giờ: từ 20:00 hiện ở quầy và soát vé kèm `ngày mai`, bán và soát được trước nửa đêm; vé in đúng ngày của suất.
@@ -250,7 +250,7 @@
   - Chênh lệch còn lại so với ảnh: các điểm "Khác nguồn" ghi ở ba mục trên; vé in của suất mở bán trước cinema-be 4b thiếu phân loại tuổi và định dạng.
   - Minor để sau:
     - Tab khác đăng nhập bằng người khác thì tab này tự đổi sang người đó ở lần làm mới token kế tiếp, danh sách cụm vẫn của người cũ.
-    - Đang chưa rõ kết quả thu tiền mà người khác đăng nhập trên tab đó thì mất dấu đơn (không báo).
+    - Đang chưa rõ kết quả thu tiền mà người khác đăng nhập trên tab đó: họ không thấy gì; họ bắt đầu bán, hoặc đóng tab, thì mất dấu đơn (không báo).
     - Đăng xuất có thể chớp hộp thoại hết phiên; hết phiên đúng lúc bấm Xác nhận thì vừa có hộp thoại vừa có toast cùng câu.
     - Hết phiên rồi đăng nhập lại ở Soát vé thì về suất gần giờ nhất, không giữ suất đã chọn.
     - Đổi cụm đúng lúc đang kiểm vé có thể báo `Vé này vừa quét xong` dù chưa có kết quả.
@@ -455,7 +455,8 @@
 - [x] Đơn hàng (`/don-hang`, chủ rạp, quản lý cụm, thu ngân) + ngăn kéo chi tiết, hộp hủy (từ 6c, mới xem với API giả)
   - Bộ lọc nằm hết ở địa chỉ: `ngay`, `suat`, `kenh`, `tt`, `tim`, `trang`, `don`; giá trị lạ về mặc định. Tự hỏi lại mỗi 30 giây; đổi trang giữ dòng cũ tới khi trang mới về; trang vượt cuối tự về trang cuối.
   - Đang tìm thì bỏ mọi bộ lọc và cụm: bốn chip khóa lại, có dòng nói đang tìm ở mọi ngày, mọi cụm được giao; `Bỏ tìm` thì về bộ lọc cũ. Phải gõ đủ mã đơn, mã vé hoặc số điện thoại.
-  - Thu ngân chỉ thấy đơn mình bán, tìm đúng mã thì ra mọi đơn ở cụm được giao. Vào từ nút ở đầu quầy; ghế trong giỏ còn giữ để quay lại bán tiếp, không quay lại thì tự nhả khi hết hạn giữ.
+  - Thu ngân chỉ thấy đơn mình bán, tìm đúng mã thì ra mọi đơn ở cụm được giao. Vào từ nút ở đầu quầy; ghế trong giỏ còn giữ để quay lại bán tiếp, không quay lại thì tự nhả khi hết hạn giữ; đăng xuất từ khung thì nhả ngay.
+  - Về quầy: đang chưa rõ đã thu tiền thì hiện lại đúng màn đó và không bao giờ tự nhả ghế; giỏ hết giờ giữ hoặc bị nhả vì đổi cụm thì báo; giỏ trống thì mở lại suất đang xem nếu còn bán.
   - `Xuất CSV` chỉ chủ rạp: theo bộ lọc lúc bấm, từng trang 100 đơn, tối đa 5.000 đơn, không có email. Đơn rời bộ lọc giữa chừng thì đọc lại trang trước để không sót; mất mạng thì không cho ra file.
   - Số ở menu Đơn hàng là đơn còn nợ tiền khách của cụm đang chọn, hỏi lại mỗi phút và ngay sau khi hủy đơn, chỉ chủ rạp và quản lý. Có đơn như vậy thì trên bảng có dòng `N đơn đang chờ hoàn tiền · Xem`.
   - Ngăn kéo theo `?don=`, mở được cả khi đơn không nằm trong trang đang xem; tự đọc lại mỗi 30 giây. `In vé` cho mọi vai trò, chỉ đơn đã thanh toán, bỏ vé đã hủy, vẫn in vé đã soát; địa chỉ theo cụm của đơn.

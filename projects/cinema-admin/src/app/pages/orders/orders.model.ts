@@ -195,8 +195,21 @@ function stepTime(at: Date, createdAt: string): string {
   return `${formatTime(at)}:${String(at.getUTCSeconds()).padStart(2, '0')}${day === created ? '' : `, ${formatDateKey(day, otherYear(day, created))}`}`;
 }
 
+/** Ghi chú server tự ghi, bỏ phần tiêu đề đã nói. Lý do và tên người thì giữ nguyên. */
+const PLAIN_NOTES = new Map([
+  ['Tạo đơn, chờ thanh toán', ''],
+  ['Đã thanh toán', ''],
+  ['Hết hạn thanh toán', ''],
+  ['Đã thanh toán nhưng ghế đã bị lấy', ''],
+  ['Đã hoàn tiền tự động', 'Tự động'],
+  ['Đã hoàn tiền qua cổng thanh toán', 'Qua cổng thanh toán'],
+]);
+
 export function orderSteps({ order, events }: OrderDetail): OrderStep[] {
-  return events.map((e) => ({ ...stepHead(e, order), time: stepTime(new Date(e.at), order.createdAt), note: e.note ?? '' }));
+  return events.map((e) => {
+    const note = e.note ?? '';
+    return { ...stepHead(e, order), time: stepTime(new Date(e.at), order.createdAt), note: PLAIN_NOTES.get(note) ?? note };
+  });
 }
 
 export const isCounter = (o: OrderView) => o.channel === 'COUNTER';

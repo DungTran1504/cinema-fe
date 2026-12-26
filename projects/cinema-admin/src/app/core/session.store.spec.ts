@@ -2,6 +2,7 @@ import { provideHttpClient } from '@angular/common/http';
 import { HttpTestingController, provideHttpClientTesting, TestRequest } from '@angular/common/http/testing';
 import { TestBed } from '@angular/core/testing';
 import { ApiError } from '@cinema/api-client';
+import { ToastService } from '@cinema/ui';
 import { AUTH, KEY, PASSWORD_URL, REFUSED, settle, TEMP, tokens } from './session.fixture';
 import { SessionStore } from './session.store';
 
@@ -281,6 +282,66 @@ describe('SessionStore', () => {
     expect([store.state(), store.user(), store.accessToken(), localStorage.getItem(KEY)]).toEqual(['out', null, null, null]);
     expectLogout('R1').error(new ProgressEvent('error'));
     await expect(p).resolves.toBeUndefined();
+  });
+
+  describe('thông báo đang treo', () => {
+    const hang = async () => {
+      const s = await signedIn();
+      const toasts = TestBed.inject(ToastService);
+      const pay = () => void toasts.show({ message: 'Bây giờ bạn trả khách 95.000 ₫', duration: 0 });
+      pay();
+      const signIn = async (id: string) => {
+        const p = s.store.login('a@b.c', 'mat-khau', true);
+        s.ctrl.expectOne(`${AUTH}/login`).flush(tokens(3, { id }));
+        await p;
+      };
+      const expire = async () => {
+        const p = caught(s.store.refresh());
+        s.expectRefresh('R1').flush(...REFUSED);
+        await p;
+      };
+      return { ...s, pay, signIn, expire, left: () => toasts.toasts().length };
+    };
+
+    it('đăng xuất thì xóa hết', async () => {
+      const { store, left } = await hang();
+      void store.logout();
+      expect(left()).toBe(0);
+    });
+
+    it('hiện muộn sau khi đăng xuất: người đó vào lại vẫn đọc được, người khác vào thì xóa', async () => {
+      const { store, pay, signIn, left } = await hang();
+      void store.logout();
+      pay();
+      await signIn('u1');
+      expect(left()).toBe(1);
+      await signIn('u2');
+      expect(left()).toBe(0);
+    });
+
+    it('hết phiên: cùng người vào lại thì còn, người khác vào thì xóa', async () => {
+      const a = await hang();
+      await a.expire();
+      await a.signIn('u1');
+      expect(a.left()).toBe(1);
+      TestBed.resetTestingModule();
+      const b = await hang();
+      await b.expire();
+      await b.signIn('u2');
+      expect(b.left()).toBe(0);
+    });
+
+    it('làm mới phiên mà tab khác đã đăng nhập người khác thì xóa; vẫn người đó thì để nguyên', async () => {
+      const { store, expectRefresh, left } = await hang();
+      const again = store.refresh();
+      expectRefresh('R1').flush(tokens(2));
+      await again;
+      expect(left()).toBe(1);
+      const other = store.refresh();
+      expectRefresh('R2').flush(tokens(4, { id: 'u2' }));
+      await other;
+      expect(left()).toBe(0);
+    });
   });
 
   it('đăng xuất trong lúc đang làm mới thì không vào lại', async () => {

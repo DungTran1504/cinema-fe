@@ -587,6 +587,20 @@ describe('OrdersPage', () => {
       expect(button('Xóa bộ lọc')).toBeUndefined();
     });
 
+    it('gõ dở rồi mở ngay một đơn: ngăn kéo không tự đóng, chữ đang gõ còn, Enter là tìm', async () => {
+      const { boot, type, pause, enter, reply, rows, settle, router, box, calls } = await setup();
+      await boot();
+      await type('0912');
+      rows()[1].click();
+      await settle();
+      const url = `/don-hang?don=${uid(2)}`;
+      expect(router.url).toBe(url);
+      await pause();
+      expect([router.url, box().value, calls().length]).toEqual([url, '0912', 0]);
+      await enter();
+      expect([await reply(), router.url]).toEqual([{ q: '0912', page: '0', size: '20' }, '/don-hang?tim=0912']);
+    });
+
     it('rời trang lúc chữ chưa gửi: không bị kéo về', async () => {
       const { boot, type, goto, pause, router, calls } = await setup();
       await boot();
