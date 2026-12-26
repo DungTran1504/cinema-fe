@@ -24,7 +24,9 @@ export class SessionExpiredComponent {
 
   protected async relogin(): Promise<void> {
     // Tab khác đã đăng nhập lại thì dùng luôn phiên đó, ở nguyên màn này.
-    if ((await this.session.ensure()) === 'in') return;
-    await this.router.navigateByUrl(this.router.createUrlTree(['/dang-nhap'], { queryParams: { tiep: this.location.path() } }));
+    const st = await this.session.ensure();
+    if (st === 'in' && !this.session.mustChange()) return;
+    const path = st === 'in' ? '/doi-mat-khau' : '/dang-nhap';
+    await this.router.navigateByUrl(this.router.createUrlTree([path], { queryParams: { tiep: this.location.path() } }));
   }
 }

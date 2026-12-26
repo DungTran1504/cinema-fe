@@ -20,4 +20,4 @@
 .ad-account__name { display: flex; flex-direction: column; max-width: 200px; line-height: 18px; }
 .ad-account__name > * { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .ad-account__menu { position: absolute; z-index: var(--z-sticky); top: calc(100% + 6px); right: 0; min-width: 200px; padding: 6px; border: 1px solid var(--line); border-radius: var(--radius-md); background: var(--surface-raised); box-shadow: var(--shadow-md); }
-.ad-account__out { width: 100%; justify-content: flex-start; }
+.ad-account__item { width: 100%; justify-content: flex-start; }

@@ -40,7 +40,7 @@ interface NavGroup {
 })
 export class AdminShell {
   private readonly clock = inject(ServerClock);
-  private readonly router = inject(Router);
+  protected readonly router = inject(Router);
   private readonly session = inject(SessionStore);
   protected readonly rap = inject(RapStore);
   protected readonly unsaved = inject(UnsavedChanges);

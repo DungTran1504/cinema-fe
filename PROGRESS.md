@@ -442,6 +442,11 @@
   - Kiểm bằng `playwright-core` trên backend thật (Hải Đăng, 1440 và 375): mở thẳng địa chỉ; ngừng chiếu lúc khách ở màn thanh toán và lúc đang giữ ghế; đơn chờ trả vẫn ra vé; quầy vẫn bán; mở bán thêm suất sau khi mở form. Giả bằng route: 502, rạp chưa có cụm nào mở bán.
     - Ở màn chọn ghế đã đóng bán, hộp đơn chờ trả nói rõ hủy đơn thì không chọn lại ghế được, nút chỉ ghi `Hủy đơn` và nhả ghế luôn. Màn Không giữ được ghế và màn Thanh toán thất bại không mời trả lại hay chọn lại ghế của suất đã đóng bán.
     - Lịch chiếu: mở bán suất của phim đã ngừng chiếu thì báo suất đó chỉ bán ở quầy.
+- [x] Đổi mật khẩu (`/doi-mat-khau`) — thiết kế không có màn này, dựng theo khung Đăng nhập (từ 6c, mới xem với API giả)
+  - Mật khẩu tạm: `roles` rỗng nên mở màn nào cũng về đây, nhớ địa chỉ ở `?tiep=`, không tải rạp. Người đã có mật khẩu vào từ menu tài khoản trong khung.
+  - Đổi xong mọi phiên khác của tài khoản bị thu hồi: tab cùng nhớ máy dùng tiếp phiên mới, máy khác và tab không nhớ máy phải đăng nhập lại.
+  - Mất phản hồi thì không tự gửi lại, dặn đăng nhập bằng mật khẩu mới trước.
+  - Quầy và Soát vé không có menu tài khoản nên thu ngân, soát vé chưa có lối tự đổi, phải mở thẳng địa chỉ.
 - [ ] Bảng giá
 - [ ] Đơn hàng (+ ngăn kéo chi tiết)
 - [ ] Nhân viên (+ mời)

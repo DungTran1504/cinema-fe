@@ -46,7 +46,8 @@
         </button>
         @if (menu()) {
           <div class="ad-account__menu" id="tai-khoan">
-            <button cbButton class="ad-account__out" variant="ghost" icon="log-out" [disabled]="loggingOut()" (click)="logout()">Đăng xuất</button>
+            <a cbButton class="ad-account__item" variant="ghost" icon="lock" routerLink="/doi-mat-khau" [queryParams]="{ tiep: router.url }" (click)="close()">Đổi mật khẩu</a>
+            <button cbButton class="ad-account__item" variant="ghost" icon="log-out" [disabled]="loggingOut()" (click)="logout()">Đăng xuất</button>
           </div>
         }
       </div>

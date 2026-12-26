@@ -255,6 +255,34 @@ describe('AdminShell', () => {
     expect(account().getAttribute('aria-expanded')).toBe('false');
   });
 
+  it('Đổi mật khẩu nằm trên Đăng xuất, mở màn đổi mật khẩu và nhớ trang đang mở', async () => {
+    const { $, $$, router, openMenu, draw } = await setup({ url: '/lich-chieu?ngay=2026-12-25' });
+    await openMenu();
+    expect($$('#tai-khoan a, #tai-khoan button').map(text)).toEqual(['Đổi mật khẩu', 'Đăng xuất']);
+    expect($('#tai-khoan a svg.cb-icon')).not.toBeNull();
+    $('#tai-khoan a')!.click();
+    await draw();
+    expect(router.url).toBe('/doi-mat-khau?tiep=%2Flich-chieu%3Fngay%3D2026-12-25');
+    expect($('app-password-page')).not.toBeNull();
+    expect($('app-admin-shell')).toBeNull();
+  });
+
+  it('đổi mật khẩu lúc có thay đổi chưa lưu cũng hỏi, Ở lại thì trả focus về nút tài khoản', async () => {
+    const { harness, $, $$, router, account, openMenu, draw } = await setup({ url: '/phim/moi' });
+    TestBed.inject(UnsavedChanges).track(signal(true), TestBed.inject(DestroyRef));
+    await openMenu();
+    $('#tai-khoan a')!.focus();
+    $('#tai-khoan a')!.click();
+    // đang hỏi thì lần chuyển trang còn treo, whenStable() không xong
+    await settle();
+    harness.detectChanges();
+    expect(text($('.cb-dialog__title'))).toBe('Bạn có thay đổi chưa lưu');
+    $$<HTMLButtonElement>('.cb-dialog__actions button').find((b) => text(b) === 'Ở lại')!.click();
+    await draw();
+    expect([$('.cb-dialog'), router.url]).toEqual([null, '/phim/moi']);
+    expect(document.activeElement).toBe(account());
+  });
+
   it('đăng xuất: bấm đúp chỉ gửi một lần, về Đăng nhập', async () => {
     const { ctrl, router, session, logout, openMenu, draw } = await setup();
     await openMenu();

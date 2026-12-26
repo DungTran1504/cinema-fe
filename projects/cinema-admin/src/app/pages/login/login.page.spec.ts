@@ -3,7 +3,7 @@ import { HttpTestingController, provideHttpClientTesting } from '@angular/common
 import { TestBed } from '@angular/core/testing';
 import { provideRouter, Router } from '@angular/router';
 import { StaffRole } from '@cinema/api-client';
-import { AUTH, KEY, settle, tokens } from '../../core/session.fixture';
+import { AUTH, KEY, settle, TEMP, tokens } from '../../core/session.fixture';
 import { LoginPage } from './login.page';
 
 describe('LoginPage', () => {
@@ -128,5 +128,31 @@ describe('LoginPage', () => {
     expect(el.textContent).toContain('Bán tại quầy');
     expect(el.textContent).not.toContain('Quên mật khẩu');
     expect(el.querySelector('a')).toBeNull();
+  });
+
+  it('mật khẩu tạm thì sang đổi mật khẩu, nhớ trang đang mở nếu là trang trong app', async () => {
+    for (const [tiep, to] of [
+      ['/quay?suat=s1', '/doi-mat-khau?tiep=%2Fquay%3Fsuat%3Ds1'],
+      [undefined, '/doi-mat-khau'],
+      ['//evil.example', '/doi-mat-khau'],
+    ]) {
+      const { go, ctrl, submit, refresh } = setup(tiep);
+      await submit();
+      ctrl.expectOne(`${AUTH}/login`).flush(tokens(1, TEMP));
+      await refresh();
+      expect(go.mock.calls.map(([url, extras]) => [url.toString(), extras])).toEqual([[to, { replaceUrl: true }]]);
+      TestBed.resetTestingModule();
+      document.body.replaceChildren();
+    }
+  });
+
+  it('mật khẩu tạm hết hạn thì hiện câu của server', async () => {
+    const { el, ctrl, go, submit, refresh } = setup();
+    await submit();
+    const message = 'Mật khẩu tạm đã hết hạn. Bạn nhờ chủ rạp cấp lại nhé.';
+    ctrl.expectOne(`${AUTH}/login`).flush({ code: 'TEMP_PASSWORD_EXPIRED', message, details: {} }, { status: 401, statusText: 'x' });
+    await refresh();
+    expect(el.querySelector('[role=alert]')!.textContent).toContain(message);
+    expect(go).not.toHaveBeenCalled();
   });
 });

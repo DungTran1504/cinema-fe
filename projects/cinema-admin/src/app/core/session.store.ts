@@ -30,6 +30,8 @@ export class SessionStore implements AuthSession {
   readonly user = this.userSig.asReadonly();
   /** Chủ rạp: người duy nhất thêm được cụm. */
   readonly owner = computed(() => !!this.userSig()?.roles.includes('TENANT_OWNER'));
+  /** Đang dùng mật khẩu tạm: chưa có vai trò nào cho tới khi đổi. */
+  readonly mustChange = computed(() => !!this.userSig()?.mustChangePassword);
 
   async login(email: string, password: string, remember: boolean): Promise<void> {
     const r = await firstValueFrom(this.api.login(email, password));
@@ -80,6 +82,20 @@ export class SessionStore implements AuthSession {
     this.userSig.set(null);
     this.stateSig.set('out');
     if (token) await this.revoke(token);
+  }
+
+  /** Server thu hồi mọi phiên cũ và trả phiên mới, nên thay cả hai token. */
+  async changePassword(current: string, next: string): Promise<void> {
+    const epoch = this.epoch;
+    // Nhớ trước: lượt làm mới đang chạy có thể bị từ chối và xóa token cũ trước khi có phản hồi.
+    const store = this.holder();
+    const r = await firstValueFrom(this.api.changePassword(current, next));
+    if (epoch !== this.epoch) {
+      this.revoke(r.refreshToken);
+      throw expiredError();
+    }
+    this.replace(r.refreshToken, store);
+    this.accept(r);
   }
 
   /** Mỗi refresh token chỉ dùng được một lần, nên đọc token bên trong khóa: tab khác có thể vừa đổi. */
@@ -160,10 +176,18 @@ export class SessionStore implements AuthSession {
     }
   }
 
-  /** Ghi token mới vào đúng chỗ của token cũ. */
-  private replace(token: string): void {
+  /** Nơi đang giữ token; storage bị chặn hoặc chưa có token thì undefined. */
+  private holder(): Storage | undefined {
     try {
-      const store = STORES.map((s) => s()).find((s) => s.getItem(KEY) !== null);
+      return STORES.map((s) => s()).find((s) => s.getItem(KEY) !== null);
+    } catch {
+      return undefined;
+    }
+  }
+
+  /** Ghi token mới vào đúng chỗ của token cũ. */
+  private replace(token: string, store = this.holder()): void {
+    try {
       if (store) store.setItem(KEY, token);
       else this.memory = token;
     } catch {
