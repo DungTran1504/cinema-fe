@@ -485,7 +485,7 @@
   - Ca biên trên backend thật: quyền theo vai trò, đơn của cụm khác, hết phiên lúc mở ngăn kéo rồi về đúng bộ lọc và đơn, mất mạng ở bốn màn, máy ở Los Angeles và Kiritimati, thu tiền mất phản hồi (server đã ghi và chưa ghi). Giả bằng route: rạp chưa có cụm nào, lời gọi trả 401.
   - Chưa kiểm: Safari, Firefox, trình đọc màn hình, mở CSV bằng Excel thật, máy in thật, điện thoại thật.
   - Minor để sau (đủ danh sách trong mô tả PR 6c):
-    - Phim `Sắp chiếu` đã mở bán suất: trang chủ chỉ có thẻ phim không giờ chiếu, khách phải vào trang phim (có từ 4a).
+    - ĐÃ SỬA 26/12 (người dùng chốt): phim `Sắp chiếu` có suất mở bán trong ngày thì hiện kèm giờ chiếu ở `Đang chiếu`, vẫn còn ở `Sắp chiếu`.
     - Rạp hủy đơn thì khách không được báo, chỉ biết khi mở trang vé hoặc Tra cứu.
     - Đơn quầy hiện `Đã hoàn tiền` ngay khi hủy dù tiền có thể chưa tới tay khách.
     - Hai người cùng sửa một loại giá, hoặc cùng lưu Cài đặt đúng một lúc, thì người lưu sau thắng.
