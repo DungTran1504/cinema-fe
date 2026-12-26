@@ -6,7 +6,7 @@ import { AuthApi } from './auth.api';
 import { CheckinApi } from './checkin.api';
 import { CounterApi } from './counter.api';
 import { ApiError, mapApiError, networkError } from './errors';
-import { MovieInput, RoomInput } from './models';
+import { MovieInput, RapSettingsInput, RoomInput, StaffInput } from './models';
 import { ReportApi } from './report.api';
 import { StaffApi } from './staff.api';
 import { AUTH_SESSION, staffAuthInterceptor } from './staff-auth';
@@ -314,6 +314,62 @@ describe('API cho nhân viên', () => {
     expect([codes, all.length]).toEqual([[], 2]);
     vi.advanceTimersByTime(1);
     expect([codes, all.map((r) => r.cancelled)]).toEqual([['NETWORK', 'NETWORK'], [true, true]]);
+  });
+
+  const MEMBER: StaffInput = { email: 'thu-6c-1@hai-dang.example.com', name: 'Thử 6c Lan', roles: ['CASHIER'], cinemaIds: ['c1'] };
+  const SETTINGS: RapSettingsInput = { logoUrl: null, brandColor: '#0F67D2', holdMinutes: 10, maxSeatsPerHold: 8 };
+
+  it('nhân viên, bảng giá, cài đặt: đúng phương thức, đường dẫn và thân', () => {
+    const { staff, ctrl } = setup();
+    const calls: [Observable<unknown>, string, string, unknown][] = [
+      [staff.members(), 'GET', 'staff', null],
+      [staff.createMember(MEMBER), 'POST', 'staff', MEMBER],
+      [staff.updateMember('u/1', { cinemaIds: [] }), 'PATCH', 'staff/u%2F1', { cinemaIds: [] }],
+      [staff.reissuePassword('u/1'), 'POST', 'staff/u%2F1/temp-password', {}],
+      [staff.priceBoard('c/1'), 'GET', 'cinemas/c%2F1/price-board', null],
+      [staff.savePrices('c/1', { VIP: 95_000 }), 'PUT', 'cinemas/c%2F1/prices', { VIP: 95_000 }],
+      [staff.settings(), 'GET', 'settings', null],
+      [staff.saveSettings(SETTINGS), 'PUT', 'settings', SETTINGS],
+    ];
+    for (const [call, method, path, body] of calls) {
+      let got: unknown;
+      call.subscribe((v) => (got = v));
+      const r = ctrl.expectOne(`/api/v1/core/admin/${path}`);
+      expect([r.request.method, r.request.body], path).toEqual([method, body]);
+      r.flush({ id: path });
+      expect(got).toEqual({ id: path });
+    }
+  });
+
+  it('nhân viên, bảng giá, cài đặt, đổi mật khẩu treo quá 15 giây thành NETWORK', () => {
+    vi.useFakeTimers();
+    const { auth, staff, ctrl } = setup();
+    const codes: string[] = [];
+    const calls: Observable<unknown>[] = [
+      staff.members(), staff.createMember(MEMBER), staff.updateMember('u1', { active: false }), staff.reissuePassword('u1'),
+      staff.priceBoard('c1'), staff.savePrices('c1', { VIP: 95_000 }), staff.settings(), staff.saveSettings(SETTINGS), auth.changePassword('cu', 'moi'),
+    ];
+    for (const c of calls) c.subscribe({ error: (e: ApiError) => codes.push(e.code) });
+    const all = ctrl.match(() => true);
+    vi.advanceTimersByTime(14_999);
+    expect([all.length, codes]).toEqual([9, []]);
+    vi.advanceTimersByTime(1);
+    expect([codes, all.map((r) => r.cancelled)]).toEqual([Array(9).fill('NETWORK'), Array(9).fill(true)]);
+  });
+
+  it('đổi mật khẩu có Bearer, token hết hạn thì làm mới rồi gửi lại', async () => {
+    const { auth, ctrl } = setup();
+    let got: unknown;
+    auth.changePassword('cu', 'moi').subscribe((v) => (got = v));
+    const url = '/api/v1/core/me/password';
+    const r = ctrl.expectOne(url);
+    expect([r.request.method, r.request.body, r.request.headers.get('Authorization')]).toEqual(['POST', { currentPassword: 'cu', newPassword: 'moi' }, 'Bearer t1']);
+    r.flush(...UNAUTHORIZED);
+    await settle();
+    const again = ctrl.expectOne(url);
+    expect(again.request.headers.get('Authorization')).toBe('Bearer t2');
+    again.flush({ accessToken: 'a3' });
+    expect(got).toEqual({ accessToken: 'a3' });
   });
 
   it('báo cáo ngày và doanh thu 7 ngày; lỗi thành ApiError', () => {

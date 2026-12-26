@@ -12,6 +12,7 @@ import {
   StatPart,
   Tone,
 } from '@cinema/ui';
+import { toCsvText } from '../../shared/csv';
 
 export interface Kpi {
   value: string;
@@ -153,13 +154,7 @@ export function chartData(week: DayRevenue[]): BarDatum[] {
   return week.map((d) => ({ label: dayParts(d.date).join(' '), online: d.online, counter: d.counter }));
 }
 
-/** Chữ bắt đầu bằng = + - @ thêm ' để Excel không chạy như công thức. */
-function csvCell(v: string | number): string {
-  const s = typeof v === 'string' && /^[=+\-@\t\r]/.test(v) ? `'${v}` : String(v);
-  return /[",\r\n]/.test(s) ? `"${s.replaceAll('"', '""')}"` : s;
-}
-
-/** Số đang hiện trên trang; BOM để Excel đọc đúng dấu tiếng Việt. */
+/** Số đang hiện trên trang. */
 export function toCsv(cinema: string, dateKey: string, s: ReportSummary, week: DayRevenue[]): string {
   const rows: (string | number)[][] = [
     ['Báo cáo Tổng quan'],
@@ -187,5 +182,5 @@ export function toCsv(cinema: string, dateKey: string, s: ReportSummary, week: D
       ];
     }),
   ];
-  return '\uFEFF' + rows.map((r) => r.map(csvCell).join(',') + '\r\n').join('');
+  return toCsvText(rows);
 }

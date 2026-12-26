@@ -208,6 +208,43 @@ export interface OrderView {
   qr: string | null;
 }
 
+/** Bộ lọc màn Đơn hàng; khóa bỏ trống thì không lọc. */
+export interface OrderQuery {
+  cinemaId?: string;
+  /** Ngày giờ VN dạng YYYY-MM-DD, tính cả hai đầu. */
+  from?: string;
+  to?: string;
+  showtimeId?: string;
+  channel?: 'ONLINE' | 'COUNTER';
+  status?: OrderStatus[];
+  /** true: chỉ đơn trả tiền mà không giữ được ghế; false: bỏ các đơn đó. */
+  noSeat?: boolean;
+  /** Mã đơn, mã vé hoặc số điện thoại. */
+  q?: string;
+  /** Từ 0. */
+  page: number;
+  /** Tối đa 100. */
+  size: number;
+}
+
+/** total, tickets đếm trên cả bộ lọc, không chỉ trang này; tickets không tính vé đã hủy. */
+export interface OrderPage {
+  items: OrderView[];
+  total: number;
+  tickets: number;
+}
+
+export interface OrderEvent {
+  status: OrderStatus;
+  note: string | null;
+  at: string;
+}
+
+export interface OrderDetail {
+  order: OrderView;
+  events: OrderEvent[];
+}
+
 export interface CreateOrderRequest {
   holdId: string;
   customerName: string;
@@ -225,6 +262,43 @@ export interface StaffUser {
   roles: StaffRole[];
   tenantId: string | null;
   cinemaIds: string[];
+  /** Đang dùng mật khẩu tạm: `roles` rỗng cho tới khi đổi mật khẩu. */
+  mustChangePassword?: boolean;
+}
+
+/** Tài khoản ở màn Nhân viên; `roles` là vai trò thật, kể cả khi chưa đổi mật khẩu tạm. */
+export interface StaffMember {
+  id: string;
+  email: string;
+  name: string;
+  roles: StaffRole[];
+  /** Trống là mọi cụm. */
+  cinemaIds: string[];
+  active: boolean;
+  mustChangePassword: boolean;
+  tempPasswordExpiresAt: string | null;
+  lastSeenAt: string | null;
+}
+
+/** Trả về một lần khi tạo tài khoản hoặc cấp lại mật khẩu tạm. */
+export interface IssuedStaff extends StaffMember {
+  tempPassword: string | null;
+}
+
+export interface StaffInput {
+  email: string;
+  name: string;
+  roles: StaffRole[];
+  /** Trống là mọi cụm. */
+  cinemaIds: string[];
+}
+
+/** Trường không gửi thì giữ nguyên. */
+export interface StaffPatch {
+  name?: string;
+  roles?: StaffRole[];
+  cinemaIds?: string[];
+  active?: boolean;
 }
 
 export interface TokenResponse {
@@ -266,6 +340,39 @@ export interface CheckinStats {
 }
 
 export type PriceType = 'NORMAL' | 'VIP' | 'COUPLE';
+
+/** Suất sắp chiếu có giá khác Bảng giá; `prices` chỉ có loại ghế bán được trong phòng. */
+export interface DifferentShow {
+  id: string;
+  movieTitle: string;
+  roomName: string;
+  startsAt: string;
+  format: string;
+  status: string;
+  prices: Partial<Record<PriceType, number>>;
+}
+
+export interface PriceBoard {
+  /** Loại chưa đặt giá là 0. */
+  prices: Record<PriceType, number>;
+  updatedAt: string | null;
+  /** Tên người sửa lần cuối. */
+  updatedBy: string | null;
+  /** Theo giờ chiếu, tối đa 20; differentTotal đếm hết. */
+  different: DifferentShow[];
+  differentTotal: number;
+}
+
+export interface RapSettings {
+  logoUrl: string | null;
+  brandColor: string | null;
+  holdMinutes: number;
+  maxSeatsPerHold: number;
+  onlineSalesEnabled: boolean;
+}
+
+/** Không gửi `onlineSalesEnabled` thì server giữ giá trị cũ. */
+export type RapSettingsInput = Omit<RapSettings, 'onlineSalesEnabled'> & { onlineSalesEnabled?: boolean };
 
 export interface RoomSeat {
   row: number;

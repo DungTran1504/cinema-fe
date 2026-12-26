@@ -6,6 +6,7 @@ import { timed } from './timed';
 
 const BASE = '/api/v1/core/auth';
 const AUTH_TIMEOUT_MS = 10_000;
+const CHANGE_PASSWORD_TIMEOUT_MS = 15_000;
 
 @Injectable({ providedIn: 'root' })
 export class AuthApi {
@@ -21,5 +22,10 @@ export class AuthApi {
 
   logout(refreshToken: string): Observable<void> {
     return timed(this.http.post<void>(`${BASE}/logout`, { refreshToken }), AUTH_TIMEOUT_MS);
+  }
+
+  /** Cần đăng nhập. Mọi phiên cũ hết hiệu lực, phải dùng token trả về. Sai mật khẩu hiện tại ⇒ 400 WRONG_PASSWORD. */
+  changePassword(currentPassword: string, newPassword: string): Observable<TokenResponse> {
+    return timed(this.http.post<TokenResponse>('/api/v1/core/me/password', { currentPassword, newPassword }), CHANGE_PASSWORD_TIMEOUT_MS);
   }
 }

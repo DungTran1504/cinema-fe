@@ -6,15 +6,22 @@ import {
   AdminCinemaView,
   CinemaInput,
   CopyResult,
+  IssuedStaff,
   MovieInput,
   MovieStats,
   MovieView,
   OpenResult,
+  PriceBoard,
   PriceType,
+  RapSettings,
+  RapSettingsInput,
   RoomInput,
   RoomView,
   ShowtimeInput,
   ShowtimeView,
+  StaffInput,
+  StaffMember,
+  StaffPatch,
 } from './models';
 import { timed } from './timed';
 
@@ -118,6 +125,49 @@ export class StaffApi {
   /** Gọi lại được. Đã có vé hoặc đang thanh toán ⇒ 409 HAS_TICKETS; booking không nhận ⇒ 502 SYNC_FAILED, suất giữ nguyên. */
   cancelShowtime(id: string): Observable<ShowtimeView> {
     return timed(this.http.post<ShowtimeView>(`${this.showtime(id)}/cancel`, {}), TIMEOUT_MS);
+  }
+
+  /** Chỉ chủ rạp, cả bốn lời gọi nhân viên. */
+  members(): Observable<StaffMember[]> {
+    return timed(this.http.get<StaffMember[]>(`${BASE}/staff`), TIMEOUT_MS);
+  }
+
+  /** Server sinh mật khẩu tạm, chỉ trả về lần này. */
+  createMember(r: StaffInput): Observable<IssuedStaff> {
+    return timed(this.http.post<IssuedStaff>(`${BASE}/staff`, r), TIMEOUT_MS);
+  }
+
+  updateMember(id: string, r: StaffPatch): Observable<StaffMember> {
+    return timed(this.http.patch<StaffMember>(this.member(id), r), TIMEOUT_MS);
+  }
+
+  /** Mật khẩu cũ và mọi phiên của người đó hết hiệu lực. Đang khóa ⇒ 409 STAFF_LOCKED. */
+  reissuePassword(id: string): Observable<IssuedStaff> {
+    return timed(this.http.post<IssuedStaff>(`${this.member(id)}/temp-password`, {}), TIMEOUT_MS);
+  }
+
+  /** Bảng giá kèm người sửa lần cuối và các suất sắp chiếu có giá khác. */
+  priceBoard(cinemaId: string): Observable<PriceBoard> {
+    return timed(this.http.get<PriceBoard>(`${this.cinema(cinemaId)}/price-board`), TIMEOUT_MS);
+  }
+
+  /** Loại không gửi thì giữ giá cũ; trả về giá của mọi loại. */
+  savePrices(cinemaId: string, r: Partial<Record<PriceType, number>>): Observable<Record<PriceType, number>> {
+    return timed(this.http.put<Record<PriceType, number>>(`${this.cinema(cinemaId)}/prices`, r), TIMEOUT_MS);
+  }
+
+  /** Chỉ chủ rạp. */
+  settings(): Observable<RapSettings> {
+    return timed(this.http.get<RapSettings>(`${BASE}/settings`), TIMEOUT_MS);
+  }
+
+  /** booking không nhận ⇒ 502 SYNC_FAILED, cài đặt giữ nguyên. */
+  saveSettings(r: RapSettingsInput): Observable<RapSettings> {
+    return timed(this.http.put<RapSettings>(`${BASE}/settings`, r), TIMEOUT_MS);
+  }
+
+  private member(id: string): string {
+    return `${BASE}/staff/${encodeURIComponent(id)}`;
   }
 
   private cinema(id: string): string {
