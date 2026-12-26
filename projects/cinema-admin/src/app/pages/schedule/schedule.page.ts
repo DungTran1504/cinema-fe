@@ -18,7 +18,7 @@ import {
   SkeletonComponent,
   vnDateKey,
 } from '@cinema/ui';
-import { firstValueFrom, map } from 'rxjs';
+import { firstValueFrom, map, timeout } from 'rxjs';
 import { RapStore } from '../../core/rap.store';
 import { SessionStore } from '../../core/session.store';
 import { DAY_MS, shiftDay } from '../../shared/day';
@@ -26,18 +26,20 @@ import { LiveData } from '../../shared/live-data';
 import { loadFailure } from '../../shared/load-failure';
 import { pollWhileVisible } from '../../shared/poll';
 import { StaleBannerComponent } from '../../shared/stale-banner';
-import { unsure } from '../../shared/unsure';
-import { copyNotices, DaySchedule, isOpened, Notice, openNotices, pickShow, roomRows, savedNotice, seatTypes, sellable, showTime, ShowtimeSaved, toTimeline } from './schedule.model';
+import { attempt, unsure } from '../../shared/unsure';
+import { copyNotices, counterOnly, DaySchedule, isOpened, Notice, openNotices, pickShow, roomRows, savedNotice, seatTypes, sellable, showTime, ShowtimeSaved, toTimeline } from './schedule.model';
 import { ShowtimeDrawerComponent } from './showtime-drawer';
 import { ShowtimeFormComponent } from './showtime-form';
 
 const MINUTE = 60_000;
 const POLL_MS = MINUTE;
 const CLOCK_MS = 30_000;
+/** Hỏi lại phim lâu hơn thì dùng danh sách đang có, không để cả lịch phải chờ. */
+const MOVIES_WAIT_MS = 5000;
 
 const NOTICE_ICONS: Record<Notice['tone'], IconName> = { success: 'circle-check', warning: 'triangle-alert', danger: 'triangle-alert' };
 
-interface Catalog {
+interface Schedule extends DaySchedule {
   rooms: RoomView[];
   movies: MovieView[];
 }
@@ -102,16 +104,18 @@ export class SchedulePage {
   private opened = '';
 
   /** Phòng kèm cả sơ đồ nên nặng: mỗi cụm chỉ tải một lần, hiện lại tab thì tải lại. */
-  private readonly catalogs = new Map<string, Catalog>();
+  private readonly roomsOf = new Map<string, RoomView[]>();
+  /** Danh sách phim tải được gần nhất, dùng khi lượt hỏi lại bị lỗi. Phim dùng chung cho mọi cụm. */
+  private lastMovies?: MovieView[];
   // Đứng trước LiveData: hiện lại tab thì lượt hỏi ngay sau đó đã theo phòng mới, ngày mới.
   private readonly stops = [
-    pollWhileVisible(() => this.catalogs.clear(), DAY_MS),
+    pollWhileVisible(() => this.roomsOf.clear(), DAY_MS),
     pollWhileVisible(() => {
       this.nowMs.set(this.serverNow());
       this.sync();
     }, CLOCK_MS),
   ];
-  protected readonly live = new LiveData<DaySchedule & Catalog>((key) => this.load(key), POLL_MS);
+  protected readonly live = new LiveData<Schedule>((key) => this.load(key), POLL_MS);
   protected readonly data = this.live.data;
 
   protected readonly offline = computed(() => this.live.status() === 'offline');
@@ -120,6 +124,7 @@ export class SchedulePage {
   protected readonly rows = computed(() => roomRows(this.data()?.rooms ?? []));
   private readonly movies = computed(() => this.data()?.movies ?? []);
   protected readonly shows = computed(() => toTimeline(this.data()?.day ?? [], this.movies(), this.dayStart()));
+  protected readonly hasCounterOnly = computed(() => this.shows().some((s) => s.counterOnly));
   protected readonly now = computed(() => (this.day() === this.today() ? Math.floor((this.nowMs() - this.dayStart()) / MINUTE) : undefined));
   protected readonly failure = computed(() => loadFailure(this.live.error(), 'lịch chiếu'));
   /** Có phòng để xếp lịch và không mất mạng. */
@@ -159,7 +164,14 @@ export class SchedulePage {
   protected readonly detailId = linkedSignal<string, string | undefined>({ source: this.key, computation: () => undefined });
   protected readonly detail = computed(() => {
     const show = this.data()?.day.find((s) => s.id === this.detailId());
-    return show && { show, types: seatTypes(this.data()?.rooms.find((r) => r.id === show.roomId)), sellable: sellable(show, this.nowMs()) };
+    return (
+      show && {
+        show,
+        types: seatTypes(this.data()?.rooms.find((r) => r.id === show.roomId)),
+        sellable: sellable(show, this.nowMs()),
+        counterOnly: counterOnly(show, this.movies()),
+      }
+    );
   });
   protected readonly form = linkedSignal<string, FormOpen | undefined>({ source: this.key, computation: () => undefined });
   protected readonly reload = async () => (await this.refresh(this.key()))?.around;
@@ -214,12 +226,16 @@ export class SchedulePage {
 
   protected async onSaved(result: ShowtimeSaved): Promise<void> {
     this.form.set(undefined);
-    await this.done(savedNotice(result, this.movies()));
+    const key = this.key();
+    const notices = [savedNotice(result, this.movies())];
+    const fresh = await this.done(notices);
+    // Phim có thể vừa ngừng chiếu ở nơi khác. Dải đã bị bỏ hoặc thay thì thôi.
+    if (fresh && this.works()[key]?.notices === notices) this.patch(key, { notices: [savedNotice(result, fresh.movies)] });
   }
 
   protected async onCancelled(s: ShowtimeView): Promise<void> {
     this.detailId.set(undefined);
-    await this.done({ tone: 'success', text: `Đã hủy suất ${showTime(s)} ${s.movieTitle} ở ${s.roomName}.` });
+    await this.done([{ tone: 'success', text: `Đã hủy suất ${showTime(s)} ${s.movieTitle} ở ${s.roomName}.` }]);
   }
 
   protected async openOne(show: ShowtimeView): Promise<void> {
@@ -230,7 +246,7 @@ export class SchedulePage {
   protected async openSales(sent = this.chosen()): Promise<void> {
     const key = this.key();
     if (this.work().sending || this.offline() || !sent.length) return;
-    // Đọc trước khi chờ: đổi ngày thì dữ liệu trang bị xóa.
+    // Đọc trước khi chờ: đổi ngày thì dữ liệu trang bị xóa. Tải lại được thì theo danh sách mới.
     const movies = this.movies();
     this.patch(key, { sending: 'open', notices: [] });
     let notices: Notice[];
@@ -238,15 +254,15 @@ export class SchedulePage {
       const results = await firstValueFrom(this.staff.openShowtimes(sent.map((s) => s.id)));
       const opened = new Set(results.filter((r) => r.ok).map((r) => r.id));
       this.selected.update((ids) => new Set([...ids].filter((id) => !opened.has(id))));
-      await this.refresh(key);
-      notices = openNotices(sent, results, movies);
+      const fresh = await this.refresh(key);
+      notices = openNotices(sent, results, fresh?.movies ?? movies);
     } catch (err) {
       const e = toApiError(err);
       const fresh = await this.refresh(key);
       const live = new Set(fresh?.day.filter(isOpened).map((s) => s.id));
       const results = sent.map((s) => ({ id: s.id, ok: live.has(s.id), code: e.code }));
       // 401: đã có hộp thoại hết phiên.
-      notices = e.status === 401 ? [] : openNotices(sent, results, movies, unsure(e));
+      notices = e.status === 401 ? [] : openNotices(sent, results, fresh?.movies ?? movies, unsure(e));
     }
     this.patch(key, { sending: undefined, notices });
   }
@@ -271,14 +287,14 @@ export class SchedulePage {
     if (this.key() === key) this.copying.set(false);
   }
 
-  private async done(notice: Notice): Promise<void> {
+  private done(notices: Notice[]): Promise<Schedule | undefined> {
     const key = this.key();
-    this.patch(key, { notices: [notice] });
-    await this.refresh(key);
+    this.patch(key, { notices });
+    return this.refresh(key);
   }
 
   /** Tải lại lịch của ngày vừa lưu; đã sang ngày khác hoặc tải lỗi thì không có gì để đọc. */
-  private async refresh(key: string): Promise<DaySchedule | undefined> {
+  private async refresh(key: string): Promise<Schedule | undefined> {
     if (this.key() !== key) return undefined;
     await this.live.reload();
     return this.key() === key && this.live.status() === 'ready' ? this.data() : undefined;
@@ -297,22 +313,29 @@ export class SchedulePage {
     if (key) this.live.open(key);
   }
 
-  private async load(key: string): Promise<DaySchedule & Catalog> {
+  private async load(key: string): Promise<Schedule> {
     const [cinemaId, date] = key.split('|');
     const list = (days: number) => firstValueFrom(this.staff.showtimes({ cinemaId, date: shiftDay(date, days) }));
-    const [catalog, prev, day, next] = await Promise.all([this.catalog(cinemaId), list(-1), list(0), list(1)]);
-    const known = new Set(catalog.rooms.map((r) => r.id));
+    const [rooms, movies, prev, day, next] = await Promise.all([this.askRooms(cinemaId), this.askMovies(), list(-1), list(0), list(1)]);
+    const known = new Set(rooms.map((r) => r.id));
     const full = day.every((s) => known.has(s.roomId));
-    return { ...(full ? catalog : await this.catalog(cinemaId, true)), day, around: [...prev, ...day, ...next] };
+    return { rooms: full ? rooms : await this.askRooms(cinemaId, true), movies, day, around: [...prev, ...day, ...next] };
   }
 
-  private async catalog(cinemaId: string, fresh = false): Promise<Catalog> {
-    const got = this.catalogs.get(cinemaId);
+  private async askRooms(cinemaId: string, fresh = false): Promise<RoomView[]> {
+    const got = this.roomsOf.get(cinemaId);
     if (got && !fresh) return got;
-    const [rooms, movies] = await Promise.all([firstValueFrom(this.staff.rooms(cinemaId)), firstValueFrom(this.staff.movies())]);
-    const catalog = { rooms, movies };
-    this.catalogs.set(cinemaId, catalog);
-    return catalog;
+    const rooms = await firstValueFrom(this.staff.rooms(cinemaId));
+    this.roomsOf.set(cinemaId, rooms);
+    return rooms;
+  }
+
+  /** Hỏi lại ở mỗi lượt tải, vì phim có thể vừa ngừng chiếu ở nơi khác. */
+  private async askMovies(): Promise<MovieView[]> {
+    if (!this.lastMovies) return (this.lastMovies = await firstValueFrom(this.staff.movies()));
+    const { ok } = await attempt(this.staff.movies().pipe(timeout(MOVIES_WAIT_MS)));
+    if (ok) this.lastMovies = ok;
+    return this.lastMovies;
   }
 
   protected dayStart(): number {

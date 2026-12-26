@@ -53,9 +53,9 @@
           <cb-text-field class="pf-4" label="Tên phim" [required]="true" [error]="err.title">
             <input #titleBox cbInput type="text" maxlength="120" autocomplete="off" [readOnly]="saving()" [value]="d.title" (input)="set('title', titleBox.value)" (change)="touch('title')" />
           </cb-text-field>
-          <cb-select class="pf-2" label="Trạng thái" [error]="err.status">
-            <select #status cbInput [disabled]="saving()" (change)="pickStatus(status.value)">
-              @for (s of statuses; track s.value) {
+          <cb-select class="pf-2" label="Trạng thái" [error]="err.status" [hint]="statusHint()">
+            <select #status cbInput [disabled]="saving() || statusLocked()" (change)="pickStatus(status.value)">
+              @for (s of statuses(); track s.value) {
                 <option [value]="s.value" [selected]="s.value === d.status">{{ s.label }}</option>
               }
             </select>

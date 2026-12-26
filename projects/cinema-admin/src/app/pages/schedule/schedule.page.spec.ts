@@ -45,6 +45,7 @@ const B = show('b', '18:30', 1, 2);
 const C = show('c', '20:45', 1, 3);
 const SOLD = show('d', '10:00', 2, 3, { status: 'ON_SALE' });
 const LIST = [SOLD, A, B, C];
+const stop = (...ids: string[]): MovieView[] => MOVIES.map((m) => (ids.includes(m.id) ? { ...m, status: 'STOPPED' } : m));
 
 async function setup(cinemas = CINEMAS, roles: StaffRole[] = ['TENANT_OWNER']) {
   TestBed.configureTestingModule({
@@ -151,7 +152,7 @@ describe('SchedulePage', () => {
   });
 
   describe('xem lịch', () => {
-    it('hỏi cả hôm trước, hôm sau; phòng và phim không hỏi theo nhịp 60 giây', async () => {
+    it('hỏi cả hôm trước, hôm sau; nhịp 60 giây hỏi lại cả phim, chỉ phòng là không', async () => {
       const { goto, pending, answer, settle, beat, dates, $ } = await setup();
       await goto();
       expect($('[aria-busy="true"]')).not.toBeNull();
@@ -162,7 +163,7 @@ describe('SchedulePage', () => {
       await settle();
       expect($('[aria-busy="true"]')).toBeNull();
       await beat();
-      expect(pending().map((r) => r.request.url)).toEqual([SHOWS, SHOWS, SHOWS]);
+      expect(pending().map((r) => r.request.url).sort()).toEqual([`${BASE}/movies`, SHOWS, SHOWS, SHOWS]);
     });
 
     it('đúng chữ, phòng, suất của ngày đang xem', async () => {
@@ -249,11 +250,93 @@ describe('SchedulePage', () => {
       answer(pending(), { [DAY]: [...LIST, show('z', '09:00', 3, 1)] });
       await settle();
       const again = pending();
-      expect(again.map((r) => r.request.url)).toEqual([`${BASE}/cinemas/c1/rooms`, `${BASE}/movies`]);
+      expect(again.map((r) => r.request.url)).toEqual([`${BASE}/cinemas/c1/rooms`]);
       answer(again, {}, [...ROOMS, { ...ROOMS[1], id: 'r3', name: 'Phòng 3' }]);
       await settle();
       expect($$('.cb-tl__room b').map(text)).toEqual(['Phòng 1', 'Phòng 2', 'Phòng 3']);
       expect($$('.cb-tl__show')).toHaveLength(5);
+    });
+  });
+
+  describe('dấu chỉ bán ở quầy', () => {
+    const labels = (t: Awaited<ReturnType<typeof setup>>) => t.$$('.cb-tl__show').map((b) => b.getAttribute('aria-label')!).filter((l) => l.includes('quầy'));
+    const legend = (t: Awaited<ReturnType<typeof setup>>) => t.$$('.lc-legend > .ad-row').map(text);
+    const MARK = 'Bóng Đêm Thứ Bảy, Phòng 2, 10:00 đến 11:38, Đang bán, chỉ bán ở quầy';
+
+    it('suất đang bán của phim đã ngừng chiếu: có dấu, chú thích và dòng Bán vé; suất nháp, đã đóng, phim đang chiếu thì không', async () => {
+      const t = await setup();
+      await t.goto();
+      const closed = show('x', '13:00', 2, 3, { status: 'CLOSED' });
+      await t.serve({ [DAY]: [...LIST, closed, show('y', '16:00', 2, 1, { status: 'ON_SALE' })] }, undefined, stop('m3'));
+      expect([labels(t), legend(t)]).toEqual([[MARK], ['Nháp', 'Đang bán', 'Chỉ bán ở quầy', 'Đã đóng']]);
+      await t.press('d');
+      expect([text(t.$('.cb-dl dt:last-of-type')), text(t.$('.cb-dl dd:last-of-type'))]).toEqual(['Bán vé', 'Chỉ ở quầy, vì phim đã ngừng chiếu']);
+      await t.press('c');
+      expect(t.$$('.cb-dl dt').map(text)).not.toContain('Bán vé');
+    });
+
+    it('ngày không có suất như vậy thì không có chú thích', async () => {
+      const t = await setup();
+      await t.goto();
+      // phim đã ngừng chiếu chỉ còn suất nháp ở ngày này, suất đang bán ở ngày khác
+      await t.serve({ [DAY]: [A, B, C], [EVE]: [show('e', '10:00', 2, 3, { day: EVE, status: 'ON_SALE' })] }, undefined, stop('m3'));
+      expect([labels(t), legend(t)]).toEqual([[], ['Nháp', 'Đang bán', 'Đã đóng']]);
+    });
+
+    it('phim bị ngừng chiếu giữa hai lượt tải: lượt sau suất có dấu chỉ bán ở quầy, chiếu lại thì hết dấu', async () => {
+      const t = await setup();
+      await t.boot();
+      expect(labels(t)).toEqual([]);
+      await t.beat();
+      await t.serve(undefined, undefined, stop('m3'));
+      expect([labels(t), legend(t)]).toEqual([[MARK], ['Nháp', 'Đang bán', 'Chỉ bán ở quầy', 'Đã đóng']]);
+      await t.beat();
+      await t.serve();
+      expect([labels(t), legend(t)]).toEqual([[], ['Nháp', 'Đang bán', 'Đã đóng']]);
+    });
+
+    /** Trả lời đủ các suất, để riêng lượt hỏi phim cho test xử lý. */
+    const withoutMovies = async (t: Awaited<ReturnType<typeof setup>>, days: Day) => {
+      const list = t.pending();
+      const movies = list.filter((r) => r.request.url === `${BASE}/movies`);
+      expect(movies).toHaveLength(1);
+      t.answer(list.filter((r) => r !== movies[0]), days);
+      return movies[0];
+    };
+
+    it('hỏi lại phim bị lỗi: giữ danh sách cũ, suất vẫn cập nhật', async () => {
+      const t = await setup();
+      await t.goto();
+      await t.serve(undefined, undefined, stop('m3'));
+      // lỗi nhiều lần liền cũng không thành mất mạng
+      for (let i = 0; i < 4; i++) {
+        await t.beat();
+        down(await withoutMovies(t, { [DAY]: [SOLD, ...on(A), B, C] }));
+        await t.settle();
+      }
+      expect([labels(t), t.block('a').getAttribute('aria-label')]).toEqual([[MARK], 'Biệt Đội Mèo Mây, Phòng 1, 16:15 đến 17:47, Đang bán']);
+      expect([t.$('.ad-head .cb-live'), t.$('app-stale-banner'), t.button('Tạo suất')!.disabled]).toEqual([null, null, false]);
+    });
+
+    it('hỏi lại phim bị treo: thôi chờ sau 5 giây, suất vẫn cập nhật', async () => {
+      const t = await setup();
+      await t.goto();
+      await t.serve(undefined, undefined, stop('m3'));
+      await t.beat();
+      const movies = await withoutMovies(t, { [DAY]: [SOLD, ...on(A), B, C] });
+      await t.beat(5000);
+      expect([movies.cancelled, labels(t), t.block('a').getAttribute('aria-label')]).toEqual([true, [MARK], 'Biệt Đội Mèo Mây, Phòng 1, 16:15 đến 17:47, Đang bán']);
+      expect(t.$('.ad-head .cb-live')).toBeNull();
+    });
+
+    it('đổi ngày mà hỏi phim lỗi: vẫn vẽ lịch theo danh sách phim đang có', async () => {
+      const t = await setup();
+      await t.goto();
+      await t.serve(undefined, undefined, stop('m3'));
+      await t.click('Ngày sau');
+      down(await withoutMovies(t, { '2026-12-26': [show('n', '10:00', 2, 3, { day: '2026-12-26', status: 'ON_SALE' })] }));
+      await t.settle();
+      expect([labels(t), t.$('.cb-state__title')]).toEqual([[MARK], null]);
     });
   });
 
@@ -437,12 +520,12 @@ describe('SchedulePage', () => {
     it('có suất của phim đã ngừng chiếu: báo suất đó chỉ bán ở quầy', async () => {
       const { goto, click, one, settle, serve, notices } = await setup();
       await goto();
-      await serve(undefined, undefined, MOVIES.map((m) => (m.id === B.movieId ? { ...m, status: 'STOPPED' as const } : m)));
+      await serve(undefined, undefined, stop(B.movieId));
       await click('Chọn tất cả suất nháp (3)');
       await click('Mở bán 3 suất');
       one(OPEN).flush(['a', 'b', 'c'].map((id) => ({ id, ok: true, code: null })));
       await settle();
-      await serve({ [DAY]: [SOLD, ...on(A, B, C)] });
+      await serve({ [DAY]: [SOLD, ...on(A, B, C)] }, undefined, stop(B.movieId));
       expect(notices()).toEqual([
         ['success', 'Đã mở bán 3 suất. Khách thấy các suất này ngay trên trang bán vé, trừ 1 suất của phim đã ngừng chiếu: chỉ bán ở quầy.'],
       ]);
@@ -477,6 +560,28 @@ describe('SchedulePage', () => {
         await serve({ [DAY]: [SOLD, ...on(A, B, C)] }, undefined, STOPPED);
         expect(notices()).toEqual([['success', SAID]]);
       });
+
+      it('mở bán xong mà tải lại lịch lỗi: theo danh sách phim trước khi gửi', async () => {
+        const { sent, settle, fails, notices } = await opening();
+        sent.flush(['a', 'b', 'c'].map((id) => ({ id, ok: true, code: null })));
+        await settle();
+        await fails();
+        expect(notices()).toEqual([['success', SAID]]);
+      });
+    });
+
+    it.each([['có phản hồi', false], ['mất phản hồi', true]])('phim vừa ngừng chiếu ở nơi khác rồi mở bán: thông báo ghi chỉ bán ở quầy (%s)', async (_, gone) => {
+      const { boot, click, one, settle, serve, notices } = await setup();
+      await boot();
+      await click('Chọn tất cả suất nháp (3)');
+      await click('Mở bán 3 suất');
+      if (gone) lost(one(OPEN));
+      else one(OPEN).flush(['a', 'b', 'c'].map((id) => ({ id, ok: true, code: null })));
+      await settle();
+      await serve({ [DAY]: [SOLD, ...on(A, B, C)] }, undefined, stop(B.movieId));
+      expect(notices()).toEqual([
+        ['success', 'Đã mở bán 3 suất. Khách thấy các suất này ngay trên trang bán vé, trừ 1 suất của phim đã ngừng chiếu: chỉ bán ở quầy.'],
+      ]);
     });
 
     it('2 suất được, 1 suất chưa đặt giá: hai dải, suất lỗi vẫn chọn', async () => {
@@ -767,6 +872,68 @@ describe('SchedulePage', () => {
       t.one(OPEN).flush([{ id: 'new', ok: true, code: null }]);
       await t.settle();
       expect(t.notices()).toEqual([['success', 'Đã mở bán 1 suất. Khách thấy các suất này ngay trên trang bán vé.']]);
+    });
+
+    describe('lưu và mở bán ngay', () => {
+      const SEEN = 'Đã mở bán 1 suất. Khách thấy các suất này ngay trên trang bán vé.';
+      const HIDDEN = 'Đã mở bán 1 suất. Phim đã ngừng chiếu nên chỉ bán ở quầy, khách không thấy trên trang bán vé.';
+      const saveAndOpen = async (t: Awaited<ReturnType<typeof setup>>) => {
+        await fill(t);
+        await t.click('Lưu và mở bán');
+        t.one(SHOWS).flush(NEW);
+        await t.settle();
+        t.one(OPEN).flush([{ id: 'new', ok: true, code: null }]);
+        await t.settle();
+      };
+
+      it('phim vừa ngừng chiếu ở nơi khác rồi mở bán: thông báo ghi chỉ bán ở quầy', async () => {
+        const t = await setup();
+        await t.boot();
+        await saveAndOpen(t);
+        await t.serve({ [DAY]: [...LIST, ...on(NEW)] }, undefined, stop('m4'));
+        expect(t.notices()).toEqual([['success', HIDDEN]]);
+      });
+
+      it('phim chọn từ trước đã ngừng chiếu mà tải lại lịch lỗi: theo danh sách trước khi lưu', async () => {
+        const t = await setup();
+        await t.boot();
+        await fill(t);
+        await t.beat();
+        await t.serve(undefined, undefined, stop('m4'));
+        await t.click('Lưu và mở bán');
+        t.one(SHOWS).flush(NEW);
+        await t.settle();
+        t.one(OPEN).flush([{ id: 'new', ok: true, code: null }]);
+        await t.settle();
+        await t.fails();
+        expect(t.notices()).toEqual([['success', HIDDEN]]);
+      });
+
+      it('thông báo đã bị bỏ lúc đang tải lại thì không hiện lại', async () => {
+        const t = await setup();
+        await t.boot();
+        await saveAndOpen(t);
+        expect(t.notices()).toEqual([['success', SEEN]]);
+        await t.press('a', { shiftKey: true });
+        expect(t.notices()).toEqual([]);
+        await t.serve({ [DAY]: [...LIST, ...on(NEW)] }, undefined, stop('m4'));
+        expect(t.notices()).toEqual([]);
+      });
+
+      it('sang ngày khác lúc đang tải lại: không hiện ở ngày kia, quay lại cũng thôi', async () => {
+        const t = await setup();
+        await t.boot();
+        await saveAndOpen(t);
+        const late = t.pending();
+        await t.click('Ngày sau');
+        t.answer(late, { [DAY]: [...LIST, ...on(NEW)] }, undefined, stop('m4'));
+        await t.settle();
+        await t.serve({});
+        expect(t.notices()).toEqual([]);
+        await t.click('Ngày trước');
+        await t.serve();
+        expect(t.notices()).toEqual([]);
+      });
     });
 
     it('409 từ server: trang tải lại lịch, form chỉ ra suất vướng', async () => {

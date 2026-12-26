@@ -14,7 +14,7 @@ const CANCEL = '/api/v1/core/admin/showtimes/s/cancel';
   template: `
     <button id="open" type="button">Suất</button>
     @if (shown()) {
-      <app-showtime-drawer [show]="show()" [types]="types()" [sellable]="sellable()" [past]="past()" [offline]="offline()" [opening]="opening()" [reload]="reload"
+      <app-showtime-drawer [show]="show()" [types]="types()" [sellable]="sellable()" [counterOnly]="counterOnly()" [past]="past()" [offline]="offline()" [opening]="opening()" [reload]="reload"
         (edit)="log.push('edit')" (open)="log.push('open')" (cancelled)="log.push($event)" (dismiss)="shown.set(false)" />
     }
   `,
@@ -24,6 +24,7 @@ class Host {
   readonly show = signal(S);
   readonly types = signal<PriceType[]>(['NORMAL', 'COUPLE']);
   readonly sellable = signal(true);
+  readonly counterOnly = signal(false);
   readonly past = signal(false);
   readonly offline = signal(false);
   readonly opening = signal(false);
@@ -92,6 +93,18 @@ describe('ShowtimeDrawerComponent', () => {
       ['Phòng', 'Phòng 1'], ['Dọn phòng đến', '23:32'], ['Định dạng', '2D'], ['Âm thanh', 'Lồng tiếng'], // phòng không có VIP thì không ghi giá VIP
       ['Giá vé', 'Thường\u00a075.000\u00a0₫ · Đôi\u00a0chưa có giá'],
     ]);
+  });
+
+  it('suất chỉ bán ở quầy thì có dòng Bán vé, hết thì bỏ', async () => {
+    const t = await setup((h) => {
+      h.show.set({ ...S, status: 'ON_SALE' });
+      h.counterOnly.set(true);
+    });
+    const row = () => [...t.$('.cb-dl')!.querySelectorAll('dt')].filter((d) => text(d) === 'Bán vé').map((d) => text(d.nextElementSibling));
+    expect(row()).toEqual(['Chỉ ở quầy, vì phim đã ngừng chiếu']);
+    t.host.counterOnly.set(false);
+    await t.settle();
+    expect(row()).toEqual([]);
   });
 
   it.each([

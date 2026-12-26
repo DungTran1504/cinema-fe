@@ -309,7 +309,7 @@
   - Mất phản hồi khi tạo, sửa, hủy: tải lại lịch, thấy đã xong thì coi là xong; chưa rõ thì giữ nguyên hộp, bấm lại không ra suất thứ hai, kể cả khi đã đổi giá hay giờ trước lúc bấm lại (sửa tiếp suất đã tạo).
   - Hai người cùng sửa một suất nháp: trước khi gửi form xem lại lịch, thấy phòng, phim, giờ, định dạng hoặc âm thanh đã bị đổi thì khóa lưu và báo, `Lấy bản mới` theo bản mới mà giữ ô mình đã đổi. Còn khe hở giữa lúc xem lịch và lúc gửi (dưới 1 giây): muốn kín phải kiểm phiên bản ở `cinema-be`.
   - Hộp tạo, sửa không đóng khi bấm ra nền; Esc và nút đóng vẫn đóng. Bấm đúp nút mở không làm hộp thoại hay ngăn kéo đóng lại ngay (sửa ở `cb-dialog`, `cb-drawer`).
-  - Lịch tự hỏi lại mỗi 60 giây; phòng và phim chỉ hỏi khi mở trang, đổi cụm hoặc hiện lại tab. Một phần tải lỗi thì cả trang báo lỗi kèm `Thử lại`, không vẽ lịch thiếu phòng.
+  - Lịch và phim tự hỏi lại mỗi 60 giây (từ 6c, để suất của phim vừa ngừng chiếu có dấu `Chỉ bán ở quầy`); phòng chỉ hỏi khi mở trang, đổi cụm, hiện lại tab hoặc gặp suất ở phòng lạ. Một phần tải lỗi thì cả trang báo lỗi kèm `Thử lại`, không vẽ lịch thiếu phòng.
   - `?ngay=` giữ ngày đang xem; không có thì là hôm nay theo giờ server, qua 0 giờ tự sang ngày mới.
   - Kết quả mở bán, chép gắn với đúng cụm và ngày đã gửi: đổi ngày lúc đang gửi thì quay lại mới thấy. Mất phản hồi thì đối chiếu lịch mới tải rồi mới báo.
   - Khác nguồn `d4-Schedule`:

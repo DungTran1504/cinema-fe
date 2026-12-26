@@ -49,6 +49,9 @@ export const showTime = (s: ShowtimeView) => formatTime(new Date(s.startsAt));
 /** Đã từng mở bán. */
 export const isOpened = (s: ShowtimeView) => s.status === 'ON_SALE' || s.status === 'CLOSED';
 
+/** Đang bán mà phim đã ngừng chiếu: khách không mua online được, chỉ quầy bán. */
+export const counterOnly = (s: ShowtimeView, movies: MovieView[]) => s.status === 'ON_SALE' && movies.some((m) => m.id === s.movieId && m.status === 'STOPPED');
+
 export function toTimeline(list: ShowtimeView[], movies: MovieView[], dayStartMs: number): TimelineShow[] {
   const order = new Map(movies.map((m, i) => [m.id, i]));
   return list.map((s) => ({
@@ -60,6 +63,7 @@ export function toTimeline(list: ShowtimeView[], movies: MovieView[], dayStartMs
     color: ((order.get(s.movieId) ?? 0) % COLORS) + 1,
     status: STATUS[s.status] ?? 'closed',
     format: s.format,
+    counterOnly: counterOnly(s, movies) || undefined,
   }));
 }
 

@@ -1,4 +1,5 @@
 import { TestBed } from '@angular/core/testing';
+import { ICONS } from '../icon/icons-data';
 import { ScheduleTimelineComponent, timelineAxis, TimelineRoom, TimelineShow } from './schedule-timeline';
 
 const ROOMS: TimelineRoom[] = [
@@ -172,6 +173,19 @@ describe('ScheduleTimeline', () => {
     expect(blocks().map((b) => b.classList.contains('cb-tl__show--selected'))).toEqual([false, true, false, true, false]);
     expect(texts('.cb-tl__time')).toEqual(['09:30–11:08 · 2D · Nháp', '11:30–13:08 · 2D', '13:30–15:08', '20:00–21:38 · 2D · Nháp', '21:00–22:38 · 3D']);
     expect(blocks().map((b) => b.querySelectorAll('svg').length)).toEqual([1, 0, 1, 1, 0]);
+  });
+
+  it('suất chỉ bán ở quầy: icon cửa hàng trước tên phim, nhãn đọc ghi rõ; suất khác như cũ', () => {
+    const { el, blocks } = render([show('a', '09:30', { counterOnly: true }), show('b', '11:30'), show('c', '13:30', { counterOnly: false })]);
+    expect(blocks().map((b) => b.getAttribute('aria-label'))).toEqual([
+      'Bóng Đêm Thứ Bảy, Phòng 1, 09:30 đến 11:08, Đang bán, chỉ bán ở quầy',
+      'Bóng Đêm Thứ Bảy, Phòng 1, 11:30 đến 13:08, Đang bán',
+      'Bóng Đêm Thứ Bảy, Phòng 1, 13:30 đến 15:08, Đang bán',
+    ]);
+    const store = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
+    store.innerHTML = ICONS.store;
+    expect([...el.querySelectorAll('.cb-tl__title')].map((t) => t.firstElementChild?.innerHTML)).toEqual([store.innerHTML, undefined, undefined]);
+    expect(el.querySelector('.cb-tl__title')!.textContent!.trim()).toBe('Bóng Đêm Thứ Bảy');
   });
 
   it('vạch giờ hiện tại nằm trong trục, mở lịch thì cuộn tới gần đó', async () => {

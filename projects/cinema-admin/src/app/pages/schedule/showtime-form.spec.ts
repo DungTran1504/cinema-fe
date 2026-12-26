@@ -198,6 +198,48 @@ describe('ShowtimeFormComponent', () => {
     });
   });
 
+  describe('phim ngừng chiếu trong lúc đang điền', () => {
+    const stop = (...ids: string[]) => MOVIES.map((m) => (ids.includes(m.id) ? { ...m, status: 'STOPPED' as const } : m));
+
+    it('phim đang chọn vừa ngừng chiếu thì vẫn còn trong danh sách, vẫn lưu được', async () => {
+      const t = await filled();
+      t.host.movies.set(stop('m1', 'm4'));
+      await t.settle();
+      expect(t.options('Phim')).toEqual(['Mùa Hè Ở Phố Cũ · 105 phút · T13', 'Bóng Đêm Thứ Bảy · 98 phút · T13', 'Biệt Đội Mèo Mây · 92 phút · T13 · đã ngừng chiếu']);
+      expect([t.chosen('Phim'), t.locked()]).toEqual(['Biệt Đội Mèo Mây · 92 phút · T13 · đã ngừng chiếu', [false, false]]);
+      await t.click('Lưu nháp');
+      const r = t.one('POST', SHOWS);
+      expect(r.request.body.movieId).toBe('m4');
+      r.flush(MADE);
+      await t.settle();
+      expect(t.host.saved.map((s) => s.show.id)).toEqual(['new']);
+    });
+
+    it('chọn phim khác thì phim đã ngừng rời danh sách; chiếu lại thì hết chữ', async () => {
+      const t = await filled();
+      t.host.movies.set(stop('m4'));
+      await t.settle();
+      t.host.movies.set(MOVIES);
+      await t.settle();
+      expect(t.chosen('Phim')).toBe('Biệt Đội Mèo Mây · 92 phút · T13');
+      t.host.movies.set(stop('m4'));
+      await t.settle();
+      await t.choose('Phim', 'Mùa Hè');
+      expect([t.chosen('Phim'), t.options('Phim').filter((o) => o.startsWith('Biệt Đội'))]).toEqual(['Mùa Hè Ở Phố Cũ · 105 phút · T13', []]);
+    });
+
+    it('đang sửa suất mà phim của suất đó vừa ngừng chiếu: cũng ghi rõ', async () => {
+      const old = show('s', '20:00', 1, 3, { prices: PRICES });
+      const t = await setup((h) => {
+        h.edit.set(old);
+        h.around.set([old]);
+      }, null);
+      t.host.movies.set(stop('m3'));
+      await t.settle();
+      expect([t.chosen('Phim'), t.locked()]).toEqual(['Bóng Đêm Thứ Bảy · 98 phút · T13 · đã ngừng chiếu', [false, false]]);
+    });
+  });
+
   describe('giờ', () => {
     it('trùng giờ: chỉ ra suất vướng, gợi ý giờ trống; dùng giờ đó thì lưu đúng 22:00 giờ VN', async () => {
       const t = await setup((h) => {

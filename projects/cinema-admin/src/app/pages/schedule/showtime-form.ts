@@ -68,6 +68,8 @@ export class ShowtimeFormComponent implements OnInit {
   protected readonly priceState = signal<'loading' | 'ready' | 'error'>('ready');
   protected readonly busy = signal<'draft' | 'open' | undefined>(undefined);
 
+  /** Phim đã ngừng chiếu từ trước khi mở hộp: không phải tin mới, nhãn giữ như cũ. */
+  private stoppedBefore: ReadonlySet<string> = new Set();
   /** Người dùng chưa đụng tới giờ: đổi phòng, đổi phim thì gợi ý lại. */
   private autoTime = false;
   /** Rời ô giờ rồi mới nhắc gõ sai. */
@@ -85,9 +87,12 @@ export class ShowtimeFormComponent implements OnInit {
   protected readonly dayText = computed(() => `${formatLongDate(new Date(this.dayStartMs()))} · ${this.cinema().name}`);
   protected readonly choices = computed<MovieChoice[]>(() => {
     const edit = this.base();
+    // Phim đang chọn vừa ngừng chiếu vẫn xếp suất bán ở quầy được.
+    const kept = [this.movieId(), edit?.movieId];
+    const tail = (m: MovieView) => (m.status === 'STOPPED' && !this.stoppedBefore.has(m.id) ? ' · đã ngừng chiếu' : '');
     const list = this.movies()
-      .filter((m) => m.status !== 'STOPPED' || m.id === edit?.movieId)
-      .map((m) => ({ id: m.id, minutes: m.durationMinutes, label: `${m.title} · ${m.durationMinutes} phút · ${m.ageRating}` }));
+      .filter((m) => m.status !== 'STOPPED' || kept.includes(m.id))
+      .map((m) => ({ id: m.id, minutes: m.durationMinutes, label: `${m.title} · ${m.durationMinutes} phút · ${m.ageRating}${tail(m)}` }));
     if (!edit || list.some((m) => m.id === edit.movieId)) return list;
     const minutes = (Date.parse(edit.endsAt) - Date.parse(edit.startsAt)) / MINUTE - CLEANUP_MIN;
     return [{ id: edit.movieId, minutes, label: `${edit.movieTitle} · ${minutes} phút` }, ...list];
@@ -157,6 +162,7 @@ export class ShowtimeFormComponent implements OnInit {
 
   ngOnInit(): void {
     const [edit, preset] = [this.edit(), this.preset()];
+    this.stoppedBefore = new Set(this.movies().filter((m) => m.status === 'STOPPED').map((m) => m.id));
     this.roomId.set(edit?.roomId ?? preset?.roomId ?? this.rooms()[0]?.id ?? '');
     if (edit) {
       this.base.set(edit);

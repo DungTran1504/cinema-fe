@@ -27,6 +27,15 @@ describe('schedule.model', () => {
     expect([1, 2, 3, 4, 5, 6]).toContain(colors('lạ'));
   });
 
+  it('chỉ suất đang bán của phim đã ngừng chiếu mới có dấu chỉ bán ở quầy', () => {
+    const marked = (status: string, movie: MovieView['status']) => toTimeline([show('a', '09:00', 1, 2, { status })], [MOVIES[0], { ...MOVIES[1], status: movie }], at('00:00'))[0].counterOnly;
+    expect(marked('ON_SALE', 'STOPPED')).toBe(true);
+    expect([...['DRAFT', 'CLOSED', 'CANCELLED'].map((s) => marked(s, 'STOPPED')), marked('ON_SALE', 'NOW_SHOWING'), marked('ON_SALE', 'COMING_SOON')].filter(Boolean)).toEqual([]);
+    // phim khác ngừng chiếu, hoặc phim chưa có trong danh sách
+    const others = MOVIES.filter((m) => m.id !== 'm2').map((m) => ({ ...m, status: 'STOPPED' as const }));
+    expect(toTimeline([show('a', '09:00', 1, 2, { status: 'ON_SALE' })], others, at('00:00'))[0].counterOnly).toBeFalsy();
+  });
+
   it('phòng chỉ đếm ghế không hỏng', () => {
     expect(roomRows(ROOMS)).toEqual([
       { id: 'r1', name: 'Phòng 1', sub: '2 ghế' },

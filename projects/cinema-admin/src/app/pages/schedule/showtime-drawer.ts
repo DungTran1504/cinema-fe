@@ -33,6 +33,8 @@ export class ShowtimeDrawerComponent {
   /** Loại ghế phòng này bán được. */
   readonly types = input.required<PriceType[]>();
   readonly sellable = input.required<boolean>();
+  /** Đang bán mà khách không mua online được, vì phim đã ngừng chiếu. */
+  readonly counterOnly = input(false);
   /** Ngày của suất đã qua: không còn giờ nào để sửa sang. */
   readonly past = input(false);
   readonly offline = input(false);
@@ -64,6 +66,7 @@ export class ShowtimeDrawerComponent {
         ['Định dạng', s.format],
         ['Âm thanh', formatLabel('', s.language, '')],
         ['Giá vé', prices.join(' · ')],
+        ...(this.counterOnly() ? [['Bán vé', 'Chỉ ở quầy, vì phim đã ngừng chiếu']] : []),
       ],
     };
   });
