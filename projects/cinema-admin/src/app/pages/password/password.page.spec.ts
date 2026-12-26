@@ -104,7 +104,7 @@ describe('PasswordPage', () => {
   });
 
   it('tự đổi: ô đầu là Mật khẩu hiện tại, Hủy về trang cũ mà không hỏi dù đang gõ dở', async () => {
-    const { el, type, button, targets, draw } = await setup({ tiep: '/lich-chieu?ngay=2026-12-25' });
+    const { el, type, button, targets, draw } = await setup({ tiep: '/don-hang?ngay=2026-12-25' });
     expect(el.querySelector('.ad-sub')).toBeNull();
     expect([...el.querySelectorAll('label')].map(text)).toEqual(['Mật khẩu hiện tại', 'Mật khẩu mới', 'Nhập lại mật khẩu mới']);
     expect([button('Đăng xuất'), button('Hủy')].map((b) => !!b)).toEqual([false, true]);
@@ -112,7 +112,7 @@ describe('PasswordPage', () => {
     expect(await TestBed.inject(UnsavedChanges).confirm()).toBe(true);
     button('Hủy')!.click();
     await draw();
-    expect(targets()).toEqual(['/lich-chieu?ngay=2026-12-25']);
+    expect(targets()).toEqual(['/don-hang?ngay=2026-12-25']);
   });
 
   it('mở ra thì focus ô đầu', async () => {
@@ -226,6 +226,14 @@ describe('PasswordPage', () => {
     // nhãn không đổi giữa chừng lúc màn sau đang tải
     expect(['Mật khẩu tạm', 'Mật khẩu mới', 'Nhập lại mật khẩu mới'].map((l) => input(l).value)).toEqual(['', '', '']);
     expect(el.innerHTML + JSON.stringify({ ...localStorage, ...sessionStorage })).not.toContain(NEXT);
+  });
+
+  it('xong mà `tiep` là màn vai trò vừa nhận không vào được: về màn theo vai trò', async () => {
+    const { ctrl, submit, draw, targets } = await setup({ tiep: '/nhan-vien', user: TEMP });
+    await submit();
+    ctrl.expectOne(PASSWORD_URL).flush(tokens(2, { roles: ['TICKET_CHECKER'] }));
+    await draw();
+    expect(targets()).toEqual(['/soat-ve']);
   });
 
   it('xong mà không có `tiep` dùng được thì về màn theo vai trò vừa nhận', async () => {

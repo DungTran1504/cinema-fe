@@ -205,7 +205,7 @@ describe('OrdersPage', () => {
       expect([0, 1, 2].map(cells)).toEqual([
         ['MX7K3Q01lúc 19:04', 'Nguyễn Minh Anh0912 345 678', '19:30 Hành Tinh Cuối Cùng', 'F7, F8', 'Online', 'Đã thanh toán', '190.000\u00a0₫'],
         ['MX7K3Q02lúc 19:13', 'Khách tại quầy', '19:30 Hành Tinh Cuối Cùng', 'G9, G10', 'Tại quầy', 'Đã thanh toán', '190.000\u00a0₫'],
-        ['MX7K3Q03lúc 19:06', 'Lê Hoàng Phúc0903 556 120', '20:00 Bóng Đêm Thứ Bảy', 'L4 (đôi)', 'Online', 'Không giữ được ghế (đã hoàn)', '190.000\u00a0₫'],
+        ['MX7K3Q03lúc 19:06', 'Lê Hoàng Phúc0903 556 120', '20:00 Bóng Đêm Thứ Bảy', 'L4\u00a0(đôi)', 'Online', 'Không giữ được ghế (đã hoàn)', '190.000\u00a0₫'],
       ]);
       expect(text($('.cb-table-foot'))).toContain('1–20 trên 1.286');
       expect(text($('caption'))).toBe('Đơn hàng hôm nay');

@@ -99,6 +99,8 @@ export class ShowtimeFormComponent implements OnInit {
     const minutes = (Date.parse(edit.endsAt) - Date.parse(edit.startsAt)) / MINUTE - CLEANUP_MIN;
     return [{ id: edit.movieId, minutes, label: `${edit.movieTitle} · ${minutes} phút` }, ...list];
   });
+  /** Chữ "đã ngừng chiếu" ở cuối tên bị ô chọn cắt mất khi tên phim dài. */
+  protected readonly stopped = computed(() => this.movies().some((m) => m.id === this.movieId() && m.status === 'STOPPED'));
   protected readonly roomChoices = computed(() => roomRows(this.rooms()).map((r) => ({ id: r.id, label: `${r.name} · ${r.sub}` })));
   private readonly movie = computed(() => this.choices().find((m) => m.id === this.movieId()));
   private readonly room = computed(() => this.rooms().find((r) => r.id === this.roomId()));

@@ -89,6 +89,12 @@ describe('LoginPage', () => {
     expect(go).toHaveBeenCalledExactlyOnceWith('/quay?suat=s1', { replaceUrl: true });
   });
 
+  it('tiep là màn vai trò này không vào được thì về màn theo vai trò, không ra trang không có quyền', async () => {
+    const { go, ok } = setup('/nhan-vien');
+    await ok(['CASHIER']);
+    expect(go).toHaveBeenCalledExactlyOnceWith('/quay', { replaceUrl: true });
+  });
+
   it('tiep lạ thì về màn theo vai trò', async () => {
     for (const tiep of ['https://x.y', '//x.y', '/\\x.y', '/\t/x.y', ['/a', '/b'], undefined]) {
       const { go, ok } = setup(tiep);

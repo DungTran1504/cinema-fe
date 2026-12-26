@@ -252,6 +252,8 @@ describe('ShowtimeFormComponent', () => {
       await t.settle();
       expect(t.options('Phim')).toEqual(['Mùa Hè Ở Phố Cũ · 105 phút · T13', 'Bóng Đêm Thứ Bảy · 98 phút · T13', 'Biệt Đội Mèo Mây · 92 phút · T13 · đã ngừng chiếu']);
       expect([t.chosen('Phim'), t.locked()]).toEqual(['Biệt Đội Mèo Mây · 92 phút · T13 · đã ngừng chiếu', [false, false]]);
+      // tên dài thì ô chọn cắt mất chữ cuối: phải nói thêm dưới ô
+      expect(text(t.field('Phim')!.querySelector('.cb-field__hint'))).toBe('Phim này đã ngừng chiếu, suất chỉ bán được ở quầy.');
       await t.click('Lưu nháp');
       const r = t.one('POST', SHOWS);
       expect(r.request.body.movieId).toBe('m4');

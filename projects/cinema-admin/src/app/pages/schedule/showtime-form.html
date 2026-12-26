@@ -1,6 +1,6 @@
 <cb-dialog icon="calendar-clock" [title]="edit() ? 'Sửa suất' : 'Tạo suất chiếu'" [description]="dayText()" [dismissible]="!busy()" [backdropDismiss]="false" (dismiss)="close()">
   <form id="sf-form" class="sf-form" (submit)="$event.preventDefault(); save(false)">
-    <cb-select label="Phim" [error]="choices().length ? undefined : 'Rạp chưa có phim nào đang chiếu hoặc sắp chiếu.'">
+    <cb-select label="Phim" [error]="choices().length ? undefined : 'Rạp chưa có phim nào đang chiếu hoặc sắp chiếu.'" [hint]="stopped() ? 'Phim này đã ngừng chiếu, suất chỉ bán được ở quầy.' : undefined">
       <select #movieBox cbInput data-autofocus [disabled]="!!busy()" (change)="pickMovie(movieBox.value)">
         @if (!movieId()) {
           <option value="" selected>Chọn phim</option>

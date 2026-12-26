@@ -3,7 +3,8 @@ import { Router } from '@angular/router';
 import { toApiError } from '@cinema/api-client';
 import { ButtonComponent, clearBrand, FieldComponent, FieldInputDirective, FieldSuffixDirective, IconDirective, IconName, SwitchComponent } from '@cinema/ui';
 import { SessionStore } from '../../core/session.store';
-import { homeOf, internalPath } from '../../core/staff.guard';
+import { internalPath } from '../../core/staff.guard';
+import { landing } from '../../shell/nav';
 import { LoginArtComponent } from './login-art';
 
 const ROLES: { icon: IconName; role: string; home: string }[] = [
@@ -57,10 +58,9 @@ export class LoginPage {
     this.busy.set(true);
     try {
       await this.session.login(email, password, this.remember());
-      const tiep = internalPath(this.tiep());
       const next = this.session.mustChange()
-        ? this.router.createUrlTree(['/doi-mat-khau'], { queryParams: { tiep } })
-        : (tiep ?? homeOf(this.session.user()?.roles ?? []));
+        ? this.router.createUrlTree(['/doi-mat-khau'], { queryParams: { tiep: internalPath(this.tiep()) } })
+        : landing(this.tiep(), this.session.user()?.roles ?? []);
       await this.router.navigateByUrl(next, { replaceUrl: true });
     } catch (e) {
       this.failed.set(toApiError(e).message);

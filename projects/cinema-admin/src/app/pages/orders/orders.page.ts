@@ -187,7 +187,8 @@ export class OrdersPage {
         phone: phoneText(o.phone ?? ''),
         show: `${formatTime(new Date(o.showtime.startsAt))} ${o.showtime.movieTitle}`,
         note: showNote(o, cinemaId, today),
-        seats: seatsText(o),
+        // Không để "L5" và "(đôi)" rơi xuống hai dòng.
+        seats: seatsText(o).replaceAll(' (', '\u00a0('),
         channel: counter ? 'counter' : 'online',
         badge: orderBadge(o),
         total: o.amount,

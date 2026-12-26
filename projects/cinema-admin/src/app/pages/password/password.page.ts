@@ -3,8 +3,9 @@ import { Router, RouterLink } from '@angular/router';
 import { ApiError, toApiError } from '@cinema/api-client';
 import { ButtonComponent, clearBrand, FieldComponent, FieldInputDirective, FieldSuffixDirective, IconDirective, ToastService } from '@cinema/ui';
 import { SessionStore } from '../../core/session.store';
-import { homeOf, internalPath } from '../../core/staff.guard';
+import { internalPath } from '../../core/staff.guard';
 import { unsure } from '../../shared/unsure';
+import { landing } from '../../shell/nav';
 import { LoginArtComponent } from '../login/login-art';
 
 type Key = 'current' | 'next' | 'again';
@@ -92,7 +93,7 @@ export class PasswordPage {
   }
 
   protected async leave(): Promise<void> {
-    await this.router.navigateByUrl(this.back() ?? homeOf(this.session.user()?.roles ?? []), { replaceUrl: true });
+    await this.router.navigateByUrl(landing(this.tiep(), this.session.user()?.roles ?? []), { replaceUrl: true });
   }
 
   protected async logout(): Promise<void> {

@@ -1,6 +1,6 @@
 import { StaffRole } from '@cinema/api-client';
 import { IconName } from '@cinema/ui';
-import { CHECKERS, hasRole, MANAGERS, OWNERS, SELLERS } from '../core/staff.guard';
+import { CHECKERS, hasRole, homeOf, internalPath, MANAGERS, OWNERS, SELLERS } from '../core/staff.guard';
 
 export interface NavItem {
   path: string;
@@ -24,6 +24,14 @@ export const NAV: NavItem[] = [
   { path: '/nhan-vien', label: 'Nhân viên', icon: 'users', group: 'Quản lý', roles: OWNERS },
   { path: '/cai-dat', label: 'Cài đặt rạp', icon: 'settings', group: 'Quản lý', roles: OWNERS },
 ];
+
+/** Nơi tới sau khi đăng nhập hoặc đổi mật khẩu: `tiep` nếu vai trò này vào được, không thì màn đầu tiên theo vai trò. */
+export function landing(tiep: unknown, roles: StaffRole[]): string {
+  const path = internalPath(tiep);
+  const at = path?.split(/[?#]/)[0] ?? '';
+  const item = NAV.find((it) => at === it.path || at.startsWith(`${it.path}/`));
+  return path && (!item || hasRole(roles, item.roles)) ? path : homeOf(roles);
+}
 
 export function navFor(roles: StaffRole[]): NavItem[] {
   return NAV.filter((it) => hasRole(roles, it.roles));
