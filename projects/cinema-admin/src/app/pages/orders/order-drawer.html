@@ -7,6 +7,12 @@
         <span>{{ n.text }}</span>
       </div>
     }
+    @if (payer(); as text) {
+      <div class="ad-banner od-payer">
+        <svg cbIcon name="info" [size]="20"></svg>
+        <span>{{ text }}</span>
+      </div>
+    }
     @if (view(); as v) {
       @if (staleAt(); as at) {
         <div class="ad-banner od-stale" role="status">

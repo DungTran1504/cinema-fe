@@ -28,7 +28,7 @@ import { loadFailure } from '../../shared/load-failure';
 import { pollWhileVisible } from '../../shared/poll';
 import { printTickets } from '../../shared/print-tickets';
 import { PrintService } from '../../shared/print.service';
-import { isCancelled, isCounter, Notice, orderBadge, orderSteps, phoneText, refundBlock, refundNotice, refundUnsure, sortedSeats } from './orders.model';
+import { isCancelled, isCounter, Notice, orderBadge, orderSteps, payerText, phoneText, refundBlock, refundNotice, refundUnsure, sortedSeats } from './orders.model';
 import { RefundDialogComponent } from './refund-dialog';
 import { RefundTries } from './refund-tries';
 
@@ -153,6 +153,8 @@ export class OrderDrawerComponent {
     const unsure = this.tries.unsure() && !this.asking() && o;
     return this.settled() ?? (unsure ? { tone: 'danger', text: refundUnsure(unsure) } : undefined);
   });
+  /** Mở lại đơn quầy đã hủy: lời dặn lần trước đã hết, phải nói rõ ai trả tiền. */
+  protected readonly payer = computed(() => (this.detail() && !this.notice() ? payerText(this.detail()!) : ''));
   private readonly noticeBox = viewChild<ElementRef<HTMLElement>>('noticeBox');
   /** Bản gần nhất đã xem, để biết đơn vừa đổi trạng thái. */
   private seen?: OrderView;

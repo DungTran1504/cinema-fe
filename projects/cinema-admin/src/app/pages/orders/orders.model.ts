@@ -234,6 +234,14 @@ export interface Notice {
   text: string;
 }
 
+/** Đơn quầy đã hủy: ai là người trả tiền cho khách, để người mở sau không trả lần hai. Server ghi "Tên · lý do". */
+export function payerText({ order, events }: OrderDetail): string {
+  const cancel = events.find((e) => e.status === 'REFUNDED');
+  if (!isCounter(order) || !isCancelled(order) || !cancel) return '';
+  const name = cancel.note?.split(' · ')[0] || 'Nhân viên khác';
+  return `${name} hủy đơn này lúc ${stepTime(new Date(cancel.at), order.createdAt).replace(/^(\d+:\d+):\d+/, '$1')} và là người trả tiền cho khách. Nếu không phải bạn thì đừng trả thêm.`;
+}
+
 /** Lời báo khi đơn vừa chuyển sang đã hủy. `mine`: do chính lần gửi vừa rồi; người khác hủy thì họ đã được dặn trả tiền. */
 export function refundNotice(o: OrderView, mine: boolean): Notice {
   if (isCounter(o))

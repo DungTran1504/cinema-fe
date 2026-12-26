@@ -441,6 +441,37 @@ describe('OrderDrawerComponent', () => {
       expect([t.badges()[0], t.notice(), text(t.$('.cb-drawer')).includes('trả khách')]).toEqual(['Đã hoàn tiền', null, false]);
     });
 
+    it('chưa rõ rồi đóng, mở lại thấy người khác đã hủy: nói rõ ai trả tiền, để không trả hai lần', async () => {
+      const t = await setup();
+      await t.open(CASH);
+      const payer = () => text(t.$('.od-payer'));
+      expect(payer()).toBe('');
+      lost(await t.send());
+      await t.settle();
+      for (let i = 0; i < 2; i++) {
+        lost(t.get());
+        await t.settle();
+      }
+      expect(text(t.$('.cb-dialog'))).toContain(UNSURE);
+      await t.esc();
+      await t.esc();
+      await t.open(refunded(CASH, 'Minh Tú · Khách đổi suất', { at: vnTime('19:14') }));
+      const said = 'Minh Tú hủy đơn này lúc 19:14 và là người trả tiền cho khách. Nếu không phải bạn thì đừng trả thêm.';
+      expect([t.notice(), payer()]).toEqual([null, said]);
+      expect(t.$('.od-payer')!.compareDocumentPosition(t.$('.od-badges')!) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    });
+
+    it('dòng ai trả tiền chỉ có ở đơn quầy đã hủy, và nhường chỗ cho lời dặn vừa hiện', async () => {
+      const t = await setup();
+      await t.open(CASH);
+      (await t.send()).flush(refunded(CASH, NOTE));
+      await t.settle();
+      expect([t.notice()?.[0], t.$('.od-payer')]).toEqual([PAY_CASH, null]);
+      await t.esc();
+      await t.open(refunded(ONLINE, NOTE));
+      expect(t.$('.od-payer')).toBeNull();
+    });
+
     it.each([
       ['quản lý khác', 'Minh Tú · Khách đổi suất', NOW],
       ['cùng tên nhưng lý do khác', 'Lâm Hà · Trùng đơn', NOW],
