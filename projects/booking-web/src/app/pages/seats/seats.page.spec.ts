@@ -750,6 +750,11 @@ describe('SeatsPage', () => {
     it('phim ngừng chiếu: màn đóng bán nhưng vẫn còn lối trả tiếp đơn đang chờ', async () => {
       const { el, nav } = await pendingBoot(detail('s1', { status: 'CLOSED', movie: { ...MOVIE, status: 'STOPPED' } }));
       expect(text(el.querySelector('.cb-state__title'))).toBe('Suất này đã ngừng bán vé online');
+      // Hủy rồi thì không chọn lại được: nói rõ, không mời chọn lại.
+      expect(text(el.querySelector('.cb-dialog__desc'))).toBe(
+        'Ghế F7, F8 đang chờ thanh toán ở đơn MX-7K3Q9P. Suất này đã ngừng bán online, nếu hủy đơn thì bạn không chọn lại ghế được.',
+      );
+      expect([btn(el, 'Hủy đơn và chọn lại ghế'), !!btn(el, 'Hủy đơn')]).toEqual([undefined, true]);
       btn(el, 'Tiếp tục thanh toán').click();
       expect(nav).toHaveBeenCalledWith(['/suat', 's1', 'thanh-toan']);
     });

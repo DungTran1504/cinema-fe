@@ -5,7 +5,7 @@ import { Component } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 import { provideRouter, Router } from '@angular/router';
 import { RouterTestingHarness } from '@angular/router/testing';
-import { RoomView, ShowtimeView, StaffRole } from '@cinema/api-client';
+import { MovieView, RoomView, ShowtimeView, StaffRole } from '@cinema/api-client';
 import { RapStore } from '../../core/rap.store';
 import { AUTH, CINEMAS, CINEMAS_URL, TENANT, TENANT_URL, tokens } from '../../core/session.fixture';
 import { SessionStore } from '../../core/session.store';
@@ -83,17 +83,17 @@ async function setup(cinemas = CINEMAS, roles: StaffRole[] = ['TENANT_OWNER']) {
   };
   /** Các lời gọi đang chờ của một lượt tải: ba ngày, phòng, phim. */
   const pending = () => ctrl.match((r) => r.method === 'GET').filter((r) => !r.cancelled);
-  const answer = (list: TestRequest[], days: Day, rooms: RoomView[] = ROOMS) => {
+  const answer = (list: TestRequest[], days: Day, rooms: RoomView[] = ROOMS, movies: MovieView[] = MOVIES) => {
     for (const r of list) {
       const { url, params } = r.request;
       if (url === SHOWS) r.flush(days[params.get('date')!] ?? []);
-      else r.flush(url === `${BASE}/movies` ? MOVIES : rooms);
+      else r.flush(url === `${BASE}/movies` ? movies : rooms);
     }
   };
-  const serve = async (days: Day = { [DAY]: LIST }, rooms?: RoomView[]) => {
+  const serve = async (days: Day = { [DAY]: LIST }, rooms?: RoomView[], movies?: MovieView[]) => {
     const list = pending();
     expect(list.length).toBeGreaterThan(0);
-    answer(list, days, rooms);
+    answer(list, days, rooms, movies);
     await settle();
   };
   const fails = async (fail: (r: TestRequest) => void = down) => {
@@ -432,6 +432,20 @@ describe('SchedulePage', () => {
       await serve({ [DAY]: [SOLD, ...on(A, B, C)] });
       expect([bar(), notices()]).toEqual([null, [['success', 'Đã mở bán 3 suất. Khách thấy các suất này ngay trên trang bán vé.']]]);
       expect(button('Sao chép từ ngày trước')!.disabled).toBe(false);
+    });
+
+    it('có suất của phim đã ngừng chiếu: báo suất đó chỉ bán ở quầy', async () => {
+      const { goto, click, one, settle, serve, notices } = await setup();
+      await goto();
+      await serve(undefined, undefined, MOVIES.map((m) => (m.id === B.movieId ? { ...m, status: 'STOPPED' as const } : m)));
+      await click('Chọn tất cả suất nháp (3)');
+      await click('Mở bán 3 suất');
+      one(OPEN).flush(['a', 'b', 'c'].map((id) => ({ id, ok: true, code: null })));
+      await settle();
+      await serve({ [DAY]: [SOLD, ...on(A, B, C)] });
+      expect(notices()).toEqual([
+        ['success', 'Đã mở bán 3 suất. Khách thấy các suất này ngay trên trang bán vé, trừ 1 suất của phim đã ngừng chiếu: chỉ bán ở quầy.'],
+      ]);
     });
 
     it('2 suất được, 1 suất chưa đặt giá: hai dải, suất lỗi vẫn chọn', async () => {

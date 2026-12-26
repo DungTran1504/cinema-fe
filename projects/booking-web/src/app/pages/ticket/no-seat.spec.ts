@@ -89,6 +89,24 @@ describe('NoSeatComponent', () => {
     expect(text).not.toContain('Hoàn lúc');
   });
 
+  it('phim đã ngừng chiếu: không mời chọn lại ghế, xem suất khác ở trang chủ', async () => {
+    const { ctrl, settle, link } = setup({});
+    await settle();
+    ctrl.expectOne(SHOWTIME).flush({ ...showtime, status: 'CLOSED', movie: { id: 'm1', status: 'STOPPED' } });
+    await settle();
+    expect(link('Chọn lại ghế suất này')).toBeUndefined();
+    expect(link('Xem suất khác')!.getAttribute('href')).toBe('/?cum=c1&ngay=2026-12-12');
+  });
+
+  it('suất đã đóng bán: không mời chọn lại ghế, vẫn xem suất khác của phim', async () => {
+    const { ctrl, settle, link } = setup({});
+    await settle();
+    ctrl.expectOne(SHOWTIME).flush({ ...showtime, status: 'CLOSED' });
+    await settle();
+    expect(link('Chọn lại ghế suất này')).toBeUndefined();
+    expect(link('Xem suất khác')!.getAttribute('href')).toBe('/phim/m1?ngay=2026-12-12');
+  });
+
   it('suất đã hủy', async () => {
     const { el, ctrl, settle, link } = setup({});
     await settle();

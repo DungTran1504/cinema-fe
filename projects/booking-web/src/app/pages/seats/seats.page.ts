@@ -156,6 +156,8 @@ export class SeatsPage {
     return { kind: 'ready' };
   });
 
+  protected readonly closed = computed(() => this.view().kind === 'closed');
+
   protected readonly rating = computed(() => toRating(this.detail()?.movie.ageRating));
   private readonly fmt = computed(() => {
     const d = this.detail();
@@ -332,7 +334,8 @@ export class SeatsPage {
   }
 
   protected pendingText(p: PendingOrder): string {
-    return `Ghế ${p.labels.join(', ')} đang chờ thanh toán ở đơn ${p.code}. Muốn đổi ghế, bạn hủy đơn này trước.`;
+    const next = this.closed() ? 'Suất này đã ngừng bán online, nếu hủy đơn thì bạn không chọn lại ghế được.' : 'Muốn đổi ghế, bạn hủy đơn này trước.';
+    return `Ghế ${p.labels.join(', ')} đang chờ thanh toán ở đơn ${p.code}. ${next}`;
   }
 
   protected async cancelPending(): Promise<void> {
