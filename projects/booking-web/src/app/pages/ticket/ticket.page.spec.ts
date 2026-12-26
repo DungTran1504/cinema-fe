@@ -1,17 +1,18 @@
 import { provideHttpClient } from '@angular/common/http';
-import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
+import { HttpTestingController, provideHttpClientTesting, TestRequest } from '@angular/common/http/testing';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { provideRouter, Router } from '@angular/router';
 import { OrderView } from '@cinema/api-client';
 import { ToastService } from '@cinema/ui';
 import { provideFakeTenant } from '../../core/tenant.store.fake';
-import { saveLookup } from '../../shared/lookup.store';
+import { lastLookup, saveLookup } from '../../shared/lookup.store';
 import { saveOrder } from '../../shared/order.store';
 import { TicketImage } from './ticket-image';
 import { legacyOrder, paidOrder } from './ticket.fixture';
 import { TicketPage } from './ticket.page';
 
 const URL = '/api/v1/booking/orders/o1';
+const LOOKUP = '/api/v1/booking/tickets/lookup';
 const wait = (ms: number) => new Promise((r) => setTimeout(r, ms));
 
 describe('TicketPage', () => {
@@ -187,13 +188,88 @@ describe('TicketPage', () => {
     expect(el.textContent).not.toMatch(/null|undefined/);
   });
 
-  it('mở vé từ tra cứu: không cần cb-order, không gọi API', async () => {
+  it('mở vé từ tra cứu: không cần cb-order, hiện ngay bản đã lưu', async () => {
     saveLookup(paidOrder());
     const { el, ctrl, settle, cards } = setup(false);
     await settle();
     ctrl.expectNone(URL);
     expect(cards().length).toBe(1);
     expect(el.textContent).toContain('Đặt vé thành công');
+  });
+
+  describe('vé mở từ tra cứu thì tra lại một lần', () => {
+    const start = async (over: Partial<OrderView> = {}) => {
+      saveLookup(paidOrder(over));
+      const t = setup(false);
+      await t.settle();
+      return t;
+    };
+    const cancelled = paidOrder({ status: 'REFUND_PENDING', qr: null });
+
+    it('rạp đã hủy đơn: hết mã QR, hiện màn rạp đã hủy; bản lưu theo bản mới', async () => {
+      const { el, ctrl, settle, cards } = await start();
+      const r = ctrl.expectOne(LOOKUP);
+      expect([r.request.method, r.request.body, r.request.urlWithParams]).toEqual(['POST', { code: 'MX-7K3Q9P', phone: '0912345678' }, LOOKUP]);
+      expect(cards().length).toBe(1);
+      r.flush(cancelled);
+      await settle();
+      expect([el.querySelector('app-no-seat h1')?.textContent, cards().length, lastLookup()?.status]).toEqual(['Rạp đã hủy đơn vé này', 0, 'REFUND_PENDING']);
+      ctrl.expectNone(LOOKUP);
+    });
+
+    it('đơn đang hoàn tiền nay đã hoàn: đổi chữ tại chỗ, không tải lại suất', async () => {
+      const { el, ctrl, settle } = await start({ status: 'REFUND_PENDING', qr: null });
+      expect(el.textContent).not.toContain('Đã hoàn');
+      ctrl.expectOne((r) => r.url.endsWith('/public/showtimes/s1'));
+      ctrl.expectOne(LOOKUP).flush(paidOrder({ status: 'REFUNDED', qr: null, refundedAt: '2026-12-12T12:24:00Z' }));
+      await settle();
+      expect(el.textContent).toContain('Đã hoàn');
+      ctrl.verify();
+    });
+
+    it('đơn vẫn còn: thay bản mới mà giữ chế độ tách vé', async () => {
+      const { ctrl, settle, button, cards, el } = await start();
+      button('Tách thành 2 vé')!.click();
+      await settle();
+      ctrl.expectOne(LOOKUP).flush(paidOrder({ cinemaId: 'c9' }));
+      await settle();
+      expect([cards().length, el.querySelector('.tk-actions a')!.getAttribute('href')]).toEqual([2, '/?cum=c9']);
+      ctrl.verify();
+    });
+
+    it.each<[string, (r: TestRequest) => void]>([
+      ['mất mạng', (r) => r.error(new ProgressEvent('error'))],
+      ['tra cứu quá nhiều', (r) => r.flush({ code: 'RATE_LIMITED', message: 'Bạn tra cứu quá nhiều lần', details: {} }, { status: 429, statusText: 'x' })],
+      ['máy chủ lỗi', (r) => r.flush('', { status: 502, statusText: 'x' })],
+      ['không tìm thấy', (r) => r.flush({ code: 'NOT_FOUND', message: 'x', details: {} }, { status: 404, statusText: 'x' })],
+    ])('%s: giữ bản đã lưu, không báo lỗi, không gọi lại', async (_name, reply) => {
+      const { ctrl, settle, cards, toast, el } = await start();
+      reply(ctrl.expectOne(LOOKUP));
+      await settle();
+      expect([cards().length, toast.toasts(), el.querySelector('[role="alert"]'), lastLookup()?.status]).toEqual([1, [], null, 'PAID']);
+      ctrl.verify();
+    });
+
+    it('về muộn khi khách đã tra cứu đơn khác thì bỏ', async () => {
+      const { ctrl, settle } = await start();
+      saveLookup(paidOrder({ id: 'o2' }));
+      ctrl.expectOne(LOOKUP).flush(cancelled);
+      await settle();
+      expect(lastLookup()?.id).toBe('o2');
+    });
+
+    it('bản lưu không có số điện thoại thì thôi', async () => {
+      const { ctrl, cards } = await start({ phone: undefined });
+      expect(cards().length).toBe(1);
+      ctrl.expectNone(LOOKUP);
+    });
+
+    it('trình duyệt đã đặt vé thì hỏi đơn bằng chìa đã lưu, không tra cứu', async () => {
+      saveLookup(paidOrder());
+      const { ctrl, open } = setup();
+      await open();
+      ctrl.verify();
+    });
   });
 
   it('tra cứu đơn khác thì không mở được', async () => {

@@ -47,8 +47,10 @@ export class NoSeatComponent {
   protected readonly otherParams = computed(() => (this.movieId() ? { ngay: this.day() } : { cum: this.order().cinemaId, ngay: this.day() }));
 
   constructor() {
+    // Bản đơn mới của cùng suất thì không tải lại suất.
+    const showtimeId = computed(() => this.order().showtime.id);
     effect(() => {
-      const id = this.order().showtime.id;
+      const id = showtimeId();
       untracked(() => void this.loadShowtime(id));
     });
   }

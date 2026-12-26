@@ -162,7 +162,7 @@ export class SeatSelection {
     return this.drop();
   }
 
-  /** Suất đóng bán: tab khác có thể vừa tạo đơn từ lượt giữ này nên hỏi lại, chắc còn ACTIVE mới nhả. Lỗi thì để server tự nhả khi hết hạn. */
+  /** Suất đóng bán hoặc rạp tắt bán online: tab khác có thể vừa tạo đơn từ lượt giữ này nên hỏi lại, chắc còn ACTIVE mới nhả. Lỗi thì để server tự nhả khi hết hạn. */
   releaseIfActive(): Promise<void> {
     const s = this.session;
     const h = s?.hold;

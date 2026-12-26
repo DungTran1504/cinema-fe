@@ -318,7 +318,7 @@ export class CheckoutPage {
 
   private lose(id: string): null {
     clearHold(id);
-    this.expired.set(true);
+    this.onExpire();
     return null;
   }
 
@@ -338,8 +338,6 @@ export class CheckoutPage {
     }
     if (e.code === 'SALES_CLOSED') {
       this.salesClosed.set(true);
-      // Server chỉ báo mã này khi không còn đơn chờ trả.
-      this.locked.set(false);
       void this.refreshDetail();
       return;
     }

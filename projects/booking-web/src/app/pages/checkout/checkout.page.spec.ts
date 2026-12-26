@@ -636,6 +636,18 @@ describe('CheckoutPage', () => {
       expect([title(el), el.querySelector('.cb-dialog'), el.querySelector('.cb-timer')]).toEqual([CLOSED, null, null]);
     });
 
+    it('đơn chờ trả vừa hết hạn trên server, bấm Thanh toán bị HOLD_EXPIRED: đóng bán, không mời chọn lại ghế', async () => {
+      const { el, boot, ctrl, settle, f, payBtn } = setup();
+      await boot(hold({ status: 'CONVERTED', orderId: 'o1' }), snap(), STOPPED);
+      getOrder(ctrl).flush(order());
+      await settle();
+      f.detectChanges();
+      payBtn().click();
+      ctrl.expectOne((r) => r.method === 'POST' && r.url === `${B}/orders`).flush({ code: 'HOLD_EXPIRED', message: 'x', details: {} }, { status: 410, statusText: 'Gone' });
+      await settle();
+      expect([title(el), el.querySelector('.cb-dialog'), el.querySelector('.cb-timer'), releases(ctrl)]).toEqual([CLOSED, null, null, []]);
+    });
+
     it('đơn đã hủy ở tab khác rồi bấm Thanh toán: SALES_CLOSED nghĩa là hết đơn chờ, thôi đếm giờ', async () => {
       const { el, boot, ctrl, settle, f, payBtn } = setup();
       await boot(hold({ status: 'CONVERTED', orderId: 'o1' }), snap(), STOPPED);

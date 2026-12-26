@@ -514,6 +514,49 @@ describe('SeatsPage', () => {
       t.ctrl.verify();
     });
 
+    describe('rạp tắt bán online lúc đang giữ ghế', () => {
+      const paused = async () => {
+        const t = await holding();
+        t.seatEl('a2').click();
+        await t.settle();
+        t.ctrl.expectOne(`${B}/holds/h1/seats`).flush({ code: 'ONLINE_SALES_PAUSED', message: 'x', details: {} }, { status: 409, statusText: 'x' });
+        await t.settle();
+        expect(t.nav).toHaveBeenCalledWith(['/rap-tam-ngung'], { skipLocationChange: true });
+        // sang trang tạm ngưng thì màn này không còn
+        t.f.destroy();
+        return t;
+      };
+
+      it('nhả ghế cho quầy bán', async () => {
+        const { ctrl, settle, messages } = await paused();
+        getHold(ctrl).flush(held());
+        await settle();
+        const [rel, ...more] = releases(ctrl);
+        expect([rel.request.url, rel.request.headers.get('X-Hold-Token'), more.length]).toEqual([`${B}/holds/h1`, 't1', 0]);
+        rel.flush(null);
+        await settle();
+        expect([loadHold('s1'), messages()]).toEqual([null, []]);
+        ctrl.verify();
+      });
+
+      it('tab khác vừa tạo đơn chờ trả từ lượt giữ này: không nhả, còn lối trả tiếp', async () => {
+        const { ctrl, settle } = await paused();
+        getHold(ctrl).flush(held({ status: 'CONVERTED', orderId: 'o1' }));
+        await settle();
+        ctrl.expectOne(`${B}/orders/o1`).flush(pendingOrder);
+        await settle();
+        expect([releases(ctrl), loadHold('s1')?.holdId]).toEqual([[], 'h1']);
+        ctrl.verify();
+      });
+
+      it('không hỏi lại được: không chắc nên không nhả', async () => {
+        const { ctrl, settle, messages } = await paused();
+        getHold(ctrl).error(new ProgressEvent('error'), { status: 0 });
+        await settle();
+        expect([releases(ctrl), loadHold('s1')?.holdId, messages()]).toEqual([[], 'h1', []]);
+      });
+    });
+
     it('mở lại màn thì suất đã đóng bán: nhả lượt giữ đã lưu', async () => {
       const { el, ctrl, settle } = await reopened(detail('s1', { status: 'CLOSED' }));
       expect(title(el)).toBe(CLOSED);

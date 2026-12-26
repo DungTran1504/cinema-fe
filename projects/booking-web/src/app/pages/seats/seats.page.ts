@@ -260,10 +260,11 @@ export class SeatsPage {
       const d = this.detail();
       if (d) untracked(() => this.dayL.run(() => this.fetchDay(d)));
     });
-    // Server báo rạp vừa tắt bán online: ghi vào bản rạp đã tải rồi sang trang tạm ngưng.
+    // Server báo rạp vừa tắt bán online: nhả ghế cho quầy bán, ghi vào bản rạp đã tải rồi sang trang tạm ngưng.
     effect(() => {
       if (!this.selection.paused()) return;
       untracked(() => {
+        void this.selection.releaseIfActive();
         this.tenantStore.pauseOnlineSales();
         void this.tenantStore.showPaused();
       });
