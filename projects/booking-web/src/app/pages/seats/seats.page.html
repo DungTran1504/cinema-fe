@@ -73,7 +73,7 @@
       </div>
       <div class="dirB-fade" aria-hidden="true"></div>
       <div class="seats-hero__in">
-        <a class="seats-back" [routerLink]="backLink()" [queryParams]="backParams()" aria-label="Quay lại chọn suất">
+        <a class="seats-back" [routerLink]="back().link" [queryParams]="back().params" aria-label="Quay lại chọn suất">
           <svg cbIcon name="chevron-left" [size]="22"></svg>
         </a>
         @if (detail(); as d) {
@@ -146,10 +146,11 @@
   <button cbButton cbActions variant="primary" (click)="selection.reset()">Chọn lại</button>
 </cb-dialog>
 
-@if (selection.pendingOrder(); as po) {
+<!-- Chờ biết suất còn bán không: chữ trong hộp tùy vào đó. -->
+@if (pendingShown(); as po) {
   <cb-dialog [open]="true" tone="warning" [dismissible]="false" title="Bạn đang có đơn chờ thanh toán" [description]="pendingText(po)">
     <button cbButton cbActions variant="primary" (click)="next()">Tiếp tục thanh toán</button>
-    <button cbButton cbActions variant="secondary" [loading]="selection.cancelling()" (click)="cancelPending()">Hủy đơn và chọn lại ghế</button>
+    <button cbButton cbActions variant="secondary" [loading]="selection.cancelling()" (click)="cancelPending()">{{ closed() ? 'Hủy đơn' : 'Hủy đơn và chọn lại ghế' }}</button>
   </cb-dialog>
 }
 
@@ -195,7 +196,7 @@
     @switch (view().kind) {
       @case ('closed') {
         <cb-empty-state icon="lock" title="Suất này đã ngừng bán vé online" [description]="closedDesc()">
-          <a cbButton cbActions variant="primary" size="lg" [routerLink]="backLink()" [queryParams]="backParams()">Xem suất khác</a>
+          <a cbButton cbActions variant="primary" size="lg" [routerLink]="back().link" [queryParams]="back().params">Xem suất khác</a>
         </cb-empty-state>
       }
       @case ('soldout') {

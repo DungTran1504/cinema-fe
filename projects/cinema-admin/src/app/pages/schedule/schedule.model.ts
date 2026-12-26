@@ -125,20 +125,28 @@ export function openReason(code: string | null): string {
 }
 
 /** `unsure`: mất phản hồi, nên suất còn nháp có thể sắp mở xong chứ chưa chắc là lỗi. */
-export function openNotices(sent: ShowtimeView[], results: OpenResult[], unsure = false): Notice[] {
+export function openNotices(sent: ShowtimeView[], results: OpenResult[], movies: MovieView[], unsure = false): Notice[] {
   const byId = new Map(results.map((r) => [r.id, r]));
   const failed = sent.filter((s) => !byId.get(s.id)?.ok);
   const opened = sent.length - failed.length;
   const notices: Notice[] = [];
-  if (opened) notices.push({ tone: 'success', text: `Đã mở bán ${opened} suất. Khách thấy các suất này ngay trên trang bán vé.` });
+  if (opened) {
+    const stopped = new Set(movies.filter((m) => m.status === 'STOPPED').map((m) => m.id));
+    const hidden = sent.filter((s) => byId.get(s.id)?.ok && stopped.has(s.movieId)).length;
+    const seen =
+      hidden === opened
+        ? 'Phim đã ngừng chiếu nên chỉ bán ở quầy, khách không thấy trên trang bán vé.'
+        : `Khách thấy các suất này ngay trên trang bán vé${hidden ? `, trừ ${hidden} suất của phim đã ngừng chiếu: chỉ bán ở quầy` : ''}.`;
+    notices.push({ tone: 'success', text: `Đã mở bán ${opened} suất. ${seen}` });
+  }
   if (!failed.length) return notices;
   if (unsure) return [...notices, { tone: 'warning', lead: 'Chưa rõ đã mở bán xong chưa.', text: 'Suất nào còn Nháp bên dưới thì bạn mở bán lại nhé.' }];
   const text = failed.map((s) => `${showTime(s)} ${s.movieTitle} (${openReason(byId.get(s.id)?.code ?? null)})`).join(', ');
   return [...notices, { tone: 'danger', lead: `Chưa mở bán được ${failed.length} suất:`, text }];
 }
 
-export function savedNotice({ show, opened, openError }: ShowtimeSaved): Notice {
-  if (opened) return openNotices([show], [{ id: show.id, ok: true, code: null }])[0];
+export function savedNotice({ show, opened, openError }: ShowtimeSaved, movies: MovieView[]): Notice {
+  if (opened) return openNotices([show], [{ id: show.id, ok: true, code: null }], movies)[0];
   if (openError) return { tone: 'warning', lead: 'Đã lưu nháp nhưng chưa mở bán được:', text: openError };
   return { tone: 'success', text: `Đã lưu nháp suất ${showTime(show)} ${show.movieTitle} ở ${show.roomName}.` };
 }

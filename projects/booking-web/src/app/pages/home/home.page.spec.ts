@@ -70,9 +70,9 @@ function setup(inputs: { cum?: string; ngay?: string } = {}, tenant: Provider = 
   };
   const showtimesReq = (date?: string): TestRequest =>
     ctrl.expectOne((r) => r.url === `${CORE}/showtimes` && (!date || r.params.get('date') === date), `showtimes ${date ?? ''}`);
-  const boot = async () => {
+  const boot = async (cinemas = CINEMAS) => {
     await settle();
-    ctrl.expectOne(`${CORE}/cinemas`).flush(CINEMAS);
+    ctrl.expectOne(`${CORE}/cinemas`).flush(cinemas);
     ctrl.expectOne(`${CORE}/movies`).flush(MOVIES);
     await settle();
   };
@@ -187,6 +187,19 @@ describe('HomePage', () => {
     showtimesReq('2026-12-12');
     await settle();
     expect(store.state()).toBe('ready');
+  });
+
+  it('rạp chưa có cụm nào mở bán: không có ô chọn cụm, trạng thái trống có nghĩa; Sắp chiếu vẫn xem được', async () => {
+    const { f, el, ctrl, boot } = setup({ cum: 'c1' });
+    await boot([]);
+    expect([el.querySelector('[aria-busy="true"]'), el.querySelector('select')]).toEqual([null, null]);
+    expect(el.querySelector('.cb-state__title')!.textContent).toBe('Rạp chưa mở bán suất nào');
+    expect(el.querySelector('.cb-state__desc')!.textContent).toBe('Lịch chiếu sẽ hiện ở đây khi rạp mở bán. Bạn quay lại sau nhé.');
+    expect(el.querySelector('.cb-state__actions')).toBeNull();
+    ctrl.verify();
+    el.querySelectorAll<HTMLButtonElement>('.cb-tab')[1].click();
+    await f.whenStable();
+    expect(el.querySelectorAll('.cb-movie')).toHaveLength(1);
   });
 
   it('cum lạ dùng cụm đầu; cum hợp lệ thì dùng đúng cụm', async () => {

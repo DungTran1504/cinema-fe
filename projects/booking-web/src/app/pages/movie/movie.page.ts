@@ -116,6 +116,8 @@ export class MoviePage {
     return m ? movieFacts(m, this.formats()) : [];
   });
 
+  /** API chỉ trả cụm đã từng mở bán. */
+  protected readonly unopened = computed(() => value(this.cinemasL.state())?.length === 0);
   protected readonly clusters = computed(() => {
     const s = value(this.scheduleL.state());
     return s ? buildClusters(value(this.cinemasL.state()) ?? [], s.byCinema, s.avail, Date.now()) : [];

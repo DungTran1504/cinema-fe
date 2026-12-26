@@ -38,7 +38,7 @@
         }
       </dl>
       <div class="ns-actions">
-        @if (!cancelled()) {
+        @if (!closed()) {
           <a cbButton variant="primary" size="lg" [block]="true" [routerLink]="['/suat', order().showtime.id, 'chon-ghe']" (click)="again()">Chọn lại ghế suất này</a>
         }
         <a cbButton variant="secondary" size="lg" [block]="true" [routerLink]="otherLink()" [queryParams]="otherParams()">Xem suất khác</a>

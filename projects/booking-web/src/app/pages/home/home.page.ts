@@ -98,6 +98,8 @@ export class HomePage {
   protected readonly altFull = computed(() => formatDayLabel(this.altDay(), this.todaySvc.today()).full);
 
   protected readonly cinemas = computed(() => value(this.cinemasL.state()) ?? []);
+  /** API chỉ trả cụm đã từng mở bán. */
+  protected readonly unopened = computed(() => value(this.cinemasL.state())?.length === 0);
   protected readonly cinemaId = computed(() => {
     const list = this.cinemas();
     return (list.find((c) => c.id === this.pickedCum()) ?? list[0])?.id ?? null;
@@ -154,7 +156,7 @@ export class HomePage {
       const date = this.dayKey();
       this.reload();
       if (this.cinemasL.state().status !== 'ready') return;
-      // Rạp chưa có cụm nào ⇒ coi như ngày không có suất.
+      // Rạp chưa có cụm nào mở bán ⇒ lịch rỗng.
       untracked(() => this.scheduleL.run(() => (id ? this.fetchSchedule(id, date) : Promise.resolve({ showtimes: [], avail: new Map() }))));
     });
   }

@@ -14,15 +14,17 @@
         <a class="fl-link home-lookup" routerLink="/tra-cuu"><svg cbIcon name="ticket" [size]="18"></svg>Tra cứu vé</a>
       </header>
       <div class="home-filters">
-        <div class="home-cinema">
-          <cb-select label="Cụm rạp" size="lg">
-            <select #sel cbInput [disabled]="!cinemas().length" (change)="pickCinema(sel.value)">
-              @for (c of cinemas(); track c.id) {
-                <option [value]="c.id" [selected]="c.id === cinemaId()">{{ c.name }}</option>
-              }
-            </select>
-          </cb-select>
-        </div>
+        @if (!unopened()) {
+          <div class="home-cinema">
+            <cb-select label="Cụm rạp" size="lg">
+              <select #sel cbInput [disabled]="!cinemas().length" (change)="pickCinema(sel.value)">
+                @for (c of cinemas(); track c.id) {
+                  <option [value]="c.id" [selected]="c.id === cinemaId()">{{ c.name }}</option>
+                }
+              </select>
+            </cb-select>
+          </div>
+        }
         <div class="home-dates">
           <cb-date-strip [dates]="dates()" [value]="day()" (valueChange)="pickDay($event)" label="Chọn ngày chiếu" />
         </div>
@@ -70,6 +72,10 @@
                 }
               </cb-movie-card>
             }
+          </div>
+        } @else if (tab() === 'now' && unopened()) {
+          <div class="fl-card home-state">
+            <cb-empty-state icon="calendar-clock" title="Rạp chưa mở bán suất nào" description="Lịch chiếu sẽ hiện ở đây khi rạp mở bán. Bạn quay lại sau nhé." />
           </div>
         } @else if (tab() === 'now') {
           <div class="fl-card home-state">

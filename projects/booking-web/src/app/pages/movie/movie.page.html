@@ -128,10 +128,14 @@
                   </div>
                 } @empty {
                   <div class="fl-card movie-state">
-                    <cb-empty-state icon="calendar-clock" [title]="'Chưa có suất chiếu cho ' + dayFull()"
-                      description="Rạp chưa mở bán lịch chiếu ngày này. Bạn xem ngày khác nhé — lịch thường có trước 3 ngày.">
-                      <button cbButton cbActions variant="secondary" icon="calendar" (click)="pickDay(altDay())">Xem {{ altFull() }}</button>
-                    </cb-empty-state>
+                    @if (unopened()) {
+                      <cb-empty-state icon="calendar-clock" title="Rạp chưa mở bán suất nào" description="Lịch chiếu sẽ hiện ở đây khi rạp mở bán. Bạn quay lại sau nhé." />
+                    } @else {
+                      <cb-empty-state icon="calendar-clock" [title]="'Chưa có suất chiếu cho ' + dayFull()"
+                        description="Rạp chưa mở bán lịch chiếu ngày này. Bạn xem ngày khác nhé — lịch thường có trước 3 ngày.">
+                        <button cbButton cbActions variant="secondary" icon="calendar" (click)="pickDay(altDay())">Xem {{ altFull() }}</button>
+                      </cb-empty-state>
+                    }
                   </div>
                 }
               }

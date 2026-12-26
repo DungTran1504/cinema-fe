@@ -30,7 +30,7 @@ import { firstValueFrom } from 'rxjs';
 import { TenantStore } from '../../core/tenant.store';
 import { OfflineStateComponent } from '../../shared/offline-state';
 import { mediaSignal } from '../../shared/media';
-import { availabilityMap, groupShowtimes } from '../../shared/showtimes';
+import { availabilityMap, groupShowtimes, otherShowtimes } from '../../shared/showtimes';
 import { specialText } from '../../shared/special-state';
 import { loadHold } from './hold.store';
 import { maxSeatsText, PendingOrder, SeatSelection } from './seat-selection';
@@ -150,10 +150,14 @@ export class SeatsPage {
       return { kind: 'error', offline: err.error.code === 'NETWORK' };
     }
     if (states.some((s) => s.status === 'loading')) return { kind: 'loading' };
-    if (this.snap()?.salesStatus !== 'ON_SALE' || this.selection.salesClosed()) return { kind: 'closed' };
+    // Phim ngừng chiếu: chỉ suất báo CLOSED, sơ đồ vẫn ON_SALE vì quầy còn bán.
+    if (this.detail()?.status === 'CLOSED' || this.snap()?.salesStatus !== 'ON_SALE' || this.selection.salesClosed()) return { kind: 'closed' };
     if (this.soldOut()) return { kind: 'soldout' };
     return { kind: 'ready' };
   });
+
+  protected readonly closed = computed(() => this.view().kind === 'closed');
+  protected readonly pendingShown = computed(() => (this.view().kind === 'loading' ? undefined : this.selection.pendingOrder()));
 
   protected readonly rating = computed(() => toRating(this.detail()?.movie.ageRating));
   private readonly fmt = computed(() => {
@@ -195,12 +199,8 @@ export class SeatsPage {
       : '';
   });
 
-  /** Về màn phim (giữ lượt giữ ghế); chưa biết phim thì về trang chủ rạp. */
-  protected readonly backLink = computed(() => {
-    const d = this.detail();
-    return d ? ['/phim', d.movie.id] : ['/'];
-  });
-  protected readonly backParams = computed(() => (this.detail() ? { ngay: this.dayKey() } : {}));
+  /** Về nơi chọn suất, vẫn giữ lượt giữ ghế. */
+  protected readonly back = computed(() => otherShowtimes(this.detail()));
   protected readonly homeParams = computed(() => {
     const d = this.detail();
     return d ? { cum: d.cinemaId, ngay: this.dayKey() } : {};
@@ -215,7 +215,13 @@ export class SeatsPage {
       g.times.map((t) => ({ ...t, id: t.id!, href: t.href!, format: g.label })),
     );
     if (!times.some((t) => t.id === d.id))
-      times.push({ id: d.id, time: formatTime(new Date(d.startsAt)), href: `/suat/${d.id}/chon-ghe`, format: formatLabel(d.format, d.language) });
+      times.push({
+        id: d.id,
+        time: formatTime(new Date(d.startsAt)),
+        href: `/suat/${d.id}/chon-ghe`,
+        format: formatLabel(d.format, d.language),
+        status: d.status === 'CLOSED' ? 'closed' : undefined,
+      });
     const seats = Object.values(this.state());
     return times
       .map((t) =>
@@ -261,6 +267,10 @@ export class SeatsPage {
         this.tenantStore.pauseOnlineSales();
         void this.tenantStore.showPaused();
       });
+    });
+    // Đang chọn ghế thì bị đóng bán: hỏi lại suất, phim vừa ngừng chiếu thì link phải đổi.
+    effect(() => {
+      if (this.selection.salesClosed()) untracked(() => this.refreshDetail());
     });
     // Ghế 409: realtime đã báo không còn trống thì thôi giữ trong taken, lần về AVAILABLE sau hiện đúng.
     effect(() => {
@@ -325,12 +335,13 @@ export class SeatsPage {
   }
 
   protected pendingText(p: PendingOrder): string {
-    return `Ghế ${p.labels.join(', ')} đang chờ thanh toán ở đơn ${p.code}. Muốn đổi ghế, bạn hủy đơn này trước.`;
+    const next = this.closed() ? 'Suất này đã ngừng bán online, nếu hủy đơn thì bạn không chọn lại ghế được.' : 'Muốn đổi ghế, bạn hủy đơn này trước.';
+    return `Ghế ${p.labels.join(', ')} đang chờ thanh toán ở đơn ${p.code}. ${next}`;
   }
 
   protected async cancelPending(): Promise<void> {
     const orderId = this.selection.pendingOrder()?.orderId;
-    if ((await this.selection.cancelPending()) === 'paid' && orderId) void this.router.navigate(['/don', orderId, 'xac-nhan']);
+    if ((await this.selection.cancelPending(!this.closed())) === 'paid' && orderId) void this.router.navigate(['/don', orderId, 'xac-nhan']);
   }
 
   protected next(): void {
@@ -344,6 +355,17 @@ export class SeatsPage {
   protected retry(): void {
     void this.tenantStore.ensure(); // lần đầu lỗi thì tải lại rạp
     this.reload.update((n) => n + 1);
+  }
+
+  /** Lỗi thì giữ bản đang có. */
+  private async refreshDetail(): Promise<void> {
+    const id = this.id();
+    try {
+      const d = await firstValueFrom(this.catalog.showtime(id));
+      if (id === this.id()) this.detail.set(d);
+    } catch {
+      // vẫn là màn đóng bán
+    }
   }
 
   private async fetchDay(d: ShowtimeDetail): Promise<Day> {

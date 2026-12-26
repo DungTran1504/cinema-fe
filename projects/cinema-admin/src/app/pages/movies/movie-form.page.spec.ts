@@ -511,37 +511,205 @@ describe('MovieFormPage', () => {
   });
 
   describe('ngừng chiếu', () => {
-    const ASK = 'Phim còn 14 suất đang bán. Ngừng chiếu thì khách không thấy phim trên trang bán vé nữa; vé đã bán vẫn dùng được.';
+    const PUT = `${LIST}/m5`;
+    const ask = (n: number) =>
+      `Phim còn ${n} suất đang bán. Ngừng chiếu thì khách không thấy phim và không mua online được nữa; quầy vẫn bán được, vé đã bán vẫn dùng bình thường.`;
+    const dialog = ($: (sel: string) => HTMLElement | null) => text($('.cb-dialog__desc'));
+
+    /** Mở form khi còn `known` suất đang bán, đổi sang Ngừng chiếu rồi bấm lưu; chưa trả lời lần hỏi lại số suất. */
+    async function stopping(known: number, movies = [OTHER, RACE]) {
+      const t = await setup();
+      await t.edit(movies, [stats('m5', 9, known)]);
+      await t.type('Trạng thái', 'STOPPED');
+      await t.save();
+      return t;
+    }
 
     it('còn suất đang bán thì hỏi: Để sau không gửi, Vẫn ngừng chiếu thì gửi', async () => {
-      const { edit, type, save, click, one, ctrl, $, button } = await setup();
-      await edit(undefined, [stats('m5', 9, 14)]);
-      await type('Trạng thái', 'STOPPED');
-      await save();
+      const { save, click, one, reply, ctrl, $, button } = await stopping(14);
+      await reply(one('GET', STATS), [stats('m5', 9, 14)]);
       ctrl.verify();
-      expect([text($('.cb-dialog__desc')), text(document.activeElement)]).toEqual([ASK, 'Để sau']);
+      expect([dialog($), text(document.activeElement)]).toEqual([ask(14), 'Để sau']);
       await click('Để sau');
       ctrl.verify();
       expect([$('.cb-dialog'), document.activeElement === button('Lưu thay đổi')]).toEqual([null, true]);
       await save();
+      await reply(one('GET', STATS), [stats('m5', 9, 14)]);
       await click('Vẫn ngừng chiếu');
-      expect([one('PUT', `${LIST}/m5`).request.body.status, $('.cb-dialog')]).toEqual(['STOPPED', null]);
+      expect([one('PUT', PUT).request.body.status, $('.cb-dialog')]).toEqual(['STOPPED', null]);
+    });
+
+    it('người khác vừa mở bán sau khi mở form: hỏi theo số mới', async () => {
+      const { one, reply, ctrl, $ } = await stopping(0);
+      await reply(one('GET', STATS), [stats('m2', 7, 7), stats('m5', 10, 1)]);
+      expect(dialog($)).toBe(ask(1));
+      ctrl.verify();
     });
 
     it.each([
-      ['hết suất đang bán', RACE, [stats('m5', 3, 0)]],
-      ['phim đã ngừng chiếu từ trước', { ...RACE, status: 'STOPPED' as const }, [stats('m5', 3, 14)]],
-      ['không biết số suất', RACE, null],
-    ])('%s thì không hỏi', async (_, m, counts) => {
+      ['số mới là 0', [stats('m5', 9, 0)]],
+      ['phim không còn dòng nào', []],
+    ])('%s thì lưu luôn, không hỏi theo số cũ', async (_, fresh) => {
+      const { one, reply, $ } = await stopping(14);
+      await reply(one('GET', STATS), fresh);
+      expect([one('PUT', PUT).request.body.status, $('.cb-dialog')]).toEqual(['STOPPED', null]);
+    });
+
+    it('đang hỏi lại số suất: nút Lưu báo đang gửi, bấm hay Enter nữa cũng không gửi thêm', async () => {
+      const { one, reply, ctrl, $, button, control, settle } = await stopping(14);
+      const r = one('GET', STATS);
+      expect([button('Lưu thay đổi').disabled, button('Lưu thay đổi').getAttribute('aria-busy'), control('Tên phim').readOnly, $('.cb-dialog')]).toEqual([true, 'true', true, null]);
+      button('Lưu thay đổi').click();
+      $('#pf-form')!.dispatchEvent(new Event('submit', { cancelable: true }));
+      await settle();
+      ctrl.verify();
+      await reply(r, [stats('m5', 9, 14)]);
+      expect([dialog($), button('Lưu thay đổi').disabled]).toEqual([ask(14), false]);
+    });
+
+    it('trình duyệt bỏ focus khỏi nút Lưu lúc bị khóa: đóng hộp thì focus về nút Lưu', async () => {
+      const { one, reply, click, button, control } = await stopping(14);
+      // jsdom giữ focus ở nút bị khóa và không cho blur() nút đó.
+      control('Tên phim').focus();
+      control('Tên phim').blur();
+      expect(document.activeElement).toBe(document.body);
+      await reply(one('GET', STATS), [stats('m5', 9, 14)]);
+      await click('Để sau');
+      expect(document.activeElement).toBe(button('Lưu thay đổi'));
+    });
+
+    it('hỏi lại bị lỗi: theo số lúc mở form', async () => {
+      const { one, after, $ } = await stopping(14);
+      await after(lost, one('GET', STATS));
+      expect(dialog($)).toBe(ask(14));
+    });
+
+    it('hỏi lại quá 4 giây thì thôi chờ, theo số lúc mở form; phản hồi muộn không đổi gì', async () => {
+      vi.useFakeTimers({ toFake: ['Date', 'setTimeout', 'clearTimeout', 'setInterval', 'clearInterval'], shouldAdvanceTime: true });
+      try {
+        const { one, settle, $ } = await stopping(14);
+        const r = one('GET', STATS);
+        await vi.advanceTimersByTimeAsync(3500);
+        await settle();
+        expect($('.cb-dialog')).toBeNull();
+        await vi.advanceTimersByTimeAsync(600);
+        await settle();
+        expect([dialog($), r.cancelled]).toEqual([ask(14), true]);
+      } finally {
+        vi.useRealTimers();
+      }
+    });
+
+    it('chưa từng biết số suất mà hỏi lại cũng lỗi thì vẫn lưu được', async () => {
       const { go, one, reply, after, type, save, $ } = await setup();
       await go('/phim/m5');
-      const r = one('GET', STATS);
-      if (counts) await reply(r, counts);
-      else await after(lost, r);
-      await reply(one('GET', LIST), [m]);
+      await after(lost, one('GET', STATS));
+      await reply(one('GET', LIST), [RACE]);
       await type('Trạng thái', 'STOPPED');
       await save();
-      expect([one('PUT', `${LIST}/m5`).request.body.status, $('.cb-dialog')]).toEqual(['STOPPED', null]);
+      await after(lost, one('GET', STATS));
+      expect([one('PUT', PUT).request.body.status, $('.cb-dialog')]).toEqual(['STOPPED', null]);
+    });
+
+    it('số suất lúc mở form về muộn hơn lần hỏi lại thì bỏ', async () => {
+      const { go, one, reply, type, save, $ } = await setup();
+      await go('/phim/m5');
+      const first = one('GET', STATS);
+      await reply(one('GET', LIST), [RACE]);
+      await type('Trạng thái', 'STOPPED');
+      await save();
+      await reply(one('GET', STATS), [stats('m5', 9, 2)]);
+      if (!first.cancelled) await reply(first, []);
+      expect(dialog($)).toBe(ask(2));
+    });
+
+    it('rời trang lúc đang hỏi lại thì không lưu, không hiện hộp', async () => {
+      const { one, reply, go, unsaved, settle, router, ctrl, $, toasts } = await stopping(14);
+      const r = one('GET', STATS);
+      await go('/phim');
+      unsaved.answer(true);
+      await settle();
+      if (!r.cancelled) await reply(r, []);
+      ctrl.verify();
+      expect([router.url, $('.cb-dialog'), toasts()]).toEqual(['/phim', null, []]);
+    });
+
+    it.each([[0], [14]])('đang chọn rời hay ở lại thì số suất (%i) về: không lưu, không chồng hộp; ở lại thì bấm lưu lại', async (n) => {
+      const { one, reply, click, unsaved, settle, ctrl, $, button, save, control } = await stopping(14);
+      const r = one('GET', STATS);
+      await click('Hủy');
+      expect(unsaved.asking()).toBe(true);
+      await reply(r, [stats('m5', 9, n)]);
+      ctrl.verify();
+      expect($('.cb-dialog')).toBeNull();
+      unsaved.answer(false);
+      await settle();
+      expect([button('Lưu thay đổi').disabled, control('Trạng thái').value]).toEqual([false, 'STOPPED']);
+      await save();
+      one('GET', STATS);
+    });
+
+    it.each([
+      ['không đổi trạng thái', RACE, 'COMING_SOON'],
+      ['đổi sang Đang chiếu', RACE, 'NOW_SHOWING'],
+      ['phim đã ngừng chiếu từ trước', { ...RACE, status: 'STOPPED' as const }, 'STOPPED'],
+      ['phim ngừng chiếu mở lại', { ...RACE, status: 'STOPPED' as const }, 'NOW_SHOWING'],
+    ])('%s thì lưu luôn, không hỏi thêm số suất', async (_, m, to) => {
+      const { edit, type, save, one, ctrl, $ } = await setup();
+      await edit([m], [stats('m5', 3, 14)]);
+      await type('Đạo diễn', 'An');
+      await type('Trạng thái', to);
+      await save();
+      expect([one('PUT', PUT).request.body.status, $('.cb-dialog')]).toEqual([to, null]);
+      ctrl.verify();
+    });
+
+    it('thêm phim ở trạng thái Ngừng chiếu thì không hỏi số suất', async () => {
+      const { go, type, save, one, reply, ctrl } = await setup();
+      await go('/phim/moi');
+      await type('Tên phim', 'Thử 6b');
+      await type('Thời lượng', '90');
+      await type('Trạng thái', 'STOPPED');
+      await save();
+      await reply(one('GET', LIST), [OTHER]);
+      expect(one('POST', LIST).request.body.status).toBe('STOPPED');
+      ctrl.verify();
+    });
+  });
+
+  describe('dịch vụ bán vé không nhận (502 SYNC_FAILED)', () => {
+    const PUT = `${LIST}/m5`;
+    const sync = (r: TestRequest) => refuse(r, 502, 'SYNC_FAILED', {}, 'Không đồng bộ được với dịch vụ khác');
+    const NOT_SAVED = 'Chưa lưu được, phim vẫn giữ nguyên. Hệ thống đặt vé chưa nhận, bạn thử lại sau nhé.';
+
+    it('chắc chắn chưa lưu: báo rõ, giữ phần đã nhập, không phải đối chiếu, bấm lại là gửi lại', async () => {
+      const { edit, type, save, one, after, reply, banner, button, control, ctrl, router, toasts } = await setup();
+      await edit();
+      await type('Đạo diễn', 'An');
+      await save();
+      await after(sync, one('PUT', PUT));
+      ctrl.verify();
+      expect([banner(), control('Đạo diễn').value, button('Lưu thay đổi').disabled, document.activeElement === button('Lưu thay đổi')]).toEqual([NOT_SAVED, 'An', false, true]);
+      expect([router.url, toasts()]).toEqual(['/phim/m5', []]);
+      await save();
+      const r = one('PUT', PUT);
+      expect([banner(), r.request.body]).toEqual(['', expect.objectContaining({ director: 'An', version: 2 })]);
+      await reply(r, stored('m5', r.request.body, 3));
+      expect([router.url, toasts()]).toEqual(['/phim', ['Đã lưu Cuộc Đua Cuối Năm']]);
+    });
+
+    it('khi ngừng chiếu: bấm lưu lại thì hỏi lại số suất rồi mới gửi', async () => {
+      const { edit, type, save, click, one, after, reply, banner, control, $ } = await setup();
+      await edit(undefined, [stats('m5', 9, 14)]);
+      await type('Trạng thái', 'STOPPED');
+      await save();
+      await reply(one('GET', STATS), [stats('m5', 9, 14)]);
+      await click('Vẫn ngừng chiếu');
+      await after(sync, one('PUT', PUT));
+      expect([banner(), control('Trạng thái').value, $('.cb-dialog')]).toEqual([NOT_SAVED, 'STOPPED', null]);
+      await save();
+      await reply(one('GET', STATS), [stats('m5', 9, 13)]);
+      expect(text($('.cb-dialog__desc'))).toContain('Phim còn 13 suất đang bán.');
     });
   });
 

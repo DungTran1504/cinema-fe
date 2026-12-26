@@ -27,9 +27,10 @@ export class NoSeatComponent {
   private readonly catalog = inject(CatalogApi);
   protected readonly tenant = inject(TenantStore).tenant;
 
-  /** Phim của suất (null: chưa về hoặc lỗi), cancelled: suất đã hủy/không còn. */
+  /** Phim của suất; null: chưa về, lỗi, hoặc phim ngừng chiếu (trang phim 404). */
   private readonly movieId = signal<string | null>(null);
-  protected readonly cancelled = signal(false);
+  /** Suất đã hủy, không còn hoặc đã đóng bán: không mời chọn lại ghế. */
+  protected readonly closed = signal(false);
   private seq = 0;
 
   protected readonly refunded = computed(() => this.order().status === 'REFUNDED');
@@ -58,13 +59,15 @@ export class NoSeatComponent {
   private async loadShowtime(id: string): Promise<void> {
     const my = ++this.seq;
     this.movieId.set(null);
-    this.cancelled.set(false);
+    this.closed.set(false);
     try {
       const s = await firstValueFrom(this.catalog.showtime(id));
-      if (my === this.seq) this.movieId.set(s.movie.id);
+      if (my !== this.seq) return;
+      this.movieId.set(s.movie.status === 'STOPPED' ? null : s.movie.id);
+      this.closed.set(s.status === 'CLOSED');
     } catch (e) {
       const status = toApiError(e).status;
-      if (my === this.seq && (status === 404 || status === 400)) this.cancelled.set(true);
+      if (my === this.seq && (status === 404 || status === 400)) this.closed.set(true);
     }
   }
 }
