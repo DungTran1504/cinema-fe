@@ -182,6 +182,14 @@ describe('LookupPage', () => {
     expect(nav).toHaveBeenCalledWith(['/don', 'o1', 've']);
   });
 
+  it('đơn rạp hủy, chưa hoàn xong: nói đang hoàn tiền, có nút Xem chi tiết', async () => {
+    const o = order();
+    const { el, lookup, button } = setup();
+    await lookup({ ...o, status: 'REFUND_PENDING', qr: null, tickets: o.tickets.map((t) => ({ ...t, status: 'VOID', qr: null })) });
+    expect([...el.querySelectorAll('.lk-card .cb-badge')].map((b) => b.textContent!.trim())).toEqual(['Đang hoàn tiền', 'Đã hủy', 'Đã hủy']);
+    expect([button('Mở vé'), !!button('Xem chi tiết')]).toEqual([undefined, true]);
+  });
+
   it('suất cũ không lộ null', async () => {
     const o = order();
     const { el, lookup } = setup();

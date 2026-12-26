@@ -153,7 +153,7 @@ export interface HoldResult {
   orderId?: string | null;
 }
 
-export type OrderStatus = 'PENDING_PAYMENT' | 'PAID' | 'EXPIRED' | 'CANCELLED' | 'PAID_NO_SEAT' | 'REFUNDED';
+export type OrderStatus = 'PENDING_PAYMENT' | 'PAID' | 'EXPIRED' | 'CANCELLED' | 'PAID_NO_SEAT' | 'REFUND_PENDING' | 'REFUNDED';
 
 /** Suất của đơn; format/language/ageRating/posterUrl null ở suất mở bán trước cinema-be 4b. */
 export interface OrderShowtime {

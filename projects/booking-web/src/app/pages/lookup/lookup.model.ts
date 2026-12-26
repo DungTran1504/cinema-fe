@@ -41,7 +41,7 @@ export function lookupSeatLines(o: OrderView): { label: string; meta: string; ba
 
 export function resultMeta(o: OrderView): { heading: string; place: string; when: string; status: string; open: 'ticket' | 'noseat' | null } {
   const s = o.showtime;
-  const open = o.status === 'PAID' ? 'ticket' : o.status === 'PAID_NO_SEAT' || o.status === 'REFUNDED' ? 'noseat' : null;
+  const open = o.status === 'PAID' ? 'ticket' : ['PAID_NO_SEAT', 'REFUND_PENDING', 'REFUNDED'].includes(o.status) ? 'noseat' : null;
   return {
     heading: 'Kết quả · 1 đơn, ' + o.seats.length + ' vé',
     place: `${s.cinemaName} · ${s.roomName}` + (s.format ? ` · ${formatLabel(s.format, s.language ?? '', ' ')}` : ''),

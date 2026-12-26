@@ -31,7 +31,7 @@ import { orderLink, orderStep } from '../../shared/order-step';
 import { latestOrderId, purgeStaleOrders, saveOrder } from '../../shared/order.store';
 import { REDIRECT } from '../../shared/redirect';
 import { otherShowtimes } from '../../shared/showtimes';
-import { clearHold, loadHold, StoredHold } from '../seats/hold.store';
+import { clearHold, clearHoldOf, loadHold, StoredHold } from '../seats/hold.store';
 import { CustomerErrors, CustomerForm, fieldErrors, isHttpUrl, returnUrlFor, seatLines, validateCustomer } from './checkout.model';
 
 /** Lượt giữ dùng được: ghế + hạn (giờ máy); prefill khi lượt giữ đã thành đơn chờ trả. */
@@ -39,6 +39,8 @@ interface HoldInfo {
   seatIds: string[];
   expiresAt: number;
   prefill?: CustomerForm;
+  /** Chắc chắn không có đơn chờ trả hay đã trả: đóng bán thì nhả được ghế. */
+  unsold?: boolean;
 }
 
 type View = { kind: 'loading' } | { kind: 'ready' } | { kind: 'notfound' } | { kind: 'closed' } | { kind: 'error'; offline: boolean };
@@ -144,6 +146,9 @@ export class CheckoutPage {
   });
   protected readonly other = computed(() => otherShowtimes(this.detail()));
 
+  /** Quá giờ bán, hoặc phim ngừng chiếu (khi đó chỉ suất báo CLOSED, sơ đồ vẫn ON_SALE). */
+  private readonly offSale = computed(() => this.detail()?.status === 'CLOSED' || this.snap()?.salesStatus === 'CLOSED');
+
   protected readonly view = computed<View>(() => {
     if (this.leaving()) return { kind: 'loading' };
     const states = [this.detailL.state(), this.seatsL.state(), this.holdL.state()];
@@ -154,19 +159,23 @@ export class CheckoutPage {
       return { kind: 'error', offline: err.error.code === 'NETWORK' };
     }
     if (states.some((s) => s.status === 'loading')) return { kind: 'loading' };
-    if (this.snap()?.salesStatus !== 'ON_SALE' || this.salesClosed()) return { kind: 'closed' };
-    // Phim ngừng chiếu: chỉ suất báo CLOSED. Đơn chờ trả thì server vẫn nhận tiền và ra vé.
-    if (this.detail()?.status === 'CLOSED' && !this.locked()) return { kind: 'closed' };
+    if (this.salesClosed() || !['ON_SALE', 'CLOSED'].includes(this.snap()?.salesStatus ?? '')) return { kind: 'closed' };
+    // Đơn chờ trả thì server vẫn nhận tiền và ra vé.
+    if (this.offSale() && !this.locked()) return { kind: 'closed' };
     return { kind: 'ready' };
   });
-  /** Đóng bán mà không có đơn chờ trả: thôi đếm giờ, không mời chọn lại ghế. */
-  protected readonly ended = computed(() => this.view().kind === 'closed' && !this.locked());
+  /** Đóng bán: thôi đếm giờ, không mời chọn lại ghế. */
+  protected readonly ended = computed(() => this.view().kind === 'closed');
+  private readonly releasable = computed(() => this.ended() && !!this.hold()?.unsold);
 
   constructor() {
     effect(() => {
       const id = this.id();
       this.reload();
       untracked(() => this.start(id));
+    });
+    effect(() => {
+      if (this.releasable()) untracked(() => void this.releaseHold());
     });
   }
 
@@ -223,7 +232,7 @@ export class CheckoutPage {
 
   protected onExpire(): void {
     // Suất đã đóng bán: đơn chờ hết giờ là hết, không mời chọn lại ghế.
-    if (this.detail()?.status === 'CLOSED') this.locked.set(false);
+    if (this.offSale()) this.locked.set(false);
     this.expired.set(true);
   }
 
@@ -264,8 +273,8 @@ export class CheckoutPage {
     }
     const orderId = latestOrderId(h, saved.holdId);
     if (h.status === 'ACTIVE') {
-      if (orderId) await this.prefillFromOrder(orderId, saved.holdToken);
-      return { seatIds: h.seatIds, expiresAt: this.clock.toClientMs(h.expiresAt) };
+      const unsold = !orderId || (await this.prefillFromOrder(orderId, saved.holdToken));
+      return { seatIds: h.seatIds, expiresAt: this.clock.toClientMs(h.expiresAt), unsold };
     }
     if (h.status !== 'CONVERTED' || !orderId) return this.lose(id);
     const o = await firstValueFrom(this.booking.getOrder(orderId, saved.holdToken));
@@ -282,14 +291,29 @@ export class CheckoutPage {
     return { seatIds: o.seats.map((s) => s.seatId), expiresAt: this.clock.toClientMs(o.paymentExpiresAt ?? h.expiresAt) };
   }
 
-  /** Đơn trước đã thất bại/hủy: điền sẵn người nhận, vẫn cho sửa (đơn mới sẽ tạo lại). Lỗi thì bỏ qua. */
-  private async prefillFromOrder(orderId: string, token: string): Promise<void> {
+  /** Đơn trước đã thất bại/hủy (true): điền sẵn người nhận, vẫn cho sửa (đơn mới sẽ tạo lại). Lỗi thì bỏ qua. */
+  private async prefillFromOrder(orderId: string, token: string): Promise<boolean> {
     try {
       const o = await firstValueFrom(this.booking.getOrder(orderId, token));
-      if (orderStep(o.status) === 'failed') this.form.set({ name: o.customerName ?? '', phone: o.phone ?? '', email: o.email ?? '' });
+      if (orderStep(o.status) !== 'failed') return false;
+      this.form.set({ name: o.customerName ?? '', phone: o.phone ?? '', email: o.email ?? '' });
+      return true;
     } catch {
-      // form để trống
+      return false; // form để trống
     }
+  }
+
+  /** Đóng bán khi chưa có đơn: nhả ghế ngay cho quầy bán; lỗi thì server tự nhả khi hết hạn. */
+  private async releaseHold(): Promise<void> {
+    const id = this.id();
+    const h = this.saved;
+    if (!h) return;
+    try {
+      await firstValueFrom(this.booking.releaseHold(h.holdId, h.holdToken), { defaultValue: undefined });
+    } catch {
+      // bỏ qua
+    }
+    clearHoldOf(id, h.holdId);
   }
 
   private lose(id: string): null {

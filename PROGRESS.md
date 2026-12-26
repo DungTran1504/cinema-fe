@@ -433,7 +433,9 @@
     - `/public/cinemas` chỉ trả cụm đã từng mở bán. Rạp chưa có cụm nào như vậy: trang chủ bỏ ô chọn cụm, trang chủ và trang phim báo `Rạp chưa mở bán suất nào`. `?cum=` trỏ tới cụm đã ẩn thì về cụm đầu.
     - Phim ngừng chiếu: `GET /public/showtimes/{id}` trả `CLOSED`, còn sơ đồ ghế vẫn `ON_SALE` vì quầy dùng chung. Màn chọn ghế và thanh toán theo `status` của suất nên đóng bán ngay từ lần tải đầu. `Xem suất khác` và nút về dẫn tới trang chủ (trang phim đã 404).
     - Đang giữ ghế mà bị `SALES_CLOSED` (thêm ghế, tạo đơn): màn đóng bán, hỏi lại suất một lần để link đúng; màn thanh toán thôi đếm giờ và không mời chọn lại ghế.
-    - Có đơn chờ trả thì màn thanh toán không chặn, trả xong vẫn ra vé; màn chọn ghế vẫn có hộp `Tiếp tục thanh toán`. Đóng bán vì quá giờ thì giữ như trước: có đơn chờ trả vẫn là màn đóng bán.
+    - Có đơn chờ trả thì màn thanh toán không chặn, trả xong vẫn ra vé; màn chọn ghế vẫn có hộp `Tiếp tục thanh toán`. Đóng bán vì quá giờ cũng vậy (từ 6c); đơn hết hạn ngay trên màn thì về màn đóng bán. Suất bị hủy thì đóng bán kể cả khi có đơn.
+    - Đang giữ ghế mà chưa có đơn, gặp màn đóng bán (chọn ghế, thanh toán, thanh toán thất bại) thì nhả ghế ngay cho quầy bán (từ 6c). Màn chọn ghế hỏi lại lượt giữ trước khi nhả, vì tab khác có thể vừa tạo đơn. Không chắc (mất mạng, đơn không đọc được) thì không nhả, ghế tự về khi hết hạn giữ.
+    - Vé bị rạp hủy (đơn `REFUND_PENDING`, hoặc `REFUNDED` có `paidAt`): trang vé báo `Rạp đã hủy đơn vé này`, Tra cứu ghi `Đang hoàn tiền` hoặc `Đã hoàn tiền` (từ 6c, chưa kiểm trên trình duyệt). Trang vé đang mở sẵn không tự đổi, phải tải lại.
   - Quản trị, form phim:
     - Chuyển sang Ngừng chiếu thì hỏi lại số suất đang bán ngay lúc bấm lưu (chờ tối đa 4 giây, lỗi thì theo số lúc mở form). Hộp hỏi ghi rõ khách không mua online được nữa, quầy vẫn bán.
     - `502 SYNC_FAILED`: báo chưa lưu, giữ phần đã nhập, bấm lại được.

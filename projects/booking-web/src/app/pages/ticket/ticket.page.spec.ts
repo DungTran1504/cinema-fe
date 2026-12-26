@@ -130,7 +130,7 @@ describe('TicketPage', () => {
 
   it('không giữ được ghế', async () => {
     const { el, open, cards } = setup();
-    await open(paidOrder({ status: 'PAID_NO_SEAT' }));
+    await open(paidOrder({ status: 'PAID_NO_SEAT', paidAt: null }));
     expect(el.querySelector('app-no-seat')).not.toBeNull();
     expect(el.textContent).toContain('Xin lỗi, chúng tôi không giữ được ghế cho bạn');
     expect(el.textContent).not.toContain('Màn này làm ở bước');
@@ -139,10 +139,16 @@ describe('TicketPage', () => {
 
   it('đã hoàn tiền cũng vào màn không giữ được ghế', async () => {
     const { el, open } = setup();
-    await open(paidOrder({ status: 'REFUNDED', refundedAt: '2026-12-12T12:24:00Z' }));
+    await open(paidOrder({ status: 'REFUNDED', paidAt: null, refundedAt: '2026-12-12T12:24:00Z' }));
     expect(el.querySelector('app-no-seat')).not.toBeNull();
     expect(el.textContent).toContain('Xin lỗi, chúng tôi không giữ được ghế cho bạn');
     expect(el.textContent).not.toContain('Màn này làm ở bước');
+  });
+
+  it('đơn rạp vừa hủy, đang hoàn tiền: ở lại trang vé, không còn mã QR', async () => {
+    const { el, open, cards } = setup();
+    await open(paidOrder({ status: 'REFUND_PENDING', qr: null }));
+    expect([el.querySelector('app-no-seat h1')?.textContent, cards().length]).toEqual(['Rạp đã hủy đơn vé này', 0]);
   });
 
   it('không có đơn đã lưu', async () => {

@@ -272,6 +272,10 @@ export class SeatsPage {
     effect(() => {
       if (this.selection.salesClosed()) untracked(() => this.refreshDetail());
     });
+    // Đóng bán khi đang giữ ghế mà chưa có đơn: nhả cho quầy bán. Còn lời gọi dở (khôi phục, hỏi đơn) thì chờ.
+    effect(() => {
+      if (this.closed() && !this.selection.busy()) untracked(() => void this.selection.releaseIfActive());
+    });
     // Ghế 409: realtime đã báo không còn trống thì thôi giữ trong taken, lần về AVAILABLE sau hiện đúng.
     effect(() => {
       const base = this.base();

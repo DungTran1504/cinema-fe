@@ -13,7 +13,7 @@ export function refundedText(iso: string): string {
   return `${formatTime(d)} · ${formatDateKey(vnDateKey(d))}`;
 }
 
-/** Màn 8 — Không giữ được ghế: thanh toán đến sau khi hết giữ ghế, tiền được hoàn tự động. */
+/** Màn 8 — Đơn không còn vé, tiền được hoàn: thanh toán đến sau khi hết giữ ghế, hoặc rạp hủy vé đã bán. */
 @Component({
   selector: 'app-no-seat',
   changeDetection: ChangeDetectionStrategy.OnPush,
@@ -33,6 +33,8 @@ export class NoSeatComponent {
   protected readonly closed = signal(false);
   private seq = 0;
 
+  /** Đã có vé rồi bị rạp hủy; đơn không giữ được ghế thì `paidAt` trống. */
+  protected readonly voided = computed(() => !!this.order().paidAt);
   protected readonly refunded = computed(() => this.order().status === 'REFUNDED');
   protected readonly seatText = computed(() => this.order().seats.map((s) => s.label).join(', '));
   protected readonly amount = computed(() => formatVND(this.order().amount));

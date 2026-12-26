@@ -10,14 +10,19 @@
   <main class="fl-wrap ns-main">
     <div class="fl-card ns-card">
       <span class="fl-badge-icon ns-badge"><svg cbIcon name="triangle-alert" [size]="30"></svg></span>
-      <h1 class="fl-h2 ns-title">Xin lỗi, chúng tôi không giữ được ghế cho bạn</h1>
-      <p class="fl-p">Thanh toán của bạn đến sau khi hết thời gian giữ ghế, và ghế {{ seatText() }} đã có người khác mua trước.</p>
+      @if (voided()) {
+        <h1 class="fl-h2 ns-title">Rạp đã hủy đơn vé này</h1>
+        <p class="fl-p">Ghế {{ seatText() }} không còn dùng được để vào phòng chiếu.</p>
+      } @else {
+        <h1 class="fl-h2 ns-title">Xin lỗi, chúng tôi không giữ được ghế cho bạn</h1>
+        <p class="fl-p">Thanh toán của bạn đến sau khi hết thời gian giữ ghế, và ghế {{ seatText() }} đã có người khác mua trước.</p>
+      }
       <div class="ns-refund" [class.ns-refund--wait]="!refunded()">
         <span class="ns-refund-line">
           @if (refunded()) {
-            <svg cbIcon name="circle-check" [size]="18"></svg>Chúng tôi đã hoàn tiền tự động
+            <svg cbIcon name="circle-check" [size]="18"></svg>Chúng tôi đã hoàn tiền{{ voided() ? '' : ' tự động' }}
           } @else {
-            <svg cbIcon name="clock" [size]="18"></svg>Chúng tôi đang hoàn tiền tự động
+            <svg cbIcon name="clock" [size]="18"></svg>Chúng tôi đang hoàn tiền{{ voided() ? '' : ' tự động' }}
           }
         </span>
         <span class="ns-amount">{{ amount() }}</span>
@@ -38,7 +43,7 @@
         }
       </dl>
       <div class="ns-actions">
-        @if (!closed()) {
+        @if (!closed() && !voided()) {
           <a cbButton variant="primary" size="lg" [block]="true" [routerLink]="['/suat', order().showtime.id, 'chon-ghe']" (click)="again()">Chọn lại ghế suất này</a>
         }
         <a cbButton variant="secondary" size="lg" [block]="true" [routerLink]="otherLink()" [queryParams]="otherParams()">Xem suất khác</a>
