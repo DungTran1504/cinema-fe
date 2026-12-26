@@ -40,6 +40,21 @@ describe('DsPage', () => {
     expect(el.querySelector('app-ds-seats .cb-summary .cb-summary__v')!.textContent).toBe('F7, F8');
   });
 
+  it('trình vẽ: bấm ô trống thành ghế, bấm ghế thành ô trống', () => {
+    TestBed.configureTestingModule({ providers: [provideRouter([])] });
+    const f = TestBed.createComponent(DsPage);
+    f.detectChanges();
+    const map = (f.nativeElement as HTMLElement).querySelector('app-ds-editor .cb-seatmap--editor')!;
+    const click = (sel: string) => {
+      map.querySelector<HTMLElement>(sel)!.click();
+      f.detectChanges();
+    };
+    click('[data-cell="A:4"]');
+    expect([map.querySelector('[data-cell="A:4"]'), !!map.querySelector('[data-seat="A:4"]')]).toEqual([null, true]);
+    click('.cb-seat--couple');
+    expect([!!map.querySelector('[data-cell="D:0"]'), !!map.querySelector('[data-cell="D:1"]')]).toEqual([true, true]);
+  });
+
   it('mục vé điện tử', () => {
     const el = render();
     const sec = [...el.querySelectorAll('section')].find((s) => s.querySelector('.cbd-label')?.textContent?.trim() === 'Vé điện tử')!;

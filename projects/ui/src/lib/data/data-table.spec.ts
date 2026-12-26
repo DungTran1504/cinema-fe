@@ -52,6 +52,18 @@ describe('DataTable', () => {
     expect(th[2].classList).toContain('is-num');
   });
 
+  it('srHeader: tiêu đề chỉ cho trình đọc màn hình', () => {
+    const f = TestBed.createComponent(DataTableComponent<Row>);
+    f.componentRef.setInput('caption', 'Phim');
+    f.componentRef.setInput('columns', [{ key: 'room', header: 'Phòng' }, { key: 'act', header: 'Thao tác', srHeader: true, align: 'right' }]);
+    f.componentRef.setInput('rows', []);
+    f.componentRef.setInput('rowKey', (r: Row) => r.id);
+    f.detectChanges();
+    const [room, act] = [...(f.nativeElement as HTMLElement).querySelectorAll('th')];
+    expect([room.textContent, room.querySelector('.cb-sr')]).toEqual(['Phòng', null]);
+    expect([act.textContent, act.querySelector('.cb-sr')?.textContent, act.className]).toEqual(['Thao tác', 'Thao tác', 'is-num']);
+  });
+
   it('ô theo mẫu, không có mẫu thì in thẳng giá trị', () => {
     const { el } = render();
     const rows = el.querySelectorAll('tbody tr');

@@ -53,4 +53,6 @@ export const room = (name: string, ...broken: string[]): RoomView => ({
     seats: ['A1', 'A2', ...broken].map((label, col) => ({ row: 0, col, span: 1, type: 'NORMAL', label, broken: col > 1 })),
   },
   seatCounts: { NORMAL: 2 + broken.length, VIP: 0, COUPLE: 0 },
+  version: 0,
+  onSaleShows: 0,
 });

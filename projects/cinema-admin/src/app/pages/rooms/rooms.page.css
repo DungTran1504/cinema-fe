@@ -1,0 +1,27 @@
+/* Phần viết thẳng trong d4-Rooms; bố cục chung ở styles/admin.css. */
+:host { display: contents; }
+.cr-title, .cr-cinema { gap: 2px; }
+.cr-picks { gap: 10px; }
+.cr-pick { gap: 6px; padding: var(--space-4); }
+.cr-name { overflow-wrap: anywhere; font-size: 16px; line-height: 22px; }
+.cr-facts { gap: 4px 12px; color: var(--ink); }
+.cr-facts > .ad-row { gap: 4px; }
+.cr-facts svg { flex: none; }
+.cr-main { gap: var(--space-4); }
+.cr-cinema { flex: 1; min-width: 0; overflow-wrap: anywhere; }
+
+.cr-rooms.is-old, .cr-state.is-old { opacity: 0.6; }
+.cr-room { display: flex; flex-direction: column; gap: 12px; padding: var(--space-4); }
+/* Tên dài hoặc thẻ hẹp thì huy hiệu xuống dòng. */
+.cr-room__head { flex-wrap: wrap; gap: 4px var(--space-2); }
+.cr-room__head > .cr-name { flex: 1 1 auto; }
+.cr-mini { display: flex; flex-direction: column; justify-content: center; min-height: 132px; padding: 12px 10px; border-radius: var(--radius-md); background: var(--surface-sunken); }
+.cr-mix { color: var(--ink); }
+.cr-state { padding: 40px var(--space-6); }
+
+@media (max-width: 1439px) {
+  .cr-rooms { grid-template-columns: repeat(auto-fill, minmax(240px, 1fr)); }
+}
+@media (max-width: 1199px) {
+  .cr-split { grid-template-columns: minmax(0, 1fr); }
+}

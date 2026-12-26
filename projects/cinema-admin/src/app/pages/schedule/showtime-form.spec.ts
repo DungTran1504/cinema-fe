@@ -290,6 +290,17 @@ describe('ShowtimeFormComponent', () => {
       expect(t.one('POST', SHOWS).request.body).toMatchObject({ roomId: 'r2', prices: { NORMAL: 75_000 } });
     });
 
+    it('phòng không có ghế bán được thì nói rõ, không cho mở bán; đổi phòng là hết', async () => {
+      const closed = { ...R2, id: 'r3', name: 'Phòng 3', layout: { ...R2.layout, seats: R2.layout.seats.map((s) => ({ ...s, broken: true })) } };
+      const t = await filled((h) => h.rooms.set([R1, R2, closed]));
+      const hint = () => text(t.field('Phòng')!.querySelector('.cb-field__hint'));
+      expect(hint()).toBe('');
+      await t.choose('Phòng', 'Phòng 3');
+      expect([hint(), t.locked()[1]]).toEqual(['Phòng này chưa có ghế bán được.', true]);
+      await t.choose('Phòng', 'Phòng 2');
+      expect([hint(), t.locked()[1]]).toEqual(['', false]);
+    });
+
     it('Bảng giá tải lỗi: để trống chứ không ghi 0, thử lại được', async () => {
       const t = await setup((h) => h.preset.set({ roomId: 'r1', startMs: at('22:00') }), null);
       await t.choose('Phim', 'Biệt Đội Mèo Mây');

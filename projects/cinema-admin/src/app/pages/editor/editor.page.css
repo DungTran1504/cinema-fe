@@ -1,0 +1,23 @@
+/* Phần viết thẳng trong d4-Editor; bố cục chung ở styles/admin.css. */
+:host { display: contents; }
+.ed-page { display: flex; flex-direction: column; gap: 14px; }
+.ed-title { gap: 2px; min-width: 0; }
+.ed-title .ad-h1 { overflow-wrap: anywhere; }
+.ed-path { gap: 6px; }
+.ed-bad { color: var(--danger); }
+.ed-warn { color: var(--warning); }
+.ed-info { color: var(--info); }
+.ed-moved { flex-wrap: wrap; align-items: center; }
+.ed-moved > span { flex: 1 1 280px; }
+
+.ed-grid { display: grid; grid-template-columns: minmax(0, 1fr) 300px; gap: var(--space-4); align-items: start; }
+.ed-map { min-width: 0; padding: 12px var(--space-4); }
+.ed-line { justify-content: center; gap: 4px var(--space-4); margin-top: var(--space-2); }
+.ed-size { gap: var(--space-2); }
+.ed-size button { padding: 0; border: 0; background: none; font: 600 13px/18px var(--font-sans); cursor: pointer; }
+.ed-side { gap: var(--space-4); }
+.ed-state { padding: 40px var(--space-6); }
+
+@media (max-width: 1199px) {
+  .ed-grid { grid-template-columns: minmax(0, 1fr); }
+}

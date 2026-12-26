@@ -1,0 +1,78 @@
+@if (offline() && live.at(); as at) {
+  <app-stale-banner [at]="at" (retry)="reload()" />
+}
+<div class="ad-head">
+  <div class="ad-col ph-title">
+    <h1 class="ad-h1">Phim</h1>
+    <p class="ad-sub">Danh sách phim dùng chung cho mọi cụm của {{ tenant()?.name }}.</p>
+  </div>
+  <span class="ad-spacer"></span>
+  @if (live.status() === 'stale') {
+    <cb-live-indicator status="reconnecting" />
+  }
+  <a cbButton variant="primary" icon="plus" routerLink="/phim/moi">Thêm phim</a>
+</div>
+
+@if (data(); as movies) {
+  @if (movies.length) {
+    <section class="ad-card ph-list" [class.is-old]="offline()">
+      <div class="ad-row ad-wrap ph-tools">
+        <cb-tabs label="Lọc theo trạng thái" [items]="tabs()" [value]="status()" (valueChange)="pickTab($event)" />
+        <span class="ad-spacer"></span>
+        <cb-text-field class="ph-find" size="sm" prefixIcon="search">
+          <input #q cbInput type="text" aria-label="Tìm phim" placeholder="Tìm theo tên phim" autocomplete="off" [value]="text()" (input)="text.set(q.value)" />
+        </cb-text-field>
+        <cb-select class="ph-rating" size="sm">
+          <select #r cbInput aria-label="Phân loại tuổi" (change)="rating.set(r.value)">
+            <option value="all">Mọi phân loại</option>
+            @for (x of ratings; track x) {
+              <option [value]="x">{{ x }}</option>
+            }
+          </select>
+        </cb-select>
+      </div>
+      <cb-data-table caption="Danh sách phim" [columns]="columns" [rows]="rows()" [rowKey]="rowKey">
+        <ng-template cbCell="title" [cbCellOf]="rows()" let-m>
+          <span class="ad-row">
+            <span class="ph-poster"><cb-poster [title]="m.title" [src]="m.posterUrl" /></span>
+            <span class="ad-col ph-name">
+              <b>{{ m.title }}</b>
+              @if (line(m); as sub) {
+                <span class="ad-cap">{{ sub }}</span>
+              }
+            </span>
+          </span>
+        </ng-template>
+        <ng-template cbCell="rating" [cbCellOf]="rows()" let-m><cb-age-rating [rating]="toRating(m.ageRating)" /></ng-template>
+        <ng-template cbCell="duration" [cbCellOf]="rows()" let-m>{{ m.durationMinutes | duration: 'long' }}</ng-template>
+        <ng-template cbCell="release" [cbCellOf]="rows()" let-m><span class="ad-num">{{ release(m) }}</span></ng-template>
+        <ng-template cbCell="week" [cbCellOf]="rows()" let-m>{{ weekShows(m) }}</ng-template>
+        <ng-template cbCell="status" [cbCellOf]="rows()" let-m>
+          @let st = badge[m.status];
+          <cb-status-badge [tone]="st.tone" [icon]="st.icon">{{ st.label }}</cb-status-badge>
+        </ng-template>
+        <ng-template cbCell="action" [cbCellOf]="rows()" let-m>
+          <a cbButton variant="ghost" size="sm" icon="pencil" [routerLink]="['/phim', m.id]" [attr.aria-label]="'Sửa ' + m.title">Sửa</a>
+        </ng-template>
+        <cb-empty-state cbEmpty icon="film" title="Không có phim nào ở mục này" [compact]="true" />
+      </cb-data-table>
+    </section>
+  } @else {
+    <section class="ad-card ph-state" [class.is-old]="offline()">
+      <cb-empty-state icon="film" title="Rạp chưa có phim nào">
+        <a cbButton cbActions variant="primary" icon="plus" routerLink="/phim/moi">Thêm phim</a>
+      </cb-empty-state>
+    </section>
+  }
+} @else if (live.status() === 'loading') {
+  <section class="ad-card ph-list" aria-busy="true">
+    <div class="ad-row ph-tools"><cb-skeleton shape="rect" width="420px" height="42px" /></div>
+    <cb-data-table caption="Đang tải" [columns]="columns" [rows]="[]" [rowKey]="rowKey" [loading]="true" />
+  </section>
+} @else {
+  <section class="ad-card ph-state">
+    <cb-error-state [kind]="failure().kind" [description]="failure().description">
+      <button cbButton cbActions variant="primary" icon="refresh-cw" (click)="reload()">Thử lại</button>
+    </cb-error-state>
+  </section>
+}

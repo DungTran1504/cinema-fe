@@ -1,7 +1,7 @@
 import { Component, signal } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 import { SeatMapComponent } from './seat-map';
-import { Connection, SeatData, SeatMapMode, SeatStateMap, SeatStatus } from './model';
+import { Connection, Room, SeatData, SeatMapMode, SeatStateMap, SeatStatus } from './model';
 import { ROOMS } from './room';
 
 @Component({
@@ -180,6 +180,14 @@ describe('SeatMapComponent', () => {
     h.state.set({ A3: 'sold', A5: 'mine' });
     f.detectChanges();
     expect(seat('A5').classList.contains('cb-seat--flash')).toBe(false);
+  });
+
+  it('trình vẽ: ghế đổi dấu hỏng thì không nhấp sáng, vì chính người vẽ vừa bấm', () => {
+    const { f, h, el, seat } = render((x) => x.mode.set('editor'));
+    h.state.set({ A3: 'blocked' });
+    f.detectChanges();
+    expect(seat('A3').classList.contains('cb-seat--blocked')).toBe(true);
+    expect(el.querySelectorAll('.cb-seat--flash')).toHaveLength(0);
   });
 
   it('rung khi 409', () => {
@@ -430,5 +438,164 @@ describe('SeatMapComponent', () => {
   it('thu ngân giữ touch-action của CSS để kéo vùng', () => {
     const { el } = render((x) => x.mode.set('cashier'));
     expect((el.querySelector('.cb-seatmap__viewport') as HTMLElement).style.touchAction).toBe('');
+  });
+});
+
+function emptyRoom(rows: number, cols: number): Room {
+  return { name: 'P', cols, rows: [...'ABCDEFGH'].slice(0, rows).map((label) => ({ label, cells: [] })) };
+}
+
+/** Đặt ghế tại hàng, cột; `id` để thử trường hợp đánh số lại. */
+function put(room: Room, row: string, col: number, span: 1 | 2 = 1, id = `${row}:${col}`): Room {
+  const seat: SeatData = { id, label: id, row, number: col + 1, type: span === 2 ? 'couple' : 'standard', status: 'available', col, span };
+  return { ...room, rows: room.rows.map((r) => (r.label === row ? { ...r, cells: [...r.cells, seat].sort((a, b) => a.col - b.col) } : r)) };
+}
+
+describe('trình vẽ bằng bàn phím', () => {
+  function editor(room: Room, mode: SeatMapMode = 'editor') {
+    const t = render((x) => {
+      x.room.set(room);
+      x.mode.set(mode);
+    });
+    const { f, h, el } = t;
+    const cell = (key: string) => el.querySelector<HTMLButtonElement>(`button[data-cell="${key}"]`)!;
+    const stops = () =>
+      [...el.querySelectorAll('.cb-seatmap__grid button[tabindex="0"]')].map((b) => b.getAttribute('data-seat') ?? 'cell:' + b.getAttribute('data-cell'));
+    /** Như trình duyệt: Enter, Space trên button thành click nếu keydown không bị chặn. */
+    const press = (key: string, repeat = false) => {
+      const at = document.activeElement as HTMLElement;
+      const go = at.dispatchEvent(new KeyboardEvent('keydown', { key, repeat, bubbles: true, cancelable: true }));
+      if (go && (key === 'Enter' || key === ' ')) at.click();
+      f.detectChanges();
+      return go;
+    };
+    const redraw = (r: Room) => {
+      h.room.set(r);
+      f.detectChanges();
+    };
+    return { ...t, cell, stops, press, redraw };
+  }
+
+  it('phòng toàn ô trống vẫn vào được bằng Tab', () => {
+    const { stops } = editor(emptyRoom(3, 5));
+    expect(stops()).toEqual(['cell:A:0']);
+  });
+
+  it('một điểm dừng Tab', () => {
+    const { cell, seat, stops, press, h } = editor(put(emptyRoom(2, 5), 'B', 1, 2));
+    cell('A:0').focus();
+    expect(press('ArrowRight')).toBe(false);
+    expect(document.activeElement).toBe(cell('A:1'));
+    expect(stops()).toEqual(['cell:A:1']);
+    press('ArrowDown');
+    expect(document.activeElement).toBe(seat('B:1'));
+    expect(stops()).toEqual(['B:1']);
+    press('ArrowRight');
+    expect(document.activeElement).toBe(cell('B:3'));
+    press('End');
+    press('ArrowRight');
+    expect(document.activeElement).toBe(cell('B:4'));
+    expect(stops()).toEqual(['cell:B:4']);
+    expect(h.paints).toEqual([]);
+  });
+
+  it('Enter trên ô trống phát paint, xóa rồi thì focus ở lại ô đó', () => {
+    const blank = emptyRoom(3, 5);
+    const { h, cell, seat, stops, press, redraw } = editor(blank);
+    cell('B:2').focus();
+    press('Enter');
+    expect(h.paints).toEqual([[{ row: 'B', col: 2 }]]);
+    redraw(put(blank, 'B', 2));
+    expect(cell('B:2')).toBeNull();
+    expect(document.activeElement).toBe(seat('B:2'));
+    expect(stops()).toEqual(['B:2']);
+    press(' ');
+    expect(h.paints[1]).toEqual([{ row: 'B', col: 2, seatId: 'B:2' }]);
+    redraw(blank);
+    expect(document.activeElement).toBe(cell('B:2'));
+    expect(stops()).toEqual(['cell:B:2']);
+  });
+
+  it('giữ phím Enter thì chỉ tô một lần', () => {
+    const { h, cell, press } = editor(emptyRoom(1, 3));
+    cell('A:0').focus();
+    press('Enter');
+    press('Enter', true);
+    press('Enter', true);
+    expect(h.paints).toHaveLength(1);
+    expect(press('Tab', true)).toBe(true);
+    press('ArrowRight');
+    press('ArrowRight', true);
+    expect(document.activeElement).toBe(cell('A:2'));
+    press('Enter');
+    expect(h.paints).toHaveLength(2);
+  });
+
+  it('đánh số lại đổi id ghế thì vẫn đứng ở ô cũ', () => {
+    const blank = emptyRoom(1, 4);
+    const { seat, stops, redraw } = editor(put(put(blank, 'A', 1, 1, 'A1'), 'A', 2, 1, 'A2'));
+    seat('A2').focus();
+    redraw(put(put(put(blank, 'A', 0, 1, 'A1'), 'A', 1, 1, 'A2'), 'A', 2, 1, 'A3'));
+    expect(document.activeElement).toBe(seat('A3'));
+    expect(stops()).toEqual(['A3']);
+  });
+
+  it('đứng ở ô bên phải rồi thành ghế đôi thì focus về đầu ghế', () => {
+    const blank = emptyRoom(1, 4);
+    const { cell, seat, stops, redraw } = editor(blank);
+    cell('A:2').focus();
+    redraw(put(blank, 'A', 1, 2));
+    expect(document.activeElement).toBe(seat('A:1'));
+    expect(stops()).toEqual(['A:1']);
+  });
+
+  it('bớt hàng, bớt cột thì focus về ô gần nhất còn lại', () => {
+    const { cell, stops, redraw } = editor(emptyRoom(4, 6));
+    cell('D:5').focus();
+    redraw(emptyRoom(2, 3));
+    expect(document.activeElement).toBe(cell('B:2'));
+    expect(stops()).toEqual(['cell:B:2']);
+  });
+
+  it('room đổi lúc focus ở ngoài thì không cướp focus', () => {
+    const blank = emptyRoom(2, 4);
+    const { cell, seat, stops, redraw } = editor(blank);
+    const outside = document.body.appendChild(document.createElement('button'));
+    try {
+      cell('B:1').focus();
+      outside.focus();
+      redraw(put(blank, 'B', 1));
+      expect(document.activeElement).toBe(outside);
+      expect(seat('B:1')).not.toBeNull();
+      expect(stops()).toEqual(['B:1']);
+    } finally {
+      outside.remove();
+    }
+  });
+
+  it('bấm chuột vào ô thì điểm dừng Tab chuyển tới ô đó', () => {
+    // Safari không focus button khi bấm, nên không dựa vào sự kiện focus.
+    const { f, cell, seat, stops } = editor(put(emptyRoom(2, 4), 'A', 3));
+    cell('B:2').click();
+    f.detectChanges();
+    expect(stops()).toEqual(['cell:B:2']);
+    seat('A:3').click();
+    f.detectChanges();
+    expect(stops()).toEqual(['A:3']);
+  });
+
+  it('khách và quầy: mũi tên vẫn bỏ qua lối đi, room đổi không tự focus lại', () => {
+    for (const mode of ['customer', 'cashier'] as const) {
+      const room = put(put(emptyRoom(1, 5), 'A', 0), 'A', 3);
+      const { seat, stops, press, redraw, f } = editor(room, mode);
+      seat('A:0').focus();
+      press('ArrowRight');
+      expect(document.activeElement).toBe(seat('A:3'));
+      expect(stops()).toEqual(['A:3']);
+      redraw(put(emptyRoom(1, 5), 'A', 0));
+      expect(document.activeElement).toBe(document.body);
+      expect(stops()).toEqual(['A:0']);
+      f.destroy();
+    }
   });
 });

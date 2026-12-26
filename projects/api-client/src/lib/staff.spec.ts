@@ -1,10 +1,12 @@
 import { HttpClient, HttpErrorResponse, provideHttpClient, withInterceptors } from '@angular/common/http';
 import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
 import { TestBed } from '@angular/core/testing';
+import { Observable } from 'rxjs';
 import { AuthApi } from './auth.api';
 import { CheckinApi } from './checkin.api';
 import { CounterApi } from './counter.api';
 import { ApiError, mapApiError, networkError } from './errors';
+import { MovieInput, RoomInput } from './models';
 import { ReportApi } from './report.api';
 import { StaffApi } from './staff.api';
 import { AUTH_SESSION, staffAuthInterceptor } from './staff-auth';
@@ -227,6 +229,91 @@ describe('API cho nhân viên', () => {
     expect(codes).toEqual([]);
     vi.advanceTimersByTime(1);
     expect([codes, all.map((r) => r.cancelled)]).toEqual([Array(4).fill('NETWORK'), Array(4).fill(true)]);
+  });
+
+  const CINEMA = { name: 'Thử 6b', address: null, openingHours: '08:00 – 24:00' };
+  const ROOM: RoomInput = { name: 'Phòng 6', version: 3, layout: { rows: 1, cols: 1, rowLabels: ['A'], seats: [{ row: 0, col: 0, span: 1, type: 'VIP', label: 'A1', broken: true }] } };
+  const MOVIE: MovieInput = {
+    title: 'Mùa Hè Ở Phố Cũ', durationMinutes: 115, ageRating: 'P', genres: ['Tâm lý'], language: null, description: null, director: null,
+    castNames: null, posterUrl: null, releaseDate: '2026-12-19', status: 'COMING_SOON', version: 2,
+  };
+
+  it('cụm, phòng, phim: đúng phương thức, đường dẫn và thân', () => {
+    const { staff, ctrl } = setup();
+    const calls: [Observable<unknown>, string, string, unknown][] = [
+      [staff.createCinema(CINEMA), 'POST', 'cinemas', CINEMA],
+      [staff.updateCinema('c/1', CINEMA), 'PUT', 'cinemas/c%2F1', CINEMA],
+      [staff.room('r/1'), 'GET', 'rooms/r%2F1', null],
+      [staff.createRoom('c/1', ROOM), 'POST', 'cinemas/c%2F1/rooms', ROOM],
+      [staff.updateRoom('r/1', ROOM), 'PUT', 'rooms/r%2F1', ROOM],
+      [staff.movieStats(), 'GET', 'movies/stats', null],
+      [staff.createMovie(MOVIE), 'POST', 'movies', MOVIE],
+      [staff.updateMovie('m/1', MOVIE), 'PUT', 'movies/m%2F1', MOVIE],
+    ];
+    for (const [call, method, path, body] of calls) {
+      let got: unknown;
+      call.subscribe((v) => (got = v));
+      const r = ctrl.expectOne(`/api/v1/core/admin/${path}`);
+      expect([r.request.method, r.request.body], path).toEqual([method, body]);
+      r.flush({ id: path });
+      expect(got).toEqual({ id: path });
+    }
+  });
+
+  it('tải ảnh: gửi trường file, để trình duyệt tự đặt Content-Type', () => {
+    const { staff, ctrl } = setup();
+    let got: unknown;
+    const file = new File(['x'], 'poster.webp', { type: 'image/webp' });
+    staff.uploadMedia(file).subscribe((v) => (got = v));
+    const r = ctrl.expectOne('/api/v1/core/admin/media');
+    const body = r.request.body as FormData;
+    expect([r.request.method, [...body.keys()], (body.get('file') as File).name, (body.get('file') as File).type]).toEqual(['POST', ['file'], 'poster.webp', 'image/webp']);
+    // tự đặt thì thiếu boundary, server không đọc được
+    expect([r.request.headers.has('Content-Type'), r.request.detectContentTypeHeader()]).toEqual([false, null]);
+    r.flush({ id: 'a1', url: '/api/v1/core/public/media/a1' });
+    expect(got).toEqual({ id: 'a1', url: '/api/v1/core/public/media/a1' });
+  });
+
+  it('cụm, phòng, phim treo quá 15 giây, tải ảnh quá 60 giây thành NETWORK', () => {
+    vi.useFakeTimers();
+    const { staff, ctrl } = setup();
+    const codes: string[] = [];
+    const error = (e: ApiError) => codes.push(e.code);
+    staff.cinemas().subscribe({ error });
+    staff.createCinema(CINEMA).subscribe({ error });
+    staff.updateCinema('c1', CINEMA).subscribe({ error });
+    staff.room('r1').subscribe({ error });
+    staff.createRoom('c1', ROOM).subscribe({ error });
+    staff.updateRoom('r1', ROOM).subscribe({ error });
+    staff.movieStats().subscribe({ error });
+    staff.createMovie(MOVIE).subscribe({ error });
+    staff.updateMovie('m1', MOVIE).subscribe({ error });
+    const all = ctrl.match(() => true);
+    expect(all).toHaveLength(9);
+    staff.uploadMedia(new Blob(['x'])).subscribe({ error: (e: ApiError) => codes.push(`ảnh ${e.code}`) });
+    const media = ctrl.expectOne('/api/v1/core/admin/media');
+    vi.advanceTimersByTime(14_999);
+    expect(codes).toEqual([]);
+    vi.advanceTimersByTime(1);
+    expect([codes, all.map((r) => r.cancelled)]).toEqual([Array(9).fill('NETWORK'), Array(9).fill(true)]);
+    vi.advanceTimersByTime(44_999);
+    expect(codes).toHaveLength(9);
+    vi.advanceTimersByTime(1);
+    expect([codes[9], media.cancelled]).toEqual(['ảnh NETWORK', true]);
+  });
+
+  it('danh sách phim, phòng treo quá 15 giây thành NETWORK', () => {
+    vi.useFakeTimers();
+    const { staff, ctrl } = setup();
+    const codes: string[] = [];
+    const error = (e: ApiError) => codes.push(e.code);
+    staff.movies().subscribe({ error });
+    staff.rooms('c1').subscribe({ error });
+    const all = ctrl.match(() => true);
+    vi.advanceTimersByTime(14_999);
+    expect([codes, all.length]).toEqual([[], 2]);
+    vi.advanceTimersByTime(1);
+    expect([codes, all.map((r) => r.cancelled)]).toEqual([['NETWORK', 'NETWORK'], [true, true]]);
   });
 
   it('báo cáo ngày và doanh thu 7 ngày; lỗi thành ApiError', () => {

@@ -1,0 +1,106 @@
+@if (offline() && live.at(); as at) {
+  <app-stale-banner [at]="at" (retry)="live.reload()" />
+}
+<div class="ad-head">
+  <div class="ad-col cr-title">
+    <h1 class="ad-h1">Cụm rạp &amp; Phòng chiếu</h1>
+    <p class="ad-sub">Chọn một cụm để xem phòng, rồi mở trình vẽ để sửa sơ đồ ghế.</p>
+  </div>
+  <span class="ad-spacer"></span>
+  @if (live.status() === 'stale') {
+    <cb-live-indicator status="reconnecting" />
+  }
+  @if (owner()) {
+    <button #add cbButton variant="secondary" icon="plus" [disabled]="offline()" (click)="form.set({})">Thêm cụm rạp</button>
+  }
+</div>
+
+@if (cinema(); as cur) {
+  <div class="ad-split ad-split--l cr-split">
+    <nav class="ad-col cr-picks" aria-label="Cụm rạp">
+      @for (c of rap.cinemas(); track c.id) {
+        <button type="button" class="ad-pick cr-pick" [attr.aria-pressed]="c.id === cur.id" (click)="rap.selectCinema(c.id)">
+          <b class="cr-name">{{ c.name }}</b>
+          @if (c.address) {
+            <span class="ad-cap">{{ c.address }}</span>
+          }
+          <span class="ad-row ad-wrap ad-cap cr-facts">
+            @if (c.openingHours) {
+              <span class="ad-row"><svg cbIcon name="clock" [size]="14"></svg>{{ c.openingHours }}</span>
+            }
+            <span class="ad-row"><svg cbIcon name="monitor" [size]="14"></svg>{{ c.roomCount }} phòng</span>
+          </span>
+        </button>
+      }
+    </nav>
+    <section class="ad-col cr-main" aria-labelledby="rooms-h">
+      <div class="ad-card ad-pad ad-row">
+        <div class="ad-col cr-cinema">
+          <h2 id="rooms-h" class="ad-h2">{{ cur.name }}</h2>
+          @if (line(cur); as text) {
+            <span class="ad-cap">{{ text }}</span>
+          }
+        </div>
+        <button cbButton variant="ghost" icon="pencil" size="sm" [disabled]="offline()" (click)="form.set({ edit: cur })">Sửa thông tin cụm</button>
+        <a cbButton variant="primary" icon="plus" size="sm" [routerLink]="['/cum-rap', cur.id, 'phong-moi']">Thêm phòng</a>
+      </div>
+      @if (rooms(); as list) {
+        @if (list.length) {
+          <div class="ad-grid3 cr-rooms" [class.is-old]="offline()">
+            @for (r of list; track r.id) {
+              <article class="ad-card cr-room">
+                <div class="ad-row cr-room__head">
+                  <b class="cr-name">{{ r.name }}</b>
+                  @if (r.onSaleShows) {
+                    <cb-status-badge tone="success" icon="ticket">{{ r.onSaleShows }} suất đang bán</cb-status-badge>
+                  } @else {
+                    <cb-status-badge tone="info" icon="pencil">Chưa mở bán suất nào</cb-status-badge>
+                  }
+                </div>
+                <div class="cr-mini"><app-room-mini [layout]="r.layout" /></div>
+                <span class="ad-cap cr-mix"><b>{{ r.total }}</b>{{ r.mix && ' · ' + r.mix }}</span>
+                <div class="ad-row">
+                  <a cbButton variant="secondary" size="sm" icon="pencil" [routerLink]="['/cum-rap/phong', r.id]" [attr.aria-label]="'Mở trình vẽ ' + r.name">Mở trình vẽ</a>
+                </div>
+              </article>
+            }
+          </div>
+        } @else {
+          <div class="ad-card cr-state" [class.is-old]="offline()">
+            <cb-empty-state icon="monitor" title="Cụm này chưa có phòng chiếu">
+              <a cbButton cbActions variant="primary" icon="plus" [routerLink]="['/cum-rap', cur.id, 'phong-moi']">Thêm phòng</a>
+            </cb-empty-state>
+          </div>
+        }
+      } @else if (live.status() === 'loading') {
+        <div class="ad-grid3 cr-rooms" aria-busy="true" aria-label="Đang tải danh sách phòng">
+          @for (i of [0, 1, 2]; track i) {
+            <div class="ad-card cr-room">
+              <cb-skeleton width="45%" />
+              <cb-skeleton shape="rect" height="132px" />
+              <cb-skeleton width="70%" />
+            </div>
+          }
+        </div>
+      } @else {
+        <div class="ad-card cr-state">
+          <cb-error-state [kind]="failure().kind" [description]="failure().description">
+            <button cbButton cbActions variant="primary" icon="refresh-cw" (click)="live.reload()">Thử lại</button>
+          </cb-error-state>
+        </div>
+      }
+    </section>
+  </div>
+} @else {
+  <section class="ad-card cr-state">
+    <cb-empty-state icon="building-2" title="Rạp chưa có cụm nào" description="Thêm cụm rạp và phòng chiếu trước khi xếp lịch.">
+      @if (owner()) {
+        <button cbButton cbActions variant="primary" icon="plus" (click)="form.set({})">Thêm cụm rạp</button>
+      }
+    </cb-empty-state>
+  </section>
+}
+
+@if (form(); as f) {
+  <app-cinema-form [edit]="f.edit" [offline]="offline()" (saved)="onSaved($event)" (dismiss)="form.set(undefined)" />
+}

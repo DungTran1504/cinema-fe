@@ -1,4 +1,4 @@
-import { ApiError, CopyResult, MovieView, OpenResult, PriceType, RoomView, ShowtimeInput, ShowtimeView } from '@cinema/api-client';
+import { CopyResult, MovieView, OpenResult, PriceType, RoomView, ShowtimeInput, ShowtimeView } from '@cinema/api-client';
 import { formatDateKey, formatTime, TimelineRoom, TimelineShow } from '@cinema/ui';
 
 const MINUTE = 60_000;
@@ -46,8 +46,6 @@ export const TYPE_LABELS: Record<PriceType, string> = { NORMAL: 'Thường', VIP
 const startOf = (s: ShowtimeView) => Date.parse(s.startsAt);
 const endOf = (s: ShowtimeView) => Date.parse(s.endsAt);
 export const showTime = (s: ShowtimeView) => formatTime(new Date(s.startsAt));
-/** Mất phản hồi, hoặc server hỏng giữa chừng: có thể đã làm xong. */
-export const unsure = (e: ApiError) => e.status === 0 || e.status >= 500;
 /** Đã từng mở bán. */
 export const isOpened = (s: ShowtimeView) => s.status === 'ON_SALE' || s.status === 'CLOSED';
 

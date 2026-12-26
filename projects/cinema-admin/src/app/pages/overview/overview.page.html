@@ -17,7 +17,11 @@
 
 @if (!cinema()) {
   <section class="ad-card tq-state">
-    <cb-empty-state icon="building-2" title="Rạp chưa có cụm nào" description="Thêm cụm rạp và phòng chiếu trước khi xếp lịch." />
+    <cb-empty-state icon="building-2" title="Rạp chưa có cụm nào" description="Thêm cụm rạp và phòng chiếu trước khi xếp lịch.">
+      @if (owner()) {
+        <a cbButton cbActions variant="primary" icon="plus" routerLink="/cum-rap">Thêm cụm rạp</a>
+      }
+    </cb-empty-state>
   </section>
 } @else if (data()) {
   <div class="tq-body" [class.is-old]="live.status() === 'offline'">

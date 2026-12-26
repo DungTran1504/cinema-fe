@@ -4,7 +4,7 @@ import { Component } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 import { provideRouter } from '@angular/router';
 import { RouterTestingHarness } from '@angular/router/testing';
-import { ReportSummary, RoomView, ShowtimeView } from '@cinema/api-client';
+import { ReportSummary, RoomView, ShowtimeView, StaffRole } from '@cinema/api-client';
 import { RapStore } from '../../core/rap.store';
 import { AUTH, CINEMAS, CINEMAS_URL, TENANT, TENANT_URL, tokens } from '../../core/session.fixture';
 import { SessionStore } from '../../core/session.store';
@@ -32,7 +32,7 @@ const setOnLine = (v: boolean) => {
   window.dispatchEvent(new Event(v ? 'online' : 'offline'));
 };
 
-async function setup(cinemas = CINEMAS) {
+async function setup(cinemas = CINEMAS, roles: StaffRole[] = ['TENANT_OWNER']) {
   TestBed.configureTestingModule({
     providers: [
       provideRouter([{ path: 'tong-quan', component: OverviewPage }, { path: '**', component: Blank }]),
@@ -44,7 +44,7 @@ async function setup(cinemas = CINEMAS) {
   const ctrl = TestBed.inject(HttpTestingController);
   const rap = TestBed.inject(RapStore);
   const login = TestBed.inject(SessionStore).login('a@b.c', 'mat-khau', true);
-  ctrl.expectOne(`${AUTH}/login`).flush(tokens(1, { roles: ['TENANT_OWNER'] }));
+  ctrl.expectOne(`${AUTH}/login`).flush(tokens(1, { roles }));
   await login;
   const load = rap.load();
   ctrl.expectOne(TENANT_URL).flush(TENANT);
@@ -262,7 +262,14 @@ describe('OverviewPage', () => {
     expect(text($('.cb-state__title'))).toBe('Rạp chưa có cụm nào');
     expect(text($('.cb-state__desc'))).toBe('Thêm cụm rạp và phòng chiếu trước khi xếp lịch.');
     expect($('.cb-skel')).toBeNull();
+    expect(text($('.cb-state a[href="/cum-rap"]'))).toBe('Thêm cụm rạp');
     ctrl.verify();
+  });
+
+  it('rạp chưa có cụm: quản lý cụm không có nút thêm', async () => {
+    const { goto, $ } = await setup([], ['CINEMA_MANAGER']);
+    await goto();
+    expect([text($('.cb-state__title')), $('.cb-state a')]).toEqual(['Rạp chưa có cụm nào', null]);
   });
 
   it('đổi cụm thì gọi lại theo cụm mới, bỏ số và việc của cụm cũ dù về muộn', async () => {
@@ -288,18 +295,18 @@ describe('OverviewPage', () => {
     expect(issues().map((i) => i[0])).toEqual(['2 suất ngày mai còn ở Nháp']);
   });
 
-  it('Cần chú ý: đủ ba loại việc, chỉ suất nháp có link', async () => {
+  it('Cần chú ý: đủ ba loại việc, suất nháp và ghế hỏng có link', async () => {
     const { goto, report, extras, issues, $, $$ } = await setup();
     await goto();
     await report(summary({ noSeat: { orders: 1, pending: 0, amount: 190_000, pendingAmount: 0, latestCode: '8F2KQ' } }));
-    await extras([plannedShow('a', 'DRAFT')], [room('Phòng 3', 'F1', 'H18')]);
+    await extras([plannedShow('a', 'DRAFT')], [{ ...room('Phòng 3', 'F1', 'H18'), id: 'r3' }]);
     expect(issues()).toEqual([
       ['1 đơn không giữ được ghế', 'Đã hoàn tự động 190.000\u00a0₫ cho khách · 8F2KQ'],
       ['1 suất ngày mai còn ở Nháp', 'Khách chưa thấy các suất này trên trang bán vé'],
       ['Phòng 3 có 2 ghế hỏng', 'F1 và H18 đang khóa, không bán'],
     ]);
     expect(text($('section[aria-labelledby="attn"] .cb-badge'))).toBe('3 việc');
-    expect($$('.ad-list a').map((a) => [text(a), a.getAttribute('href')])).toEqual([['Mở bán', `/lich-chieu?ngay=${TOMORROW}`]]);
+    expect($$('.ad-list a').map((a) => [text(a), a.getAttribute('href')])).toEqual([['Mở bán', `/lich-chieu?ngay=${TOMORROW}`], ['Sửa', '/cum-rap/phong/r3']]);
   });
 
   it('không có việc nào', async () => {

@@ -2,6 +2,7 @@ import { Component } from '@angular/core';
 import { Routes } from '@angular/router';
 import { CHECKERS, MANAGERS, SELLERS, staffGuard } from './core/staff.guard';
 import { BlockedPage } from './pages/blocked/blocked.page';
+import { unsavedGuard } from './shared/unsaved-changes';
 
 /** Đường dẫn không tên: staffGuard chuyển về màn theo vai trò. */
 @Component({ selector: 'app-empty-page', template: '' })
@@ -22,6 +23,12 @@ export const routes: Routes = [
     children: [
       { path: 'tong-quan', loadComponent: () => import('./pages/overview/overview.page').then((m) => m.OverviewPage), canActivate: [staffGuard], data: { roles: MANAGERS } },
       { path: 'lich-chieu', loadComponent: () => import('./pages/schedule/schedule.page').then((m) => m.SchedulePage), canActivate: [staffGuard], data: { roles: MANAGERS } },
+      { path: 'phim', loadComponent: () => import('./pages/movies/movies.page').then((m) => m.MoviesPage), canActivate: [staffGuard], data: { roles: MANAGERS } },
+      { path: 'phim/moi', loadComponent: () => import('./pages/movies/movie-form.page').then((m) => m.MovieFormPage), canActivate: [staffGuard], canDeactivate: [unsavedGuard], data: { roles: MANAGERS } },
+      { path: 'phim/:id', loadComponent: () => import('./pages/movies/movie-form.page').then((m) => m.MovieFormPage), canActivate: [staffGuard], canDeactivate: [unsavedGuard], data: { roles: MANAGERS } },
+      { path: 'cum-rap', loadComponent: () => import('./pages/rooms/rooms.page').then((m) => m.RoomsPage), canActivate: [staffGuard], data: { roles: MANAGERS } },
+      { path: 'cum-rap/phong/:roomId', loadComponent: () => import('./pages/editor/editor.page').then((m) => m.EditorPage), canActivate: [staffGuard], canDeactivate: [unsavedGuard], data: { roles: MANAGERS } },
+      { path: 'cum-rap/:cinemaId/phong-moi', loadComponent: () => import('./pages/editor/editor.page').then((m) => m.EditorPage), canActivate: [staffGuard], canDeactivate: [unsavedGuard], data: { roles: MANAGERS } },
     ],
   },
   { path: '**', component: EmptyPage, canActivate: [staffGuard] },

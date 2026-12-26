@@ -31,7 +31,7 @@ export interface Attention {
   tone: Tone;
   title: string;
   desc: string;
-  link?: { label: string; path: string; query: Record<string, string> };
+  link?: { label: string; path: string; query?: Record<string, string> };
 }
 
 export interface ShowStatus {
@@ -121,7 +121,12 @@ export function attention(s: ReportSummary, tomorrow: ShowtimeView[], rooms: Roo
   for (const r of rooms) {
     const broken = r.layout.seats.filter((x) => x.broken).map((x) => x.label);
     if (broken.length > 0)
-      list.push({ tone: 'neutral', title: `${r.name} có ${broken.length} ghế hỏng`, desc: `${seatList(broken)} đang khóa, không bán` });
+      list.push({
+        tone: 'neutral',
+        title: `${r.name} có ${broken.length} ghế hỏng`,
+        desc: `${seatList(broken)} đang khóa, không bán`,
+        link: { label: 'Sửa', path: `/cum-rap/phong/${r.id}` },
+      });
   }
   return list;
 }

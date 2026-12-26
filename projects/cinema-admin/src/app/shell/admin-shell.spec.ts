@@ -1,6 +1,6 @@
 import { provideHttpClient, withInterceptors } from '@angular/common/http';
 import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
-import { Component } from '@angular/core';
+import { Component, DestroyRef, signal } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 import { provideRouter, Router, Routes, withComponentInputBinding } from '@angular/router';
 import { RouterTestingHarness } from '@angular/router/testing';
@@ -9,6 +9,7 @@ import { routes } from '../app.routes';
 import { RapStore } from '../core/rap.store';
 import { AUTH, CINEMAS, CINEMAS_URL, settle, TENANT, TENANT_URL, tokens } from '../core/session.fixture';
 import { SessionStore } from '../core/session.store';
+import { UnsavedChanges } from '../shared/unsaved-changes';
 import { NAV, navFor } from './nav';
 
 const text = (e: Element | null | undefined) => (e?.textContent ?? '').replace(/\s+/g, ' ').trim();
@@ -17,8 +18,11 @@ const paths = (list: Routes): string[] => list.flatMap((r) => [...(r.path ? [`/$
 @Component({ template: '' })
 class Blank {}
 
-/** Route thật, riêng trang trong khung để trống: mỗi trang có spec riêng. */
-const shellOnly = routes.map((r) => ({ ...r, children: r.children?.map((c) => ({ ...c, loadComponent: undefined, component: Blank })) }));
+/** Route thật, riêng trang trong khung để trống: mỗi trang có spec riêng. Thêm một trang con để kiểm menu. */
+const shellOnly = routes.map((r) => ({
+  ...r,
+  children: r.children && [...r.children.map((c) => ({ ...c, loadComponent: undefined, component: Blank })), { path: 'cum-rap/phong/r1', component: Blank }],
+}));
 
 interface Options {
   user?: Partial<StaffUser>;
@@ -83,35 +87,37 @@ describe('AdminShell', () => {
     document.documentElement.removeAttribute('style');
   });
 
-  it('menu: 4 mục đúng thứ tự, chỉ mục có màn', async () => {
+  it('menu: 6 mục đúng thứ tự, chỉ mục có màn', async () => {
     const { $, $$, links } = await setup();
     expect($('nav')!.getAttribute('aria-label')).toBe('Quản trị rạp');
     expect(links().map((a) => [text(a), a.getAttribute('href')])).toEqual([
       ['Tổng quan', '/tong-quan'],
       ['Lịch chiếu', '/lich-chieu'],
+      ['Phim', '/phim'],
+      ['Cụm rạp & Phòng chiếu', '/cum-rap'],
       ['Bán tại quầy', '/quay'],
       ['Soát vé', '/soat-ve'],
     ]);
     expect($$('.ad-navlabel').map(text)).toEqual(['Tại rạp']);
-    expect($$('ul.ad-nav').map((ul) => ul.querySelectorAll('li > a').length)).toEqual([2, 2]);
-    for (const label of ['Phim', 'Đơn hàng']) expect(text($('nav'))).not.toContain(label);
+    expect($$('ul.ad-nav').map((ul) => ul.querySelectorAll('li > a').length)).toEqual([4, 2]);
+    for (const label of ['Bảng giá', 'Đơn hàng']) expect(text($('nav'))).not.toContain(label);
     expect(links().every((a) => a.querySelector('svg.cb-icon'))).toBe(true);
   });
 
   it('mọi mục menu đều có route', () => {
-    expect(NAV).toHaveLength(4);
+    expect(NAV).toHaveLength(6);
     for (const it of NAV) expect(paths(routes)).toContain(it.path);
   });
 
   it('menu theo vai trò', () => {
     const labels = (...roles: StaffUser['roles']) => navFor(roles).map((it) => it.label);
-    expect(labels('CINEMA_MANAGER')).toEqual(['Tổng quan', 'Lịch chiếu', 'Bán tại quầy', 'Soát vé']);
+    expect(labels('CINEMA_MANAGER')).toEqual(['Tổng quan', 'Lịch chiếu', 'Phim', 'Cụm rạp & Phòng chiếu', 'Bán tại quầy', 'Soát vé']);
     expect(labels('CASHIER')).toEqual(['Bán tại quầy']);
     expect(labels('TICKET_CHECKER')).toEqual(['Soát vé']);
     expect(labels('CASHIER', 'TICKET_CHECKER')).toEqual(['Bán tại quầy', 'Soát vé']);
   });
 
-  it('đánh dấu mục đang mở, kể cả khi địa chỉ có ngày', async () => {
+  it('đánh dấu mục đang mở, kể cả khi địa chỉ có ngày hoặc ở trang con', async () => {
     const { $, current, router, draw, links } = await setup();
     const shell = $('app-admin-shell');
     expect(current()).toEqual(['Tổng quan']);
@@ -121,6 +127,16 @@ describe('AdminShell', () => {
     await router.navigateByUrl('/lich-chieu?ngay=2026-12-25');
     await draw();
     expect(current()).toEqual(['Lịch chiếu']);
+    for (const url of ['/phim', '/phim/moi']) {
+      await router.navigateByUrl(url);
+      await draw();
+      expect([router.url, current()]).toEqual([url, ['Phim']]);
+    }
+    for (const url of ['/cum-rap', '/cum-rap/phong/r1']) {
+      await router.navigateByUrl(url);
+      await draw();
+      expect([router.url, current()]).toEqual([url, ['Cụm rạp & Phòng chiếu']]);
+    }
     // khung giữ nguyên khi đổi trang
     expect($('app-admin-shell')).toBe(shell);
   });
@@ -146,7 +162,7 @@ describe('AdminShell', () => {
     for (const cinemas of [CINEMAS.slice(0, 1), []]) {
       const { $, links } = await setup({ user: { roles: ['CINEMA_MANAGER'] }, cinemas });
       expect($('select')).toBeNull();
-      expect(links()).toHaveLength(4);
+      expect(links()).toHaveLength(6);
       TestBed.resetTestingModule();
     }
   });
@@ -249,6 +265,35 @@ describe('AdminShell', () => {
     ctrl.expectOne(`${AUTH}/logout`);
     expect(session.state()).toBe('out');
     expect(router.url).toBe('/dang-nhap');
+  });
+
+  it('đăng xuất cũng hỏi', async () => {
+    const { $, $$, ctrl, router, session, account, logout, openMenu, draw } = await setup();
+    const dirty = signal(true);
+    TestBed.inject(UnsavedChanges).track(dirty, TestBed.inject(DestroyRef));
+    const press = async (label: string) => {
+      $$<HTMLButtonElement>('.cb-dialog__actions button').find((b) => text(b) === label)!.click();
+      await draw();
+    };
+    const askLogout = async () => {
+      await openMenu();
+      logout()!.focus();
+      logout()!.click();
+      logout()!.click();
+      await draw();
+    };
+    await askLogout();
+    expect([text($('.cb-dialog__title')), text($('.cb-dialog__desc'))]).toEqual(['Bạn có thay đổi chưa lưu', 'Rời trang này thì mất các thay đổi vừa làm.']);
+    expect([$$('.cb-dialog').length, text(document.activeElement)]).toEqual([1, 'Ở lại']);
+    await press('Ở lại');
+    ctrl.expectNone(`${AUTH}/logout`);
+    expect([$('.cb-dialog'), session.state(), router.url]).toEqual([null, 'in', '/tong-quan']);
+    // nút Đăng xuất đã mất cùng menu
+    expect(document.activeElement).toBe(account());
+    await askLogout();
+    await press('Rời trang');
+    ctrl.expectOne(`${AUTH}/logout`);
+    expect([$('.cb-dialog'), session.state(), router.url]).toEqual([null, 'out', '/dang-nhap']);
   });
 
   it('Bỏ qua menu: điểm dừng Tab đầu tiên, nhảy tới nội dung mà không đổi địa chỉ', async () => {

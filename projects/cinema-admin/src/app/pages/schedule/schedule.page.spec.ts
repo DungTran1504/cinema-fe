@@ -5,7 +5,7 @@ import { Component } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 import { provideRouter, Router } from '@angular/router';
 import { RouterTestingHarness } from '@angular/router/testing';
-import { RoomView, ShowtimeView } from '@cinema/api-client';
+import { RoomView, ShowtimeView, StaffRole } from '@cinema/api-client';
 import { RapStore } from '../../core/rap.store';
 import { AUTH, CINEMAS, CINEMAS_URL, TENANT, TENANT_URL, tokens } from '../../core/session.fixture';
 import { SessionStore } from '../../core/session.store';
@@ -46,7 +46,7 @@ const C = show('c', '20:45', 1, 3);
 const SOLD = show('d', '10:00', 2, 3, { status: 'ON_SALE' });
 const LIST = [SOLD, A, B, C];
 
-async function setup(cinemas = CINEMAS) {
+async function setup(cinemas = CINEMAS, roles: StaffRole[] = ['TENANT_OWNER']) {
   TestBed.configureTestingModule({
     providers: [
       provideRouter([{ path: 'lich-chieu', component: SchedulePage }, { path: '**', component: Blank }]),
@@ -60,7 +60,7 @@ async function setup(cinemas = CINEMAS) {
   const rap = TestBed.inject(RapStore);
   router.setUpLocationChangeListener();
   const login = TestBed.inject(SessionStore).login('a@b.c', 'mat-khau', true);
-  ctrl.expectOne(`${AUTH}/login`).flush(tokens(1, { roles: ['TENANT_OWNER'] }));
+  ctrl.expectOne(`${AUTH}/login`).flush(tokens(1, { roles }));
   await login;
   const load = rap.load();
   ctrl.expectOne(TENANT_URL).flush(TENANT);
@@ -226,14 +226,20 @@ describe('SchedulePage', () => {
       const a = await setup();
       await a.goto();
       await a.serve({}, []);
-      expect(text(a.$('.cb-state'))).toBe('Cụm này chưa có phòng chiếu');
+      expect(text(a.$('.cb-state__title'))).toBe('Cụm này chưa có phòng chiếu');
+      expect([text(a.$('.cb-state a')), a.$('.cb-state a')?.getAttribute('href')]).toEqual(['Thêm phòng', '/cum-rap/c1/phong-moi']);
       expect([a.$('cb-schedule-timeline'), a.button('Tạo suất')!.disabled, a.button('Sao chép từ ngày trước')!.disabled]).toEqual([null, true, true]);
       TestBed.resetTestingModule();
       const b = await setup([]);
       await b.goto();
       expect(text(b.$('.cb-state__title'))).toBe('Rạp chưa có cụm nào');
       expect(b.button('Tạo suất')!.disabled).toBe(true);
+      expect([text(b.$('.cb-state a')), b.$('.cb-state a')?.getAttribute('href')]).toEqual(['Thêm cụm rạp', '/cum-rap']);
       b.ctrl.verify();
+      TestBed.resetTestingModule();
+      const c = await setup([], ['CINEMA_MANAGER']);
+      await c.goto();
+      expect([text(c.$('.cb-state__title')), c.$('.cb-state a')]).toEqual(['Rạp chưa có cụm nào', null]);
     });
 
     it('suất ở phòng vừa thêm: hỏi lại phòng rồi mới vẽ', async () => {

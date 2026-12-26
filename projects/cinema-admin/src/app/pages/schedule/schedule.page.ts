@@ -1,6 +1,6 @@
 import { ChangeDetectionStrategy, Component, computed, DestroyRef, effect, inject, linkedSignal, signal, untracked } from '@angular/core';
 import { toSignal } from '@angular/core/rxjs-interop';
-import { ActivatedRoute, Router } from '@angular/router';
+import { ActivatedRoute, Router, RouterLink } from '@angular/router';
 import { MovieView, RoomView, ServerClock, ShowtimeView, StaffApi, toApiError } from '@cinema/api-client';
 import { LiveIndicatorComponent } from '@cinema/seat-map';
 import {
@@ -20,12 +20,14 @@ import {
 } from '@cinema/ui';
 import { firstValueFrom, map } from 'rxjs';
 import { RapStore } from '../../core/rap.store';
+import { SessionStore } from '../../core/session.store';
 import { DAY_MS, shiftDay } from '../../shared/day';
 import { LiveData } from '../../shared/live-data';
 import { loadFailure } from '../../shared/load-failure';
 import { pollWhileVisible } from '../../shared/poll';
 import { StaleBannerComponent } from '../../shared/stale-banner';
-import { copyNotices, DaySchedule, isOpened, Notice, openNotices, pickShow, roomRows, savedNotice, seatTypes, sellable, showTime, ShowtimeSaved, toTimeline, unsure } from './schedule.model';
+import { unsure } from '../../shared/unsure';
+import { copyNotices, DaySchedule, isOpened, Notice, openNotices, pickShow, roomRows, savedNotice, seatTypes, sellable, showTime, ShowtimeSaved, toTimeline } from './schedule.model';
 import { ShowtimeDrawerComponent } from './showtime-drawer';
 import { ShowtimeFormComponent } from './showtime-form';
 
@@ -60,6 +62,7 @@ interface FormOpen {
   selector: 'app-schedule-page',
   changeDetection: ChangeDetectionStrategy.OnPush,
   imports: [
+    RouterLink,
     ActionsSlotDirective,
     ButtonComponent,
     DialogComponent,
@@ -82,6 +85,7 @@ export class SchedulePage {
   private readonly router = inject(Router);
   private readonly route = inject(ActivatedRoute);
   protected readonly cinema = inject(RapStore).cinema;
+  protected readonly owner = inject(SessionStore).owner;
 
   private readonly nowMs = signal(this.serverNow());
   private readonly today = computed(() => vnDateKey(new Date(this.nowMs())));

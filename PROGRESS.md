@@ -263,7 +263,7 @@
 - [x] Khung chung: thanh bên theo vai trò, thanh trên
   - `/tong-quan`, `/lich-chieu` nằm trong khung (chủ rạp, quản lý cụm); `/quay`, `/soat-ve` vẫn toàn màn và có nút `Về trang quản trị`.
   - Khác nguồn `d4-Nav`, `d4-Top`:
-    - Menu chỉ có 4 mục đã có màn: Tổng quan, Lịch chiếu, Bán tại quầy, Soát vé. 6 mục còn lại và số đếm ở Đơn hàng thêm khi có màn (6b, 6c).
+    - Menu chỉ có mục đã có màn: Tổng quan, Lịch chiếu, Phim, Cụm rạp & Phòng chiếu (hai mục sau từ 6b), Bán tại quầy, Soát vé. 4 mục còn lại và số đếm ở Đơn hàng thêm ở 6c.
     - Bỏ ô tìm nhanh, chuông thông báo, `Tất cả cụm rạp`; ô chọn cụm chỉ hiện khi có từ 2 cụm.
     - Thêm link `Bỏ qua menu` (chỉ thấy khi Tab tới) và menu tài khoản có `Đăng xuất` (nguồn chỉ vẽ mũi tên). Thanh bên đứng yên khi cuộn trang dài.
   - Không tải được mã của màn (rớt mạng khi bấm sang màn chưa mở lần nào, hoặc rạp vừa lên bản mới): đang ở một màn thì ở lại và có thông báo; mới mở trang hoặc vừa đăng nhập thì hiện trang mất mạng có `Thử lại`. Chữ thông báo tự đặt.
@@ -289,7 +289,7 @@
   - Tự hỏi lại mỗi 15 giây (`summary` + `revenue-7d`); suất ngày mai và phòng chỉ hỏi khi mở trang, đổi cụm, sang ngày, hoặc hiện lại tab. Qua 0 giờ tự sang ngày mới.
   - Cách tính: doanh thu và vé theo ngày trả tiền; lấp đầy = ghế đã bán / ghế bán được của các suất trong ngày; so với cùng thứ tuần trước tới cùng giờ. Cột Doanh thu trong bảng là của cả suất nên cộng lại không bằng thẻ Doanh thu.
   - Khác nguồn `d4-Overview`, `d5-State`:
-    - Chưa có link `Xem` (đơn không giữ được ghế) và `Sửa` (ghế hỏng), chờ màn Đơn hàng (6c) và Trình vẽ (6b).
+    - Chưa có link `Xem` (đơn không giữ được ghế), chờ màn Đơn hàng (6c). Link `Sửa` (ghế hỏng) có từ 6b, mở đúng phòng trong Trình vẽ.
     - `Xuất báo cáo` tải CSV của số đang hiện, tạo ngay trên trình duyệt.
     - Phân loại tuổi trong bảng không có chú giải khi rê chuột: khung cuộn của bảng cắt mất ở dòng đầu, và mỗi dòng thêm một lần Tab.
     - Khi đang kết nối lại vẫn giữ giờ cập nhật và nút `Xuất báo cáo` ở đầu trang.
@@ -349,7 +349,7 @@
     5. Doanh thu theo ngày trả tiền, so với cùng thứ tuần trước tới cùng giờ; lấp đầy không tính suất hủy và ghế hỏng.
     6. Refresh token vừa xoay dùng lại được trong 20 giây, dùng muộn hơn thì thu hồi cả phiên.
     7. Quầy tự sinh mã lượt giữ và gửi kèm.
-  - Chênh lệch còn lại so với ảnh: các điểm "Khác nguồn" ở ba mục trên. `trang-thai.trong.png` có 3 bước dẫn sang Trình vẽ, Phim, Bảng giá: 6a chỉ có chữ, 6b và 6c gắn lại.
+  - Chênh lệch còn lại so với ảnh: các điểm "Khác nguồn" ở ba mục trên. `trang-thai.trong.png` có 3 bước dẫn sang Trình vẽ, Phim, Bảng giá: 6a chỉ có chữ; 6b đã gắn nút `Thêm cụm rạp`, `Thêm phòng` (Tổng quan, Lịch chiếu), phần Bảng giá chờ 6c.
   - Minor để sau:
     - Suất đã hủy vẫn chiếm chỗ trên lịch: bấm vào đó mở chi tiết, muốn xếp suất khác thì dùng nút `Tạo suất` hoặc bấm khe trống bên cạnh.
     - Trang khách cũng không có phản ứng khi rớt mạng rồi bấm sang màn chưa tải; có mạng thì bấm lại được.
@@ -365,9 +365,70 @@
     - Đang điền hộp tạo, sửa đúng lúc qua 0 giờ mà địa chỉ không có `?ngay=` thì hộp tự đóng.
     - Hai người cùng đổi một loại giá thì người lưu sau thắng, không báo.
     - Mới kiểm bằng unit test: tab ẩn rồi hiện lại thì hỏi số liệu ngay; mở bán bị từ chối vì suất đã có khách giữ ghế.
-- [ ] Phim (+ sửa)
-- [ ] Cụm rạp & Phòng chiếu
-- [ ] Trình vẽ sơ đồ ghế (+ phòng mới)
+- [x] Phim (+ sửa)
+  - `/phim`: lọc theo trạng thái và phân loại, tìm không dấu, số đếm từng mục. Tự hỏi lại mỗi 60 giây; riêng số suất lỗi thì cột đó về `—`, danh sách vẫn dùng được.
+  - `/phim/moi`, `/phim/:id`: chọn ảnh là tải lên ngay; lỗi hiện ở đúng ô; ngôn ngữ, thể loại lạ được giữ nguyên khi chỉ sửa ô khác. Đổi thời lượng thì nhắc các suất đã xếp giữ giờ cũ.
+  - Hai người cùng sửa: báo `Phim này vừa được người khác sửa.`, `Lấy bản mới` thì ô mình đã đổi vẫn giữ. Mất phản hồi: đối chiếu với server rồi mới báo.
+  - Còn thay đổi chưa lưu mà rời trang (menu, Back, F5, đăng xuất) thì hỏi lại; dùng chung với Trình vẽ (`UnsavedChanges`).
+  - Khác nguồn `d4-Movies`, `d4-MovieForm`:
+    - Poster tối đa 2 MB (nguồn ghi 5 MB). Huy hiệu ở đầu form chỉ kèm ngày khi phim Sắp chiếu. Form thêm cũng ghi `Tải ảnh khác`, `Lưu thay đổi`.
+    - Chú giải phân loại tuổi trong bảng mở sang phải để khung cuộn không cắt mất.
+    - Poster hỏng thì vẽ hình theo tên phim (sửa ở `cb-poster`, trang khách cũng hưởng).
+  - Kiểm bằng `playwright-core`: backend thật (thêm phim kèm ảnh, ảnh sai cỡ, sai loại, quá 2 MB, hai cửa sổ cùng sửa, cắt phản hồi khi thêm và sửa, chỉ dùng bàn phím) 10/10 ca; số liệu bản mẫu giả bằng route ở 1024, 1366, 1440.
+- [x] Cụm rạp & Phòng chiếu
+  - `/cum-rap`: chọn cụm ở cột trái và ở thanh trên là một; thẻ phòng có sơ đồ thu nhỏ, số ghế theo loại, số suất đang bán. Thêm, sửa cụm trong hộp thoại; chỉ chủ rạp thêm được cụm.
+  - Khác nguồn `d4-Rooms`: bỏ `2D · 3D` vì phòng không có thuộc tính này; số ghế hỏng ghi thêm `n hỏng`; phòng chưa bán thì ghi `Chưa mở bán suất nào`; dưới 1440px số cột thẻ phòng tự co. Hộp thêm, sửa cụm không có trong nguồn, chữ tự đặt.
+  - Kiểm bằng `playwright-core`: backend thật (thêm, sửa cụm, tên trùng, mất phản hồi, cụm chưa có phòng, quản lý cụm). `/phim`, form phim, `/cum-rap`, trình vẽ ở 1024, 1200, 1366, 1440, 1920 không tràn ngang.
+- [x] Trình vẽ sơ đồ ghế (+ phòng mới)
+  - `/cum-rap/phong/:id`, `/cum-rap/:cinemaId/phong-moi`: tô bằng chuột hoặc bàn phím, hoàn tác 100 bước, xem như khách, kiểm lỗi. Phòng mới bắt đầu từ 3 mẫu hoặc tự nhập số hàng × số cột.
+  - Lưu có kiểm phiên bản: người khác vừa sửa thì bản đang vẽ còn nguyên, chọn `Lấy bản mới` hoặc `Lưu đè bản đó`. Mất phản hồi thì xem server trước rồi mới gửi lại, không ra hai phòng.
+  - Khác nguồn `d4-Editor`, `d4-Editor-new`:
+    - Thêm ô `Tên phòng` và nút `Đổi kích thước`; bớt hàng, cột mà mất ghế thì hỏi lại.
+    - Dấu hỏng ở lại khi đổi loại ghế; `Ghế hỏng` kéo qua vùng lẫn lộn thì tất cả thành hỏng (nguồn đảo từng ghế). Xóa hoặc đè một nửa ghế đôi không để lại nửa ghế.
+    - Chạm nửa nào của ghế đôi cũng là chạm cả ghế. Ô trống có vòng focus.
+    - Ảnh ghi 204 ghế bán được vì lúc chụp L9 thiếu một ô; sơ đồ đủ là 205.
+  - Phòng đánh số riêng (tạo ngoài trình vẽ) có câu nhắc; lưu lại thì số ghế đánh theo chiều đã chọn.
+  - Kiểm bằng `playwright-core` trên backend thật 13/13 ca: 5 công cụ bằng chuột, vẽ và lưu một phòng chỉ bằng bàn phím, phòng 26 × 40, hai cửa sổ cùng sửa (thử cả hai nút), cắt phản hồi khi thêm và sửa, Back, F5, đăng xuất, đổi cụm lúc đang vẽ; 1024, 1200, 1366, 1440.
+- [x] Vòng demo trên backend thật (bước 6b, 26/12, `playwright-core`, Hải Đăng, cụm mới `Thử 6b Demo`)
+  - Chủ rạp 1440×900, khách 390×844, quầy 1366×768, soát vé 390×844:
+    - Thêm phim kèm poster ⇒ thêm cụm ⇒ thêm phòng từ mẫu `Vừa`, khoét lối đi giữa, đánh dấu E6 hỏng ⇒ xếp suất 13:00, mở bán. Riêng giá của cụm mới đặt bằng `PUT /api/v1/core/admin/cinemas/{id}/prices` vì màn Bảng giá ở 6c.
+    - Khách thấy phim, poster và sơ đồ khớp bản vẽ cả 185 ghế (hàng, cột, loại, nhãn, ghế hỏng), mua D5 qua cổng thử nghiệm.
+    - Xóa đúng ô D5 rồi lưu phòng: trang khách và quầy của suất 13:00 vẫn đúng 185 ghế cũ, D5 `đã bán`; vé D5 còn nguyên và soát hợp lệ; quầy bán tiếp E7 được. Suất 16:00 mở sau đó khớp cả 184 ghế của bản vẽ mới, D5 mới nằm lệch một cột.
+    - Quầy và soát vé của cụm mới chạy bằng tài khoản chủ rạp: thu ngân, soát vé, quản lý mẫu chỉ có quyền ở Hải Đăng Nha Trang.
+  - `Vẫn ngừng chiếu` khi phim còn 2 suất đang bán: trang chủ mất phim, `/phim/:id` báo không tìm thấy; vé đã mua vẫn xem, tra cứu và soát được. Hai suất **vẫn bán**: còn ở quầy và Lịch chiếu, khách mở thẳng địa chỉ chọn ghế vẫn giữ được ghế, mua online qua API vẫn thành công.
+  - Ca biên:
+    - Quản lý cụm: không có `Thêm cụm rạp`; mở phòng của cụm khác ⇒ `Bạn không có quyền xem trang này`. Thu ngân mở `/phim`, `/cum-rap`, trình vẽ ⇒ trang không có quyền.
+    - Hết phiên khi đang vẽ, cả lúc hộp hỏi rời trang đang mở: hộp hết phiên nằm trên cùng, đăng nhập lại về đúng phòng, không bị hỏi rời trang.
+    - Rớt mạng rồi bấm sang `/phim`, `/cum-rap`, trình vẽ lần đầu: ở lại và có thông báo, có mạng lại thì vào được. Mở thẳng địa chỉ mà không tải được mã: trang mất mạng, `Thử lại` vào được.
+    - Màn cũ: Tổng quan đúng số vé, doanh thu của cụm mới; tạo, mở bán, hủy một suất; thu ngân bán 1 vé và soát vé đúng vai ở Nha Trang.
+  - Dùng giả: camera (canvas phát QR thật), `window.print`, 401 ở ca hết phiên, mã của màn bị chặn tải ở ca mở thẳng địa chỉ.
+  - Console: chỉ có 401, 403, 404, 409 cố ý và lỗi tải lúc ngắt mạng.
+  - Quyết định của bước 6b (chốt 25/12):
+    1. Phim và phòng có số phiên bản: lưu trên bản cũ thì bị báo, chọn lấy bản mới hoặc (với phòng) lưu đè. Thông tin cụm thì người lưu sau thắng.
+    2. Poster tối đa 2 MB.
+    3. Trình vẽ có ô `Tên phòng`, nút `Đổi kích thước`; không sửa tay tên hàng, số ghế.
+    4. Tự nhập số hàng × số cột thì điền sẵn ghế thường.
+    5. `Suất tuần này` đếm thứ Hai tới Chủ Nhật, mọi cụm, gồm suất nháp, không gồm suất hủy.
+    6. Ngừng chiếu khi còn suất đang bán: hỏi lại, không chặn, không tự hủy suất.
+  - Chốt 26/12, làm ở PR riêng ngay sau 6b (cần sửa `cinema-be`):
+    1. Ẩn cụm chưa có suất ở ô chọn cụm của trang khách (nay backend trả mọi cụm); quầy giữ nguyên.
+    2. Phim ngừng chiếu thì ngừng bán online các suất còn mở (nay khách có địa chỉ vẫn mua được); quầy vẫn bán. Cùng lúc: hỏi lại số suất ngay trước khi lưu, sửa câu chữ của hộp Ngừng chiếu.
+  - Chưa kiểm: Safari, Firefox, trình đọc màn hình, vẽ bằng cảm ứng; quản lý cụm lưu thật, chủ rạp và quản lý cùng sửa một phòng (tài khoản quản lý mẫu không có quyền ở cụm thử).
+  - Dữ liệu thử còn ở Hải Đăng local (không có API xóa): 3 cụm, 7 phòng, 10 phim Ngừng chiếu, tên đều bắt đầu `Thử 6b`; hai suất 26/12 của cụm `Thử 6b Demo` đã có vé.
+  - Minor để sau:
+    - Giữ phím Enter ở ô số của hộp Đổi kích thước thì vượt qua bước `Vẫn đổi` (hoàn tác được); bấm một lần thì đúng.
+    - Tên dài không có dấu cách thì tràn ở tiêu đề form phim và địa chỉ cụm. Trình vẽ báo lỗi console khi trình duyệt phát phím không có tên (mới thử bằng sự kiện giả).
+    - Hộp hết phiên ghi "trang đang xem được giữ nguyên" dù trang có thay đổi chưa lưu thì mất.
+    - Hết phiên khi đang vẽ thì đăng nhập lại mất bản vẽ. Giữ được nếu đăng nhập ở tab khác (bật Ghi nhớ) rồi mới bấm `Đăng nhập lại`.
+    - Thêm phim, thêm cụm, thêm phòng mất phản hồi, bấm lưu lại khi server vẫn chưa ghi xong lần đầu thì vẫn có thể ra hai bản; chặn hẳn cần khóa chống trùng ở `cinema-be`.
+    - Ảnh tải lên rồi bỏ không dùng vẫn nằm trong bảng media.
+    - Rời `/phim` rồi quay lại thì bộ lọc về mặc định. Câu báo 403 ở Phim ghi "của cụm này" dù phim là của cả rạp.
+    - Quản lý mở địa chỉ thêm phòng ở cụm khác thì báo `Không tìm thấy cụm rạp`, không phải không có quyền. Trang không có quyền trong trình vẽ chỉ có nút `Thử lại`.
+    - Phòng tạo thẳng qua API có nhãn hàng trùng, hoặc nhãn là số từ 11 hàng, thì đánh số lại sẽ trùng nhãn và server từ chối; mục Kiểm lỗi không báo trước.
+    - Ghế đôi thiếu ô phải bấm `Đôi` vào chính ghế lỗi, bấm ô bên cạnh thì không nối lại.
+    - Lưu phòng xong về `/cum-rap` thì focus về đầu trang. Ở 1024 bấm một lỗi ở hàng trên thì ghế được chọn có thể nằm ngoài màn. Trang Không có quyền không có tiêu đề `h1`/`h2`.
+    - Trang đích tự chuyển hướng tiếp thì có thể bị hỏi rời trang lần hai (suy từ mã router, chưa gặp).
+    - 7 spec cũ tự khai `provideRouter` nên không chạy cấu hình router mới.
 - [ ] Bảng giá
 - [ ] Đơn hàng (+ ngăn kéo chi tiết)
 - [ ] Nhân viên (+ mời)

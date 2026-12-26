@@ -29,10 +29,14 @@ Node **20.19.0** (`.nvmrc`). Luôn gọi CLI bằng `npx ng` (bản trong `node_
   |---|---|---|
   | `/tong-quan` | chủ rạp, quản lý cụm | trong khung quản trị, tự hỏi lại mỗi 15 giây |
   | `/lich-chieu` | chủ rạp, quản lý cụm | trong khung; `?ngay=YYYY-MM-DD`, bỏ trống là hôm nay theo giờ VN |
+  | `/phim`, `/phim/moi`, `/phim/:id` | chủ rạp, quản lý cụm | trong khung; phim dùng chung cho mọi cụm |
+  | `/cum-rap` | chủ rạp, quản lý cụm | trong khung; chỉ chủ rạp thêm được cụm |
+  | `/cum-rap/phong/:roomId`, `/cum-rap/:cinemaId/phong-moi` | chủ rạp, quản lý cụm | Trình vẽ sơ đồ ghế, trong khung |
   | `/quay` | chủ rạp, quản lý cụm, thu ngân | toàn màn; `?suat=<id suất>` |
   | `/soat-ve` | chủ rạp, quản lý cụm, soát vé | toàn màn |
 
   - Màn mới trong khung: thêm route con ở `app.routes.ts` kèm `data.roles`, một dòng ở `shell/nav.ts`; tải dữ liệu bằng `LiveData` (`shared/live-data.ts`).
+  - Trang có form: gọi `UnsavedChanges.track(dirty, destroyRef)` (`shared/unsaved-changes.ts`) trong constructor và thêm `canDeactivate: [unsavedGuard]` ở route. Lưu xong phải đưa `dirty` về `false` trước khi chuyển trang.
   - Tài khoản mẫu: `chu-rap@`, `quan-ly@`, `thu-ngan@`, `soat-ve@` + `may-xanh.example.com` hoặc `hai-dang.example.com`; mật khẩu là `SEED_STAFF_PASSWORD` trong `scripts/seed-dev.example.env`. Sai 5 lần trong 15 phút thì bị khoá.
   - In vé: thu tiền xong tự mở hộp thoại in, khổ giấy 80 mm do trang tự đặt. Chạy Chrome với `--kiosk-printing` để in thẳng, không hỏi.
   - Camera ở `/soat-ve` chỉ mở được trên `localhost` hoặc HTTPS; không có camera thì bấm `Nhập mã tay`.
@@ -41,7 +45,7 @@ Node **20.19.0** (`.nvmrc`). Luôn gọi CLI bằng `npx ng` (bản trong `node_
 
 ## Kiểm trên trình duyệt
 
-Playwright MCP hay không kết nối được; viết script Node ngoài repo dùng `playwright-core` (có trong cache `~/.npm/_npx/*/node_modules/`, không thêm vào `package.json`):
+Playwright MCP hay không kết nối được; viết script Node ngoài repo dùng `playwright-core` (`~/Library/Caches/ms-playwright-go/1.57.0/package`, không thêm vào `package.json`):
 
 - `chromium.launch({ channel: 'chrome', headless: true })`, mỗi vai trò một `browser.newContext()` (phiên đăng nhập tách nhau, không để lại hồ sơ Chrome).
 - Mật khẩu đọc từ `scripts/seed-dev.example.env`, không in ra log hay ảnh.

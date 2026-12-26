@@ -9,7 +9,7 @@ const iso = (ms: number) => new Date(ms).toISOString();
 
 const movie = (p: Partial<MovieView> = {}): MovieView => ({
   id: 'm1', title: 'Hành Tinh Cuối Cùng', durationMinutes: 128, ageRating: 'T13', genres: [], language: null, description: null,
-  director: null, castNames: null, posterUrl: null, releaseDate: null, status: 'NOW_SHOWING', ...p,
+  director: null, castNames: null, posterUrl: null, releaseDate: null, status: 'NOW_SHOWING', version: 0, ...p,
 });
 
 const show = (id: string, startMs: number, p: Partial<ShowtimeView> = {}): ShowtimeView => ({

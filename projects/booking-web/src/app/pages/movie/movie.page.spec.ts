@@ -30,6 +30,7 @@ const MOVIE: MovieView = {
   posterUrl: null,
   releaseDate: '2026-12-05',
   status: 'NOW_SHOWING',
+  version: 0,
 };
 
 const st = (id: string, cinemaId: string, startsAt: string, format = '2D', language = 'SUB'): ShowtimeView => ({

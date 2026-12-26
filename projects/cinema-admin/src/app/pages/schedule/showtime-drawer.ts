@@ -14,7 +14,8 @@ import {
   StatusBadgeComponent,
 } from '@cinema/ui';
 import { firstValueFrom } from 'rxjs';
-import { CLEANUP_MIN, showTime, TYPE_LABELS, unsure } from './schedule.model';
+import { unsure } from '../../shared/unsure';
+import { CLEANUP_MIN, showTime, TYPE_LABELS } from './schedule.model';
 
 const CLEANUP_MS = CLEANUP_MIN * 60_000;
 const BADGES: Record<string, string> = { DRAFT: 'draft', ON_SALE: 'on_sale', CANCELLED: 'show_cancelled' };

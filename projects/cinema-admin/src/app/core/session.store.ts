@@ -1,4 +1,4 @@
-import { inject, Injectable, signal } from '@angular/core';
+import { computed, inject, Injectable, signal } from '@angular/core';
 import { ApiError, AuthApi, AuthSession, StaffUser, toApiError, TokenResponse } from '@cinema/api-client';
 import { firstValueFrom } from 'rxjs';
 
@@ -28,6 +28,8 @@ export class SessionStore implements AuthSession {
   readonly state = this.stateSig.asReadonly();
   /** Hết phiên vẫn giữ, để màn đang xem phía sau hộp thoại không trống. */
   readonly user = this.userSig.asReadonly();
+  /** Chủ rạp: người duy nhất thêm được cụm. */
+  readonly owner = computed(() => !!this.userSig()?.roles.includes('TENANT_OWNER'));
 
   async login(email: string, password: string, remember: boolean): Promise<void> {
     const r = await firstValueFrom(this.api.login(email, password));
@@ -110,7 +112,8 @@ export class SessionStore implements AuthSession {
     if (!stale()) {
       if (sent) this.drop(sent);
       this.access = null;
-      this.stateSig.set('expired');
+      // Người dùng đã tự đăng xuất, trang cũ còn gọi API: không phải hết phiên.
+      if (this.stateSig() !== 'out') this.stateSig.set('expired');
     }
     throw expiredError();
   }

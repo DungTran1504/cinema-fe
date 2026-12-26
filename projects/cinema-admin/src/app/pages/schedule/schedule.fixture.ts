@@ -8,7 +8,7 @@ export const at = (hm: string, day = DAY) => Date.parse(vn(hm, day));
 
 const movie = (id: string, title: string, durationMinutes: number): MovieView => ({
   id, title, durationMinutes, ageRating: 'T13', genres: [], language: null, description: null, director: null, castNames: null, posterUrl: null,
-  releaseDate: null, status: 'NOW_SHOWING',
+  releaseDate: null, status: 'NOW_SHOWING', version: 0,
 });
 export const MOVIES = [movie('m1', 'Hành Tinh Cuối Cùng', 128), movie('m2', 'Mùa Hè Ở Phố Cũ', 105), movie('m3', 'Bóng Đêm Thứ Bảy', 98), movie('m4', 'Biệt Đội Mèo Mây', 92)];
 

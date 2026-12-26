@@ -28,6 +28,7 @@ import {
 } from '@cinema/ui';
 import { firstValueFrom } from 'rxjs';
 import { RapStore } from '../../core/rap.store';
+import { SessionStore } from '../../core/session.store';
 import { DAY_MS, shiftDay } from '../../shared/day';
 import { LiveData } from '../../shared/live-data';
 import { loadFailure } from '../../shared/load-failure';
@@ -88,6 +89,7 @@ export class OverviewPage {
   private readonly staff = inject(StaffApi);
   private readonly clock = inject(ServerClock);
   protected readonly cinema = inject(RapStore).cinema;
+  protected readonly owner = inject(SessionStore).owner;
   private readonly cinemaId = computed(() => this.cinema()?.id);
   private readonly day = signal(this.today());
   private readonly tomorrowKey = computed(() => shiftDay(this.day(), 1));

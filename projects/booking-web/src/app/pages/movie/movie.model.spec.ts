@@ -35,6 +35,7 @@ const MOVIE: MovieView = {
   posterUrl: null,
   releaseDate: '2026-12-05',
   status: 'NOW_SHOWING',
+  version: 0,
 };
 
 const NOW = Date.parse('2026-12-12T03:00:00Z');

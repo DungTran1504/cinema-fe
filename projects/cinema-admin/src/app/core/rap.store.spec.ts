@@ -70,6 +70,81 @@ describe('RapStore', () => {
     expect(localStorage.getItem(SAVED)).toBe('c2');
   });
 
+  describe('refreshCinemas', () => {
+    const NEW = { id: 'c0', name: 'Thử 6b', address: null, openingHours: null, roomCount: 0 };
+
+    it('giữ cụm đang chọn, kể cả khi chưa từng chọn mà đang xem cụm đầu', async () => {
+      const { rap, ctrl } = await loaded();
+      const p = rap.refreshCinemas();
+      ctrl.expectOne(CINEMAS_URL).flush([NEW, ...CINEMAS]);
+      expect(await p).toEqual([NEW, ...CINEMAS]);
+      expect([rap.cinemas().map((c) => c.id), rap.cinema()!.id]).toEqual([['c0', 'c1', 'c2'], 'c1']);
+      rap.selectCinema('c2');
+      const again = rap.refreshCinemas();
+      ctrl.expectOne(CINEMAS_URL).flush([NEW, CINEMAS[0], { ...CINEMAS[1], name: 'Tên mới' }]);
+      await again;
+      expect([rap.cinema()!.name, localStorage.getItem(SAVED)]).toEqual(['Tên mới', 'c2']);
+    });
+
+    it('cụm đang chọn không còn thì lấy cụm đầu', async () => {
+      const { rap, ctrl } = await loaded();
+      rap.selectCinema('c2');
+      const p = rap.refreshCinemas();
+      ctrl.expectOne(CINEMAS_URL).flush([NEW]);
+      await p;
+      expect(rap.cinema()!.id).toBe('c0');
+    });
+
+    it('lỗi thì ném, danh sách cũ còn nguyên', async () => {
+      const { rap, ctrl } = await loaded();
+      const p = rap.refreshCinemas();
+      ctrl.expectOne(CINEMAS_URL).error(new ProgressEvent('error'));
+      await expect(p).rejects.toMatchObject({ code: 'NETWORK' });
+      expect(rap.cinemas()).toHaveLength(2);
+    });
+
+    it('lượt cũ về muộn, hoặc đã đổi người đăng nhập: không đè', async () => {
+      const { rap, ctrl, user } = await loaded();
+      const old = rap.refreshCinemas();
+      const latest = rap.refreshCinemas();
+      const [a, b] = ctrl.match(CINEMAS_URL);
+      b.flush([...CINEMAS, NEW]);
+      a.flush(CINEMAS);
+      expect([(await old).length, (await latest).length, rap.cinemas().length]).toEqual([2, 3, 3]);
+      const mine = rap.refreshCinemas();
+      const mineReq = ctrl.expectOne(CINEMAS_URL);
+      user.set(staffUser({ id: 'u2' }));
+      const p = rap.load();
+      ctrl.expectOne(TENANT_URL).flush({ ...TENANT, name: 'Rạp Hải Đăng' });
+      ctrl.expectOne(CINEMAS_URL).flush([]);
+      await p;
+      mineReq.flush(CINEMAS);
+      await mine;
+      expect(rap.cinemas()).toEqual([]);
+    });
+  });
+
+  describe('putCinema', () => {
+    const NEW = { id: 'c0', name: 'Thử 6b', address: null, openingHours: null, roomCount: 0 };
+
+    it('cụm mới đứng cuối như thứ tự server, cụm đã có thì thay tại chỗ; giữ cụm đang chọn', async () => {
+      const { rap } = await loaded();
+      rap.putCinema(NEW);
+      rap.putCinema({ ...CINEMAS[0], name: 'Tên mới' });
+      expect(rap.cinemas().map((c) => c.name)).toEqual(['Tên mới', CINEMAS[1].name, 'Thử 6b']);
+      expect(rap.cinema()!.id).toBe('c1');
+    });
+
+    it('lượt tải đọc trước khi lưu về muộn thì không đè', async () => {
+      const { rap, ctrl } = await loaded();
+      const old = rap.refreshCinemas();
+      rap.putCinema(NEW);
+      ctrl.expectOne(CINEMAS_URL).flush(CINEMAS);
+      await old;
+      expect(rap.cinemas()).toHaveLength(3);
+    });
+  });
+
   it('cùng người thì tải một lần, đổi người thì tải lại', async () => {
     const { rap, ctrl, user } = await loaded();
     await rap.load();

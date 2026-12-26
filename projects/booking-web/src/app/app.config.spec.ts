@@ -26,6 +26,7 @@ const MOVIE: MovieView = {
   posterUrl: null,
   releaseDate: null,
   status: 'NOW_SHOWING',
+  version: 0,
 };
 
 describe('appConfig', () => {

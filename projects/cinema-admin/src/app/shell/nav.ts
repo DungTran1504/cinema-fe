@@ -15,6 +15,8 @@ export interface NavItem {
 export const NAV: NavItem[] = [
   { path: '/tong-quan', label: 'Tổng quan', icon: 'layout-dashboard', roles: MANAGERS },
   { path: '/lich-chieu', label: 'Lịch chiếu', icon: 'calendar-clock', roles: MANAGERS },
+  { path: '/phim', label: 'Phim', icon: 'film', roles: MANAGERS },
+  { path: '/cum-rap', label: 'Cụm rạp & Phòng chiếu', icon: 'building-2', roles: MANAGERS },
   { path: '/quay', label: 'Bán tại quầy', icon: 'store', group: 'Tại rạp', roles: SELLERS },
   { path: '/soat-ve', label: 'Soát vé', icon: 'scan-line', group: 'Tại rạp', roles: CHECKERS },
 ];

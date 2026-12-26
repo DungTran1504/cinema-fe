@@ -85,9 +85,9 @@ describe('attention', () => {
   it('ghế hỏng theo từng phòng', () => {
     const list = only(summary(), [], [room('Phòng 1'), room('Phòng 2', 'F1'), room('Phòng 3', 'B1', 'J18'), room('Phòng 4', 'B1', 'B2', 'B3', 'B4', 'B5')]);
     expect(list.map((a) => [a.tone, a.title, a.desc, a.link])).toEqual([
-      ['neutral', 'Phòng 2 có 1 ghế hỏng', 'F1 đang khóa, không bán', undefined],
-      ['neutral', 'Phòng 3 có 2 ghế hỏng', 'B1 và J18 đang khóa, không bán', undefined],
-      ['neutral', 'Phòng 4 có 5 ghế hỏng', 'B1, B2, B3 và 2 ghế khác đang khóa, không bán', undefined],
+      ['neutral', 'Phòng 2 có 1 ghế hỏng', 'F1 đang khóa, không bán', { label: 'Sửa', path: '/cum-rap/phong/Phòng 2' }],
+      ['neutral', 'Phòng 3 có 2 ghế hỏng', 'B1 và J18 đang khóa, không bán', { label: 'Sửa', path: '/cum-rap/phong/Phòng 3' }],
+      ['neutral', 'Phòng 4 có 5 ghế hỏng', 'B1, B2, B3 và 2 ghế khác đang khóa, không bán', { label: 'Sửa', path: '/cum-rap/phong/Phòng 4' }],
     ]);
     expect(only(summary(), [], [room('Phòng 5', 'B1', 'B2', 'B3', 'B4')])[0].desc).toBe('B1, B2, B3 và B4 đang khóa, không bán');
   });

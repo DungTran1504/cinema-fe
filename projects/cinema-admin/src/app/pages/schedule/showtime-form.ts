@@ -5,7 +5,8 @@ import { firstValueFrom } from 'rxjs';
 import { DAY_MS } from '../../shared/day';
 import { moneyText, typeMoney } from '../../shared/money';
 import { pollWhileVisible } from '../../shared/poll';
-import { CLEANUP_MIN, findOverlap, isOpened, nextFreeStart, openReason, parseStart, roomRows, sameShow, sameSlot, seatTypes, showTime, ShowtimeSaved, TYPE_LABELS, unsure } from './schedule.model';
+import { unsure } from '../../shared/unsure';
+import { CLEANUP_MIN, findOverlap, isOpened, nextFreeStart, openReason, parseStart, roomRows, sameShow, sameSlot, seatTypes, showTime, ShowtimeSaved, TYPE_LABELS } from './schedule.model';
 
 const MINUTE = 60_000;
 const CLOCK_MS = 30_000;
