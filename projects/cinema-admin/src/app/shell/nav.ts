@@ -1,6 +1,6 @@
 import { StaffRole } from '@cinema/api-client';
 import { IconName } from '@cinema/ui';
-import { CHECKERS, hasRole, MANAGERS, SELLERS } from '../core/staff.guard';
+import { CHECKERS, hasRole, MANAGERS, OWNERS, SELLERS } from '../core/staff.guard';
 
 export interface NavItem {
   path: string;
@@ -19,6 +19,7 @@ export const NAV: NavItem[] = [
   { path: '/cum-rap', label: 'Cụm rạp & Phòng chiếu', icon: 'building-2', roles: MANAGERS },
   { path: '/quay', label: 'Bán tại quầy', icon: 'store', group: 'Tại rạp', roles: SELLERS },
   { path: '/soat-ve', label: 'Soát vé', icon: 'scan-line', group: 'Tại rạp', roles: CHECKERS },
+  { path: '/nhan-vien', label: 'Nhân viên', icon: 'users', group: 'Quản lý', roles: OWNERS },
 ];
 
 export function navFor(roles: StaffRole[]): NavItem[] {

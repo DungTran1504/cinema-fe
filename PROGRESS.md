@@ -449,7 +449,11 @@
   - Quầy và Soát vé không có menu tài khoản nên thu ngân, soát vé chưa có lối tự đổi, phải mở thẳng địa chỉ.
 - [ ] Bảng giá
 - [ ] Đơn hàng (+ ngăn kéo chi tiết)
-- [ ] Nhân viên (+ mời)
+- [x] Nhân viên (`/nhan-vien`, chỉ chủ rạp) + hộp mời, sửa (từ 6c, mới xem với API giả)
+  - Không gửi email mời: tạo xong hiện mật khẩu tạm một lần để chủ rạp tự gửi. Không mời thêm chủ rạp được; hộp có thêm `Họ tên` và `Mọi cụm`.
+  - Khác ảnh: không có `Đang trực tuyến · Quầy 2`; dòng của chủ rạp không có `Sửa`; người chờ đổi mật khẩu có cả `Cấp lại mật khẩu tạm` lẫn `Sửa`. Hộp sửa có thêm `Khóa tài khoản` và `Cấp lại mật khẩu tạm` (cho người quên mật khẩu).
+  - Tạo mất phản hồi thì đối chiếu danh sách theo email: có rồi thì mời cấp lại mật khẩu tạm, không tự gửi lại.
+  - Dưới 1280px cột Hoạt động nằm dưới Trạng thái để bảng không cuộn ngang.
 - [ ] Cài đặt rạp (xem trước màu)
 - [ ] Trạng thái chung: đang tải, trống, lỗi, mất mạng, không có quyền, hết phiên, kết nối lại
 

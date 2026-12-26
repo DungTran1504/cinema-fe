@@ -1,0 +1,84 @@
+@if (offline() && live.at(); as at) {
+  <app-stale-banner [at]="at" (retry)="live.reload()" />
+}
+<div class="ad-head">
+  <div class="ad-col nv-title">
+    <h1 class="ad-h1">Nhân viên</h1>
+    <p class="ad-sub">Mỗi người một tài khoản. Vai trò quyết định menu họ thấy; cụm rạp quyết định dữ liệu họ được xem.</p>
+  </div>
+  <span class="ad-spacer"></span>
+  @if (live.status() === 'stale') {
+    <cb-live-indicator status="reconnecting" />
+  }
+  <button cbButton data-invite variant="primary" icon="plus" [disabled]="offline()" (click)="form.set({})">Mời nhân viên</button>
+</div>
+
+@if (rows(); as list) {
+  <section class="ad-card nv-list" [class.is-old]="offline()">
+    <cb-data-table caption="Danh sách nhân viên" [columns]="columns" [rows]="list" [rowKey]="rowKey">
+      <ng-template cbCell="name" [cbCellOf]="list" let-r>
+        <span class="ad-row nv-who">
+          <span class="ad-avatar" aria-hidden="true">{{ r.avatar }}</span>
+          <span class="ad-col nv-name"><b>{{ r.m.name }}</b><span class="ad-cap">{{ r.m.email }}</span></span>
+        </span>
+      </ng-template>
+      <ng-template cbCell="role" [cbCellOf]="list" let-r>
+        <span class="ad-row nv-roles">
+          @for (x of r.roles; track x.name) {
+            <cb-status-badge [tone]="x.tone" [icon]="x.icon">{{ x.name }}</cb-status-badge>
+          }
+        </span>
+      </ng-template>
+      <ng-template cbCell="cluster" [cbCellOf]="list" let-r><span class="nv-clusters">{{ r.clusters }}</span></ng-template>
+      <ng-template cbCell="status" [cbCellOf]="list" let-r>
+        <span class="nv-status" [attr.data-last]="r.last"><cb-status-badge [tone]="r.state.tone" [icon]="r.state.icon">{{ r.state.text }}</cb-status-badge></span>
+      </ng-template>
+      <ng-template cbCell="last" [cbCellOf]="list" let-r><span class="ad-num">{{ r.last }}</span></ng-template>
+      <ng-template cbCell="act" [cbCellOf]="list" let-r>
+        @if (!r.owner) {
+          <span class="nv-acts">
+            @if (r.waiting) {
+              <button cbButton [attr.data-staff]="r.m.id" variant="ghost" size="sm" [disabled]="offline() || !!issuing()" [loading]="issuing() === r.m.id"
+                [attr.aria-label]="'Cấp lại mật khẩu tạm cho ' + r.m.name" (click)="reissue(r.m)">Cấp lại mật khẩu tạm</button>
+            }
+            <button cbButton [attr.data-staff]="r.m.id" variant="ghost" size="sm" icon="pencil" [disabled]="offline() || !!issuing()" [loading]="issuing() === r.m.id && !r.waiting"
+              [attr.aria-label]="'Sửa ' + r.m.name" (click)="form.set({ edit: r.m })">Sửa</button>
+          </span>
+        }
+      </ng-template>
+    </cb-data-table>
+  </section>
+} @else if (live.status() === 'loading') {
+  <section class="ad-card nv-list" aria-busy="true">
+    <cb-data-table caption="Đang tải" [columns]="columns" [rows]="[]" [rowKey]="rowKey" [loading]="true" />
+  </section>
+} @else {
+  <section class="ad-card nv-state">
+    <cb-error-state [kind]="failure().kind" [description]="failure().description">
+      <button cbButton cbActions variant="primary" icon="refresh-cw" (click)="live.reload()">Thử lại</button>
+    </cb-error-state>
+  </section>
+}
+<div class="ad-grid4">
+  @for (r of roles; track r.name) {
+    <div class="ad-card ad-pad ad-col nv-role">
+      <cb-status-badge [tone]="r.tone" [icon]="r.icon">{{ r.name }}</cb-status-badge>
+      <span class="ad-cap">{{ r.sees }}</span>
+    </div>
+  }
+</div>
+
+@if (form(); as f) {
+  <app-staff-form [edit]="f.edit" [cinemas]="rap.cinemas()" [offline]="offline()" (saved)="onSaved($event)" (lost)="onLost($event)" (reissue)="reissue($event)" (dismiss)="closeForm()" />
+}
+@if (offer(); as o) {
+  <cb-dialog tone="warning" icon="triangle-alert" [title]="o.title" [description]="o.text" [dismissible]="!issuing()" [backdropDismiss]="false" (dismiss)="closeOffer()">
+    <ng-container cbActions>
+      <button cbButton [disabled]="!!issuing()" (click)="closeOffer()">Để sau</button>
+      <button cbButton data-autofocus data-offer variant="primary" [loading]="!!issuing()" (click)="reissue(o.member)">Cấp lại mật khẩu tạm</button>
+    </ng-container>
+  </cb-dialog>
+}
+@if (issued(); as s) {
+  <app-temp-password [staff]="s" (dismiss)="closeIssued()" />
+}

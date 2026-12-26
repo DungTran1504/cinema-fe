@@ -1,6 +1,6 @@
 import { Component } from '@angular/core';
 import { Routes } from '@angular/router';
-import { CHECKERS, MANAGERS, passwordGuard, SELLERS, staffGuard } from './core/staff.guard';
+import { CHECKERS, MANAGERS, OWNERS, passwordGuard, SELLERS, staffGuard } from './core/staff.guard';
 import { BlockedPage } from './pages/blocked/blocked.page';
 import { unsavedGuard } from './shared/unsaved-changes';
 
@@ -30,6 +30,7 @@ export const routes: Routes = [
       { path: 'cum-rap', loadComponent: () => import('./pages/rooms/rooms.page').then((m) => m.RoomsPage), canActivate: [staffGuard], data: { roles: MANAGERS } },
       { path: 'cum-rap/phong/:roomId', loadComponent: () => import('./pages/editor/editor.page').then((m) => m.EditorPage), canActivate: [staffGuard], canDeactivate: [unsavedGuard], data: { roles: MANAGERS } },
       { path: 'cum-rap/:cinemaId/phong-moi', loadComponent: () => import('./pages/editor/editor.page').then((m) => m.EditorPage), canActivate: [staffGuard], canDeactivate: [unsavedGuard], data: { roles: MANAGERS } },
+      { path: 'nhan-vien', loadComponent: () => import('./pages/staff/staff.page').then((m) => m.StaffPage), canActivate: [staffGuard], data: { roles: OWNERS } },
     ],
   },
   { path: '**', component: EmptyPage, canActivate: [staffGuard] },

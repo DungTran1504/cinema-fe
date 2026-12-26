@@ -4,6 +4,7 @@ import { StaffRole } from '@cinema/api-client';
 import { RapStore } from './rap.store';
 import { SessionStore } from './session.store';
 
+export const OWNERS: StaffRole[] = ['TENANT_OWNER'];
 export const MANAGERS: StaffRole[] = ['TENANT_OWNER', 'CINEMA_MANAGER'];
 export const SELLERS: StaffRole[] = ['CASHIER', 'CINEMA_MANAGER', 'TENANT_OWNER'];
 export const CHECKERS: StaffRole[] = ['TICKET_CHECKER', 'CINEMA_MANAGER', 'TENANT_OWNER'];
