@@ -9,10 +9,10 @@ import { ToastService } from '@cinema/ui';
 import { routes } from '../../app.routes';
 import { AUTH, tokens } from '../../core/session.fixture';
 import { SessionStore } from '../../core/session.store';
+import { IMAGE_SIZE, ImageSize } from '../../shared/image-file';
 import { UnsavedChanges } from '../../shared/unsaved-changes';
 import { MovieFormPage } from './movie-form.page';
 import { movie } from './movies.fixture';
-import { IMAGE_SIZE, ImageSize } from './poster-file';
 
 const LIST = '/api/v1/core/admin/movies';
 const STATS = `${LIST}/stats`;

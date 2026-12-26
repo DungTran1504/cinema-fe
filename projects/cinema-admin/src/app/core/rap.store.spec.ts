@@ -124,6 +124,58 @@ describe('RapStore', () => {
     });
   });
 
+  describe('refreshTenant', () => {
+    const NOW = { ...TENANT, name: 'Mây Xanh Cinema', logoUrl: '/logo', brandColor: '#f2542d' };
+
+    it('tải lại tên, logo, màu và áp màu mới cho cả khung, không tải lại cụm', async () => {
+      const { rap, ctrl } = await loaded();
+      const p = rap.refreshTenant();
+      ctrl.expectOne(TENANT_URL).flush(NOW);
+      await p;
+      ctrl.verify();
+      expect([rap.tenant(), brand()]).toEqual([NOW, deriveBrand('#f2542d', 'light')['brand-ink']]);
+      const none = rap.refreshTenant();
+      ctrl.expectOne(TENANT_URL).flush({ ...NOW, brandColor: null });
+      await none;
+      expect(brand()).toBe('');
+    });
+
+    it('đang ở màn nền tối thì áp màu nền tối', async () => {
+      const { rap, ctrl } = await loaded();
+      rap.theme('dark');
+      const p = rap.refreshTenant();
+      ctrl.expectOne(TENANT_URL).flush(NOW);
+      await p;
+      expect([root.dataset['theme'], brand()]).toEqual(['dark', deriveBrand('#f2542d', 'dark')['brand-ink']]);
+    });
+
+    it('lỗi thì ném, rạp và màu cũ còn nguyên', async () => {
+      const { rap, ctrl } = await loaded();
+      const p = rap.refreshTenant();
+      ctrl.expectOne(TENANT_URL).error(new ProgressEvent('error'));
+      await expect(p).rejects.toMatchObject({ code: 'NETWORK' });
+      expect([rap.tenant()!.name, brand()]).toEqual(['Rạp Mây Xanh', deriveBrand('#2f80ed', 'light')['brand-ink']]);
+    });
+
+    it('lượt cũ về muộn, đã đổi người hoặc đã đăng xuất: không đè', async () => {
+      const { rap, ctrl, user } = await loaded();
+      const old = rap.refreshTenant();
+      const latest = rap.refreshTenant();
+      const [a, b] = ctrl.match(TENANT_URL);
+      b.flush(NOW);
+      a.flush(TENANT);
+      await Promise.all([old, latest]);
+      expect([rap.tenant()!.name, brand()]).toEqual(['Mây Xanh Cinema', deriveBrand('#f2542d', 'light')['brand-ink']]);
+      for (const next of [staffUser({ id: 'u2' }), null]) {
+        const mine = rap.refreshTenant();
+        user.set(next);
+        ctrl.expectOne(TENANT_URL).flush(TENANT);
+        await mine;
+        expect([rap.tenant()!.name, brand()]).toEqual(['Mây Xanh Cinema', deriveBrand('#f2542d', 'light')['brand-ink']]);
+      }
+    });
+  });
+
   describe('putCinema', () => {
     const NEW = { id: 'c0', name: 'Thử 6b', address: null, openingHours: null, roomCount: 0 };
 

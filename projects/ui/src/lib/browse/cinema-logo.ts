@@ -9,6 +9,11 @@ export function initials(name: string): string {
 @Component({
   selector: 'cb-cinema-logo',
   changeDetection: ChangeDetectionStrategy.OnPush,
+  // Logo ngang dài thì thu nhỏ, không đẩy tên rạp ra khỏi khung.
+  styles: `
+    .cb-logo__img { max-width: 120px; object-fit: contain; }
+    :host(.cb-logo--sm) .cb-logo__img { max-width: 80px; }
+  `,
   host: { class: 'cb-logo', '[class.cb-logo--sm]': 'size() === "sm"' },
   template: `
     @if (src(); as s) {

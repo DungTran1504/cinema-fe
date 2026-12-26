@@ -24,6 +24,7 @@ export class RapStore {
   private readonly cinemasSig = signal<AdminCinemaView[]>([]);
   private readonly picked = signal(saved());
   private refreshes = 0;
+  private tenantTurn = 0;
   private loading: { userId: string; done: Promise<void> } | null = null;
 
   readonly tenant = this.tenantSig.asReadonly();
@@ -64,6 +65,15 @@ export class RapStore {
     this.picked.set(this.cinema()?.id ?? null);
     this.cinemasSig.set(cinemas);
     return cinemas;
+  }
+
+  /** Tải lại tên, logo, màu sau khi lưu Cài đặt và áp cho cả khung. */
+  async refreshTenant(): Promise<void> {
+    const [userId, turn] = [this.session.user()?.id, ++this.tenantTurn];
+    const tenant = await firstValueFrom(this.catalog.tenant());
+    if (turn !== this.tenantTurn || this.session.user()?.id !== userId) return;
+    this.tenantSig.set(tenant);
+    this.theme(themeMode());
   }
 
   /** Cụm vừa lưu xong: hiện ngay, bỏ lượt tải đang chạy vì có thể đã đọc trước khi lưu. */

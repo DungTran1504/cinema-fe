@@ -13,6 +13,7 @@ import { FieldComponent, FieldInputDirective } from './field';
     <cb-text-field id="f4" label="Ghi chú"><textarea cbInput></textarea></cb-text-field>
     <cb-text-field id="f5" label="Email" [required]="true"><input cbInput /></cb-text-field>
     <cb-text-field id="f6" label="Mã giảm giá" hint="Không bắt buộc"><input cbInput required aria-describedby="ngoai" /></cb-text-field>
+    <cb-text-field id="f7" prefix="#"><input cbInput aria-label="Mã màu" /></cb-text-field>
   `,
 })
 class Host {
@@ -65,6 +66,13 @@ describe('FieldComponent', () => {
   it('textarea', () => {
     const { q } = render();
     expect(q('#f4 .cb-field__control').classList.contains('cb-field__control--multi')).toBe(true);
+  });
+
+  it('tiền tố bằng chữ đứng trước ô nhập', () => {
+    const { q } = render();
+    const [first, second] = [...q('#f7 .cb-field__control').children];
+    expect([first.className, first.textContent, second.tagName]).toEqual(['cb-field__affix', '#', 'INPUT']);
+    expect(q('#f1 .cb-field__affix')).toBeNull();
   });
 
   it('bắt buộc', () => {

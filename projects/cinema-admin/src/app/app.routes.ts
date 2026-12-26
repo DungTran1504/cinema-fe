@@ -33,6 +33,7 @@ export const routes: Routes = [
       { path: 'bang-gia', loadComponent: () => import('./pages/prices/prices.page').then((m) => m.PricesPage), canActivate: [staffGuard], canDeactivate: [unsavedGuard], data: { roles: MANAGERS } },
       { path: 'don-hang', loadComponent: () => import('./pages/orders/orders.page').then((m) => m.OrdersPage), canActivate: [staffGuard], data: { roles: SELLERS } },
       { path: 'nhan-vien', loadComponent: () => import('./pages/staff/staff.page').then((m) => m.StaffPage), canActivate: [staffGuard], data: { roles: OWNERS } },
+      { path: 'cai-dat', loadComponent: () => import('./pages/settings/settings.page').then((m) => m.SettingsPage), canActivate: [staffGuard], canDeactivate: [unsavedGuard], data: { roles: OWNERS } },
     ],
   },
   { path: '**', component: EmptyPage, canActivate: [staffGuard] },

@@ -88,7 +88,7 @@ describe('AdminShell', () => {
     document.documentElement.removeAttribute('style');
   });
 
-  it('menu: 9 mục đúng thứ tự, chỉ mục có màn', async () => {
+  it('menu: 10 mục đúng thứ tự', async () => {
     const { $, $$, links } = await setup();
     expect($('nav')!.getAttribute('aria-label')).toBe('Quản trị rạp');
     expect(links().map((a) => [text(a), a.getAttribute('href')])).toEqual([
@@ -101,21 +101,21 @@ describe('AdminShell', () => {
       ['Bán tại quầy', '/quay'],
       ['Soát vé', '/soat-ve'],
       ['Nhân viên', '/nhan-vien'],
+      ['Cài đặt rạp', '/cai-dat'],
     ]);
     expect($$('.ad-navlabel').map(text)).toEqual(['Tại rạp', 'Quản lý']);
-    expect($$('ul.ad-nav').map((ul) => ul.querySelectorAll('li > a').length)).toEqual([6, 2, 1]);
-    expect(text($('nav'))).not.toContain('Cài đặt rạp');
+    expect($$('ul.ad-nav').map((ul) => ul.querySelectorAll('li > a').length)).toEqual([6, 2, 2]);
     expect(links().every((a) => a.querySelector('svg.cb-icon'))).toBe(true);
   });
 
   it('mọi mục menu đều có route', () => {
-    expect(NAV).toHaveLength(9);
+    expect(NAV).toHaveLength(10);
     for (const it of NAV) expect(paths(routes)).toContain(it.path);
   });
 
   it('menu theo vai trò', () => {
     const labels = (...roles: StaffUser['roles']) => navFor(roles).map((it) => it.label);
-    expect(labels('TENANT_OWNER').at(-1)).toBe('Nhân viên');
+    expect(labels('TENANT_OWNER').slice(-2)).toEqual(['Nhân viên', 'Cài đặt rạp']);
     expect(labels('CINEMA_MANAGER')).toEqual(['Tổng quan', 'Lịch chiếu', 'Phim', 'Cụm rạp & Phòng chiếu', 'Bảng giá', 'Đơn hàng', 'Bán tại quầy', 'Soát vé']);
     expect(labels('CASHIER')).toEqual(['Đơn hàng', 'Bán tại quầy']);
     expect(labels('TICKET_CHECKER')).toEqual(['Soát vé']);

@@ -22,6 +22,7 @@ import {
 } from '@cinema/ui';
 import { catchError, from, map, Observable, of, Subscription, switchMap, timeout } from 'rxjs';
 import { SessionStore } from '../../core/session.store';
+import { checkImage, IMAGE_ACCEPT, IMAGE_SIZE, POSTER_RULE } from '../../shared/image-file';
 import { loadFailure } from '../../shared/load-failure';
 import { UnsavedChanges } from '../../shared/unsaved-changes';
 import { attempt, unsure, why } from '../../shared/unsure';
@@ -43,7 +44,6 @@ import {
   validateMovie,
 } from './movie-form.model';
 import { MOVIE_STATUS } from './movies.model';
-import { checkPoster, IMAGE_SIZE, POSTER_ACCEPT } from './poster-file';
 
 const RATING_KEYS = Object.keys(RATINGS) as Rating[];
 /** Hỏi lại số suất trước khi ngừng chiếu: chờ lâu hơn thì dùng số đã biết. */
@@ -162,7 +162,7 @@ export class MovieFormPage {
   protected readonly statuses = computed(() => STATUSES.filter((s) => s.value !== 'STOPPED' || this.owner() || this.statusLocked()));
   protected readonly statusHint = computed(() => (this.owner() ? undefined : OWNER_ONLY));
   protected readonly ratings = RATING_KEYS;
-  protected readonly accept = POSTER_ACCEPT;
+  protected readonly accept = IMAGE_ACCEPT;
 
   constructor() {
     const destroyRef = inject(DestroyRef);
@@ -234,7 +234,7 @@ export class MovieFormPage {
     if (!file) return;
     this.dropUpload();
     this.uploading.set(true);
-    this.upload = from(checkPoster(file, this.size))
+    this.upload = from(checkImage(file, this.size, POSTER_RULE))
       .pipe(switchMap(({ error, note }) => (error ? of<PosterResult>({ error }) : this.sendPoster(file, note))))
       .subscribe(({ url, note, error }) => {
         this.uploading.set(false);
