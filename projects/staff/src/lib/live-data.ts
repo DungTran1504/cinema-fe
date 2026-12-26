@@ -82,6 +82,14 @@ export class LiveData<T> {
     return (this.queued = next);
   }
 
+  /** Vừa ghi xong: hiện ngay giá trị mới, bỏ lượt đang chạy vì có thể đã đọc trước lúc ghi. Gọi `reload()` sau đó. */
+  patch(change: (value: T) => T): void {
+    const now = this.dataSig();
+    if (now === undefined) return;
+    this.cancel();
+    this.dataSig.set(change(now));
+  }
+
   private run(key: string): Promise<void> {
     return (this.running = new Promise((done) => {
       this.request = defer(() => this.fetch(key))

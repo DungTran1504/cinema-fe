@@ -11,12 +11,13 @@ export function provideFakeTenant(info: Partial<TenantInfo> | null = {}, state: 
     useFactory: () => {
       const router = inject(Router);
       const onlineSales = signal(tenant?.onlineSalesEnabled !== false);
-      const fake: Pick<TenantStore, 'state' | 'tenant' | 'maxSeats' | 'ensure' | 'onlineSales' | 'pauseOnlineSales' | 'showPaused'> = {
+      const fake: Pick<TenantStore, 'state' | 'tenant' | 'maxSeats' | 'ensure' | 'onlineSales' | 'counterOpen' | 'pauseOnlineSales' | 'showPaused'> = {
         state: signal<TenantState>(state),
         tenant: signal(tenant),
         maxSeats: signal(tenant?.maxSeatsPerHold ?? 8),
         ensure: () => Promise.resolve(state),
         onlineSales,
+        counterOpen: signal(!!tenant && !tenant.locked),
         pauseOnlineSales: () => onlineSales.set(false),
         showPaused: () => router.navigate(['/rap-tam-ngung'], { skipLocationChange: true }),
       };

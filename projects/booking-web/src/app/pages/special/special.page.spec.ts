@@ -43,6 +43,7 @@ describe('SpecialPage', () => {
   it('chưa tải được rạp (backend cũ trả 403): chữ chung, khung nền tảng, vẫn có lối tra cứu', () => {
     const el = render('paused', provideFakeTenant(null, 'error'));
     expect(el.textContent).toContain('Rạp đang tạm dừng bán vé trên trang này.');
+    expect(el.textContent).not.toContain('tại quầy');
     expect(el.querySelector('.fl-head')!.textContent).toContain('«Tên nền tảng»');
     expect(el.querySelector('a[href="/tra-cuu"]')).not.toBeNull();
   });

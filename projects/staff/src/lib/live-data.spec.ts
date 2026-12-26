@@ -292,6 +292,37 @@ describe('LiveData', () => {
     expect(most()).toBe(1);
   });
 
+  describe('patch()', () => {
+    it('hiện ngay; lượt đang chạy có thể đã đọc trước lúc ghi nên bị bỏ, đọc lại lỗi thì giữ bản đã sửa', async () => {
+      const { live, calls, last, beat, boot, now } = setup();
+      await boot();
+      await beat();
+      let done = false;
+      void live.reload().then(() => (done = true));
+      live.patch((v) => `${v} đã sửa`);
+      expect(now()).toEqual(['ready', 'bản 1 đã sửa']);
+      await flush();
+      expect(done).toBe(true);
+      await calls[1].ok('bản đọc trước lúc ghi');
+      expect([...now(), calls.length]).toEqual(['ready', 'bản 1 đã sửa', 2]);
+      void live.reload();
+      await last().fail(down());
+      expect([...now(), calls.length]).toEqual(['stale', 'bản 1 đã sửa', 3]);
+      await beat();
+      await last().ok('bản 2');
+      expect(now()).toEqual(['ready', 'bản 2']);
+    });
+
+    it('chưa có dữ liệu thì thôi, lượt đang tải vẫn chạy', async () => {
+      const { live, last, now } = setup();
+      live.open('A');
+      live.patch(() => 'sửa');
+      expect(now()).toEqual(['loading', undefined]);
+      await last().ok('bản 1');
+      expect(now()).toEqual(['ready', 'bản 1']);
+    });
+  });
+
   it('reload() lỗi thì không ném', async () => {
     const { live, last, boot, now } = setup();
     await boot();

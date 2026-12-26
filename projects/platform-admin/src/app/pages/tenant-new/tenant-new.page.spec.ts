@@ -89,6 +89,13 @@ async function setup({ data = overview(), size = { w: 512, h: 512 } }: Options =
   const ask = (act: (r: TestRequest) => void) => answer('GET', OVERVIEW_URL, act);
   /** Các lời gọi đang chờ. */
   const calls = () => ctrl.match(() => true).filter((r) => !r.cancelled).map((r) => `${r.request.method} ${r.request.url}`);
+  /** Tab khác đăng nhập người khác: tab này đổi theo ngay tại trang đang mở. */
+  const switchUser = async () => {
+    const login = session.login('b@b.c', 'mat-khau', true);
+    one('POST', `${AUTH}/login`).flush(tokens(5, { ...PLATFORM_USER, id: 'p2' }));
+    await login;
+    await settle();
+  };
   await settle();
   if (data) await ask((r) => r.flush(data));
 
@@ -138,7 +145,7 @@ async function setup({ data = overview(), size = { w: 512, h: 512 } }: Options =
   /** Mật khẩu còn nằm đâu đó trong trang, địa chỉ, storage hay thông báo không. */
   const leaked = () =>
     [document.documentElement.outerHTML, ...[...document.querySelectorAll('input')].map((i) => i.value), TestBed.inject(Location).path(), JSON.stringify([history.state, { ...localStorage }, { ...sessionStorage }, toasts.toasts()])].some((s) => s.includes(SECRET));
-  return { root, ctrl, router, session, toasts, $, $$, settle, one, answer, post, ask, calls, field, box, type, leave, wrong, errors, fill, button, press, alert, dialog, free, pick, go, said, leaked };
+  return { root, ctrl, router, session, toasts, $, $$, settle, one, answer, post, ask, calls, switchUser, field, box, type, leave, wrong, errors, fill, button, press, alert, dialog, free, pick, go, said, leaked };
 }
 
 type Page = Awaited<ReturnType<typeof setup>>;
@@ -561,6 +568,61 @@ describe('TenantNewPage', () => {
       expect(t.ctrl.match((r) => r.method === 'POST')).toEqual([]);
     });
 
+    const OTHER = 'sua-lai@sen-hong.example.com';
+    const FIRST = 'Lần bấm trước đã tạo xong Rạp Sen Hồng (sen-hong), nên';
+    const KEPT = `${FIRST} chỗ bạn sửa sau đó chưa được lưu.`;
+    const OLD_EMAIL = `Email đăng nhập của chủ rạp là ${EMAIL}, không phải ${OTHER}.`;
+
+    describe('sửa form rồi bấm lại, hóa ra lần trước đã tạo xong: nói rõ rạp đang mang gì', () => {
+      const edits: [string, Partial<typeof FILLED>, string][] = [
+        ['email', { 'Email chủ rạp': OTHER }, `${KEPT} ${OLD_EMAIL}`],
+        ['tên rạp', { 'Tên rạp': 'Rạp Sen Trắng' }, KEPT],
+        ['tên chủ rạp', { 'Tên chủ rạp': 'Trần Thị Sen' }, `${KEPT} Tên chủ rạp đang là Trần Sen.`],
+        ['mọi thứ', { 'Tên rạp': 'Rạp Sen Trắng', 'Tên chủ rạp': 'Lê Trắng', 'Email chủ rạp': OTHER, 'Tên miền con': 'sen-trang' }, `${FIRST} chưa tạo sen-trang. Tên chủ rạp đang là Trần Sen. ${OLD_EMAIL}`],
+      ];
+      /** Lần đầu mất phản hồi mà chưa thấy rạp, sửa ô, bấm lại. */
+      const edited = async (over: Partial<typeof FILLED>) => {
+        const t = await send();
+        await t.ask(list());
+        for (const [label, value] of Object.entries(over)) await t.type(label, value);
+        await t.press('Tạo rạp');
+        return t;
+      };
+
+      it.each(edits)('%s: thấy rạp trước khi gửi', async (_, over, want) => {
+        const t = await edited(over);
+        await t.ask(list(mine()));
+        await t.answer('GET', MINE, detail());
+        expect([t.router.url, t.toasts.toasts().map((x) => [x.message, x.duration])]).toEqual(['/rap/t9?cap-lai=1', [[want, 0]]]);
+        expect(t.ctrl.match((r) => r.method === 'POST')).toEqual([]);
+      });
+
+      it.each(edits.slice(0, 3))('%s: server ghi muộn nên lần sau bị trùng tên với chính mình', async (_, over, want) => {
+        const t = await edited(over);
+        await t.ask(list());
+        await t.post(refuse(409, 'SLUG_TAKEN'));
+        await t.ask(list(mine()));
+        await t.answer('GET', MINE, detail());
+        expect([t.router.url, t.said()]).toEqual(['/rap/t9?cap-lai=1', [want]]);
+      });
+
+      it('email chỉ khác chữ hoa, tên chỉ khác khoảng trắng thì không phải là sửa', async () => {
+        const t = await edited({ 'Email chủ rạp': ` ${EMAIL.toUpperCase()}`, 'Tên rạp': 'Rạp  Sen Hồng ' });
+        await t.ask(list(mine()));
+        await t.answer('GET', MINE, detail());
+        invited(t);
+      });
+
+      it('đã rời trang mới biết: thông báo mời cấp lại cũng nói', async () => {
+        const t = await edited({ 'Email chủ rạp': OTHER });
+        await t.go('/rap/t1');
+        await t.press('Rời trang');
+        await t.ask(list(mine()));
+        await t.answer('GET', MINE, detail());
+        expect(t.toasts.toasts()).toMatchObject([{ message: `${KEPT} ${OLD_EMAIL} Chưa ai thấy mật khẩu tạm của chủ rạp.`, action: 'Cấp lại mật khẩu', duration: 0 }]);
+      });
+    });
+
     it('rạp đã có mà chưa mở được trang chi tiết: thông báo giữ lại, bấm vào đó là tới', async () => {
       const t = await send();
       const nav = vi.spyOn(t.router, 'navigate').mockRejectedValueOnce(new Error('x'));
@@ -776,6 +838,56 @@ describe('TenantNewPage', () => {
       await next(t);
       await t.post((r) => r.flush(created()));
       expect([t.said(), t.leaked(), t.ctrl.match((r) => r.url.endsWith('/logo'))]).toEqual([[], false, []]);
+    });
+  });
+
+  describe('người khác đăng nhập ngay tại trang đang mở', () => {
+    const sent = async () => {
+      const t = await setup();
+      await t.fill();
+      await t.pick(image());
+      await t.press('Tạo rạp');
+      return t;
+    };
+
+    it('hộp mật khẩu đang mở: mất ngay, không nhắc gì', async () => {
+      const t = await sent();
+      await t.post((r) => r.flush(created()));
+      expect([t.dialog(), t.leaked()]).toEqual(['Mật khẩu tạm của Trần Sen', true]);
+      await t.switchUser();
+      expect([t.dialog(), t.leaked(), t.said(), t.router.url]).toEqual(['', false, [], '/rap/moi']);
+      await t.go('/rap/t1');
+      expect([t.router.url, t.said()]).toEqual(['/rap/t1', []]);
+    });
+
+    it.each<[string, (r: TestRequest) => void]>([
+      ['tạo xong', (r) => r.flush(created())],
+      ['bị từ chối', refuse(403, 'FORBIDDEN', 'Bạn không có quyền')],
+    ])('đang gửi, %s: người sau không thấy gì của người trước, tạo rạp của mình được', async (_, act) => {
+      const t = await sent();
+      const r = t.one('POST', TENANTS);
+      await t.switchUser();
+      act(r);
+      await t.settle();
+      expect([t.dialog(), t.leaked(), t.said(), t.alert(), t.box('Tên rạp').value]).toEqual(['', false, [], '', '']);
+      t.ctrl.match(OVERVIEW_URL).forEach((x) => x.flush(overview()));
+      await t.settle();
+      expect(t.ctrl.match((x) => x.url.endsWith('/logo'))).toEqual([]);
+      await t.fill();
+      await t.pick(image());
+      await t.press('Tạo rạp');
+      await t.post((x) => x.flush(created()));
+      expect([t.dialog(), t.calls()]).toEqual(['Mật khẩu tạm của Trần Sen', expect.arrayContaining([`POST ${MINE}/logo`])]);
+    });
+
+    it('đang tìm rạp của lần bấm trước: không gửi tiếp bằng phiên của người sau', async () => {
+      const t = await sent();
+      await t.post(lose);
+      await t.ask(list());
+      await t.press('Tạo rạp');
+      await t.switchUser();
+      await t.ask(list());
+      expect([t.calls(), t.alert(), t.said()]).toEqual([[], '', []]);
     });
   });
 

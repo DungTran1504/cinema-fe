@@ -1,4 +1,4 @@
-import { afterNextRender, ChangeDetectionStrategy, Component, computed, DestroyRef, ElementRef, inject, Injector, signal } from '@angular/core';
+import { afterNextRender, ChangeDetectionStrategy, Component, computed, DestroyRef, ElementRef, inject, Injector, linkedSignal, signal } from '@angular/core';
 import { Router, RouterLink } from '@angular/router';
 import { ApiError, IssuedStaff, NewTenant, PlatformApi, PlatformTenant, ServerClock } from '@cinema/api-client';
 import { attempt, checkImage, IMAGE_ACCEPT, IMAGE_SIZE, LOGO_RULE, SessionStore, shopHost, TempPasswordComponent, tidy, UnsavedChanges, unsure, why } from '@cinema/staff';
@@ -63,6 +63,17 @@ function refusal(e: ApiError, slug: string): Outcome {
   return Object.keys(errors).length ? refused(errors) : refused({}, e.message);
 }
 
+/** Sửa form sau lần bấm đã tạo ra rạp: rạp vẫn mang giá trị cũ. Email là quan trọng nhất vì chủ rạp đăng nhập bằng nó. */
+function outdated(tenant: Named, was: NewTenant, now: NewTenant): string | undefined {
+  const [slug, email, owner] = [was.slug !== now.slug, was.ownerEmail.toLowerCase() !== now.ownerEmail.toLowerCase(), was.ownerName !== now.ownerName];
+  if (!slug && !email && !owner && was.name === now.name) return undefined;
+  return [
+    `Lần bấm trước đã tạo xong ${tenant.name} (${was.slug}), nên ${slug ? `chưa tạo ${now.slug}` : 'chỗ bạn sửa sau đó chưa được lưu'}.`,
+    ...(owner ? [`Tên chủ rạp đang là ${was.ownerName}.`] : []),
+    ...(email ? [`Email đăng nhập của chủ rạp là ${was.ownerEmail}, không phải ${now.ownerEmail}.`] : []),
+  ].join(' ');
+}
+
 const fieldsOf = (e: ApiError) => (e.details['fields'] ?? {}) as Partial<Record<string, string>>;
 
 /** Tạo rạp mới. Mật khẩu tạm của chủ rạp chỉ có trong một lời trả lời, nên mất lời đó thì phải nhận ra rạp vừa tạo để mời cấp lại. */
@@ -85,7 +96,8 @@ export class TenantNewPage {
   private readonly size = inject(IMAGE_SIZE);
   private readonly injector = inject(Injector);
   private readonly host = inject<ElementRef<HTMLElement>>(ElementRef).nativeElement;
-  private readonly userId = this.session.user()?.id;
+  /** Người của lần bấm Tạo rạp gần nhất. */
+  private userId = this.session.user()?.id;
   private gone = false;
 
   protected readonly draft = signal(EMPTY);
@@ -99,8 +111,8 @@ export class TenantNewPage {
   private readonly sent = signal<readonly Send[]>([]);
   /** Đang báo "Chưa rõ đã tạo chưa". */
   private unclear = false;
-  /** Mật khẩu tạm chỉ nằm ở đây; đóng hộp hoặc rời trang là bỏ. */
-  protected readonly issued = signal<{ tenant: Named; owner: IssuedStaff } | undefined>(undefined);
+  /** Mật khẩu tạm chỉ nằm ở đây; đóng hộp, rời trang hoặc người khác đăng nhập là bỏ. */
+  protected readonly issued = linkedSignal<string | undefined, { tenant: Named; owner: IssuedStaff } | undefined>({ source: () => this.session.user()?.id, computation: () => undefined });
 
   private readonly filled = computed(() => KEYS.some((k) => this.draft()[k]) || !!this.logo() || this.color() !== COLORS[0].hex);
   private readonly dirty = computed(() => this.sending() || this.filled());
@@ -163,7 +175,7 @@ export class TenantNewPage {
       this.gone = true;
       this.dropLogo();
       // Câu báo mất theo trang; đang gửi thì chờ có kết quả rồi mới nói.
-      if (this.unclear && !this.sending()) this.sayLate({ kind: 'unknown' }, this.sent().at(-1)!.body.name);
+      if (this.unclear && !this.sending()) this.sayLate({ kind: 'unknown' }, this.sent().at(-1)!.body);
       const shown = this.issued();
       this.issued.set(undefined);
       // Bấm Back, hoặc hết phiên lúc hộp còn mở: có thể chưa kịp chép.
@@ -238,11 +250,14 @@ export class TenantNewPage {
     this.unclear = false;
     const d = this.draft();
     const body: NewTenant = { name: tidy(d.name), slug: d.slug, ownerName: tidy(d.ownerName), ownerEmail: d.ownerEmail.trim(), brandColor: this.color() };
+    this.userId = this.session.user()?.id;
     this.sending.set(true);
     const out = await this.create({ body, logo: this.logo()?.file, at: Date.now() + this.clock.offsetMs });
-    if (this.gone) return this.sayLate(out, body.name);
+    if (this.gone) return this.sayLate(out, body);
     this.sending.set(false);
-    await this.show(out, d);
+    // Người khác vừa đăng nhập ngay tại trang này: không phải việc của họ, bắt đầu lại từ đầu.
+    if (!this.sameUser()) return this.clear();
+    await this.show(out, d, body);
   }
 
   protected closeIssued(): void {
@@ -258,8 +273,8 @@ export class TenantNewPage {
     const again = this.sent().length > 0;
     const before = again ? await this.find() : [];
     if (!Array.isArray(before)) return before;
-    // Đã rời trang rồi đăng xuất trong lúc tìm: không gửi bằng phiên của người khác.
-    if (this.gone && !this.sameUser()) return { kind: 'unknown' };
+    // Đăng xuất trong lúc tìm: không gửi bằng phiên của người khác.
+    if (!this.sameUser()) return { kind: 'unknown' };
 
     this.sent.update((all) => [...all, now]);
     const { ok, error } = await attempt(this.api.create(now.body));
@@ -298,16 +313,16 @@ export class TenantNewPage {
     return now.tenants.map((t) => t.slug);
   }
 
-  private async show(out: Outcome, d: Draft): Promise<void> {
+  private async show(out: Outcome, d: Draft, body: NewTenant): Promise<void> {
     switch (out.kind) {
       case 'created':
         this.clear();
         return this.issued.set({ tenant: out.tenant, owner: out.owner });
       case 'unseen': {
         const { tenant, send } = out;
+        const message = outdated(tenant, send.body, body);
         this.clear();
-        if (send.body.slug !== d.slug)
-          this.toast.show({ tone: 'info', message: `Lần bấm trước đã tạo xong ${tenant.name} (${tenant.slug}), nên chưa tạo ${d.slug}.`, duration: 0 });
+        if (message) this.toast.show({ tone: 'info', message, duration: 0 });
         if (!(await this.openTenant(tenant.id))) this.remind(tenant);
         return;
       }
@@ -326,9 +341,14 @@ export class TenantNewPage {
   }
 
   /** Kết quả về sau khi đã rời trang: thông báo giữ tới khi bấm đóng. Người khác đang dùng máy thì không nói gì. */
-  private sayLate(out: Outcome, name: string): void {
+  private sayLate(out: Outcome, body: NewTenant): void {
     if (!this.sameUser()) return;
-    if (out.kind === 'created' || out.kind === 'unseen') return this.remind(out.tenant);
+    if (out.kind === 'created') return this.remind(out.tenant);
+    if (out.kind === 'unseen') {
+      const old = outdated(out.tenant, out.send.body, body);
+      return this.remind(out.tenant, old && `${old} Chưa ai thấy mật khẩu tạm của chủ rạp.`);
+    }
+    const { name } = body;
     let message = `Chưa rõ đã tạo ${name} chưa. Nếu có trong Danh sách rạp thì bạn mở ra rồi cấp lại mật khẩu tạm cho chủ rạp nhé.`;
     if (out.kind !== 'unknown') {
       const reason = out.kind === 'absent' ? `${why(out.error)}.` : (Object.values(out.errors)[0] ?? out.text);

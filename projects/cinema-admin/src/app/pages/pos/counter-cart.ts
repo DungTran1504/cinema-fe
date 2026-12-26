@@ -101,6 +101,8 @@ export class CounterCart {
   readonly unsure = computed(() => !!this.payment());
   /** Đang thu tiền hoặc chưa rõ kết quả: không đổi được giỏ. */
   readonly locked = computed(() => this.confirming() || this.unsure());
+  /** Còn ghế server đang giữ để thu tiền. Ghế vừa bấm chưa có trả lời, hết giờ, lần thu chưa rõ kết quả thì không tính. */
+  readonly holding = computed(() => this.session().held().size > 0 && !this.expired() && !this.unsure());
   readonly shake = this.shakeSig.asReadonly();
   /** Đơn đã thu tìm thấy muộn: lúc `init` bị mất mạng, chọn ghế tiếp mới kiểm tra được. */
   readonly recovered = this.recoveredSig.asReadonly();

@@ -21,4 +21,14 @@ describe('LockedBannerComponent', () => {
     await f.whenStable();
     expect(el.children).toHaveLength(0);
   });
+
+  it('quầy còn giỏ thu tiền được thì nói thêm', async () => {
+    TestBed.configureTestingModule({ providers: [{ provide: RapStore, useValue: { locked: signal(true) } }] });
+    const f = TestBed.createComponent(LockedBannerComponent);
+    f.componentRef.setInput('holding', true);
+    await f.whenStable();
+    expect((f.nativeElement as HTMLElement).textContent?.trim()).toBe(
+      'Rạp đang bị khóa. Bạn vẫn xem được dữ liệu, soát vé và hoàn tiền cho khách; bán vé và sửa dữ liệu thì chưa được. Ghế đang giữ vẫn thu tiền và in vé được. Liên hệ chủ nền tảng để mở lại.',
+    );
+  });
 });

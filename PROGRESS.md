@@ -172,8 +172,8 @@
   - Kiểm bằng Playwright (390 + 1440, Mây Xanh, đơn thật đã trả): khớp `09-tra-cuu-ve.phone/.desktop` (chỉ khác dữ liệu); mã gõ thường có dấu cách + SĐT có dấu cách/`+84`/dấu chấm đều tra được; Enter trong ô SĐT gửi form; Back từ vé về kết quả; context mới mở `?ma=` ⇒ tra rồi `Mở vé` được. Quá giới hạn thật (11 lần/phút) ⇒ `Bạn tra cứu quá nhiều lần`; 404 và mất mạng bằng route giả. Tương phản mọi chữ phụ ≥ 4,5, không tràn ngang ở 390.
 - [x] 10 · Trạng thái đặc biệt (ngừng bán, hết vé, tạm ngưng online, không tìm thấy rạp, lỗi mạng)
   - [x] Phần rạp: không tìm thấy rạp, tạm ngưng bán online (`SpecialPage`, 390 và 1440 khớp ảnh thiết kế).
-    - Tắt bán online ⇒ màn 1–4 (route `data.sales`) hiện trang tạm ngưng, giữ nguyên địa chỉ; `tra-cuu`, `don/:id/*` không bị chặn. Giữ ghế / tạo đơn bị `ONLINE_SALES_PAUSED` ⇒ đặt cờ tắt + chuyển trang.
-    - Trang tạm ngưng bỏ nút về (trang chủ cũng đang tạm ngưng); rạp bị nền tảng khóa dùng chung khung nhưng không có tra cứu (mọi API công khai 403).
+    - Tắt bán online ⇒ màn 1–4 (route `data.sales`) hiện trang tạm ngưng, giữ nguyên địa chỉ; `tra-cuu`, `don/:id/*` không bị chặn. Giữ ghế / tạo đơn bị `ONLINE_SALES_PAUSED` ⇒ ngưng ngay + chuyển trang, rồi hỏi lại rạp vì sao; chưa biết chắc rạp không bị khóa thì không mời ra quầy. Đang tạm ngưng mà vào lại màn mua vé thì hỏi lại, rạp mở lại là vào được, không phải tải lại trang.
+    - Trang tạm ngưng bỏ nút về (trang chủ cũng đang tạm ngưng); rạp bị nền tảng khóa dùng chung trang này, bỏ câu mời ra quầy vì quầy cũng ngừng bán.
   - [x] Ngừng bán, hết vé, lỗi mạng (màn chọn ghế, thanh toán, vé; 390 khớp ảnh thiết kế).
     - Hết vé: tính một lần khi sơ đồ REST về (không nhảy qua lại theo realtime), chỉ khi trình duyệt không giữ ghế nào ở suất; kèm nhóm `Còn vé hôm nay` (suất khác còn ghế, chưa ngừng bán). Ngừng bán ưu tiên hơn hết vé.
     - Ngừng bán, hết vé giữ đầu trang phim + hàng chip (khác ảnh: ảnh không có đầu trang phim).
@@ -505,7 +505,7 @@
   - Tháng trước chưa có vé tới cùng thời điểm thì ghi `Cùng kỳ tháng 11 chưa có vé`. Tăng từ 11 lần trở lên ghi `gấp 11 lần`.
   - Chưa kiểm với API thật (chờ cinema-be bước 7): số liệu trong ảnh là giả.
 - [x] Tạo rạp mới (`/rap/moi`)
-  - Mất phản hồi lúc tạo: hỏi lại `overview`, nhận rạp của mình theo tên miền con, giờ tạo (giờ server) và email chủ rạp, rồi sang `/rap/:id?cap-lai=1` để cấp lại mật khẩu tạm. Hỏi không được thì ghi `Chưa rõ đã tạo chưa`; bấm lại thì tìm trước rồi mới gửi.
+  - Mất phản hồi lúc tạo: hỏi lại `overview`, nhận rạp của mình theo tên miền con, giờ tạo (giờ server) và email chủ rạp, rồi sang `/rap/:id?cap-lai=1` để cấp lại mật khẩu tạm. Hỏi không được thì ghi `Chưa rõ đã tạo chưa`; bấm lại thì tìm trước rồi mới gửi. Đã sửa form trước khi bấm lại thì thông báo nói rạp đang mang tên chủ rạp, email đăng nhập nào.
   - Rời trang lúc đang gửi thì kết quả hiện ở thông báo giữ tới khi đóng, không có mật khẩu. Đăng xuất hoặc người khác đăng nhập thì không báo.
   - `Còn trống` chỉ hiện khi danh sách vừa hỏi xong; danh sách cũ hoặc chưa tải được thì ghi `Trang bán vé sẽ ở …`, server kiểm lần cuối.
   - Khác ảnh: có `Tên chủ rạp` nên `Tên rạp` chiếm cả hàng; không nhận SVG; nút `Tạo rạp` không khóa khi tên miền con sai, bấm thì focus về ô sai; lỗi hiện khi rời ô chứ không theo từng chữ (chữ có dấu, ký tự lạ thì báo ngay).

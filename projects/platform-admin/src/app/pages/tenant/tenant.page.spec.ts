@@ -77,6 +77,13 @@ async function setup({ at = '/rap/t1', data = tenantDetail() as PlatformTenantDe
   await settle();
   if (data) await reply(data);
 
+  /** Tab khác đăng nhập người khác: tab này đổi theo ngay tại trang đang mở. */
+  const switchUser = async () => {
+    const login = session.login('b@b.c', 'mat-khau', true);
+    ctrl.expectOne(`${AUTH}/login`).flush(tokens(5, { ...PLATFORM_USER, id: 'p2' }));
+    await login;
+    await settle();
+  };
   const button = (label: string) => [...($('.cb-dialog') ?? root).querySelectorAll('button')].find((b) => text(b) === label || b.getAttribute('aria-label') === label);
   const press = async (label: string) => {
     const b = button(label);
@@ -105,7 +112,7 @@ async function setup({ at = '/rap/t1', data = tenantDetail() as PlatformTenantDe
     await reply(tenantDetail());
     expect(key()).toBe(SECRET);
   };
-  return { harness, root, ctrl, router, session, toasts, $, $$, settle, one, answer, reply, again, button, press, go, lines, key, dialog, leaked, regenerate, newKey };
+  return { harness, root, ctrl, router, session, toasts, $, $$, settle, one, answer, reply, again, switchUser, button, press, go, lines, key, dialog, leaked, regenerate, newKey };
 }
 
 describe('TenantPage', () => {
@@ -264,7 +271,8 @@ describe('TenantPage', () => {
         expect(r.request.body).toEqual({ status: 'LOCKED' });
         r.flush(LOCKED.tenant);
       });
-      expect(t.dialog()).toBe('');
+      // chưa đọc lại xong mà trang đã đúng
+      expect([t.dialog(), head(t), document.activeElement]).toEqual(['', ['Đã khóa', ['Mở khóa'], STRIP], t.$('main .ad-banner')]);
       await refreshed(t, LOCKED);
       expect(head(t)).toEqual(['Đã khóa', ['Mở khóa'], STRIP]);
       expect(document.activeElement).toBe(t.$('main .ad-banner'));
@@ -294,11 +302,76 @@ describe('TenantPage', () => {
         expect(r.request.body).toEqual({ status: 'ACTIVE' });
         r.flush(tenant());
       });
-      // chưa đọc lại xong thì chưa cho bấm tiếp
-      expect(open.disabled).toBe(true);
+      // chưa đọc lại xong mà trang đã đúng
+      expect([head(t), document.activeElement]).toEqual([['Đang hoạt động', ['Khóa rạp'], ''], t.button('Khóa rạp')]);
       await refreshed(t, tenantDetail());
       expect(head(t)).toEqual(['Đang hoạt động', ['Khóa rạp'], '']);
       expect([document.activeElement, t.toasts.toasts().map((x) => x.message)]).toEqual([t.button('Khóa rạp'), ['Đã mở khóa Rạp Mây Xanh']]);
+    });
+
+    describe('đọc lại sau khi đổi mà lỗi hoặc cũ thì trang vẫn đúng', () => {
+      const lock = async (t: Page) => {
+        await t.press('Khóa rạp');
+        await typeSlug(t);
+        await t.press('Khóa rạp');
+      };
+      const unlock = (t: Page) => t.press('Mở khóa');
+      const cases: [string, PlatformTenantDetail, (t: Page) => Promise<void>, PlatformTenantDetail, unknown[]][] = [
+        ['khóa', tenantDetail(), lock, LOCKED, ['Đã khóa', ['Mở khóa'], STRIP]],
+        ['mở khóa', LOCKED, unlock, tenantDetail(), ['Đang hoạt động', ['Khóa rạp'], '']],
+      ];
+
+      it.each(cases)('%s xong mà đọc lại lỗi', async (_, before, act, after, want) => {
+        const t = await setup({ data: before });
+        await act(t);
+        await t.answer('PATCH', url(), (r) => r.flush(after.tenant));
+        await t.answer('GET', url(), refuse(500));
+        expect([head(t), t.$<HTMLButtonElement>('main .ad-head button')!.disabled]).toEqual([want, false]);
+      });
+
+      it.each(cases)('%s mất phản hồi, hỏi lại thấy xong rồi mà lượt đọc sau đó lỗi', async (_, before, act, after, want) => {
+        const t = await setup({ data: before });
+        await act(t);
+        await t.answer('PATCH', url(), lose);
+        await t.reply(after);
+        await t.answer('GET', url(), lose);
+        expect(head(t)).toEqual(want);
+      });
+
+      it.each(cases)('%s lúc nhịp hỏi trước đó chưa trả lời: bản cũ không đè lên', async (_, before, act, after, want) => {
+        const t = await setup({ data: before });
+        window.dispatchEvent(new Event('online'));
+        await t.settle();
+        const old = t.one('GET', url());
+        await act(t);
+        await t.answer('PATCH', url(), (r) => r.flush(after.tenant));
+        if (!old.cancelled) old.flush(before);
+        await t.settle();
+        expect([head(t), old.cancelled]).toEqual([want, true]);
+        await t.reply(after);
+        expect(head(t)).toEqual(want);
+      });
+    });
+
+    describe('người khác đăng nhập ngay tại trang đang mở', () => {
+      it('hộp khóa đang mở thì đóng', async () => {
+        const t = await setup();
+        await t.press('Khóa rạp');
+        await typeSlug(t);
+        await t.switchUser();
+        expect([t.dialog(), head(t)[1]]).toEqual(['', ['Khóa rạp']]);
+      });
+
+      it('đang mở khóa: nút bấm lại được ngay, kết quả của người trước không nói gì', async () => {
+        const t = await setup({ data: LOCKED });
+        await t.press('Mở khóa');
+        const r = t.one('PATCH', url());
+        await t.switchUser();
+        expect(t.button('Mở khóa')!.disabled).toBe(false);
+        r.flush(tenant());
+        await t.settle();
+        expect(t.toasts.toasts()).toEqual([]);
+      });
     });
 
     it('mở khóa mất phản hồi mà đã mở: coi là xong', async () => {

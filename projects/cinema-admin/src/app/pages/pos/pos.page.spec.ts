@@ -1641,6 +1641,7 @@ describe('PosPage: phím tắt', () => {
 describe('PosPage: rạp bị khóa', () => {
   const LOCKED = { ...TENANT, onlineSalesEnabled: false, locked: true };
   const STRIP = 'Rạp đang bị khóa. Bạn vẫn xem được dữ liệu, soát vé và hoàn tiền cho khách; bán vé và sửa dữ liệu thì chưa được. Liên hệ chủ nền tảng để mở lại.';
+  const STRIP_HELD = STRIP.replace('chưa được.', 'chưa được. Ghế đang giữ vẫn thu tiền và in vé được.');
   const REFUSAL = 'Rạp đang bị khóa nên chưa làm được việc này. Bạn liên hệ chủ nền tảng nhé.';
   const refuse = (r: TestRequest) => r.flush({ code: 'TENANT_LOCKED', message: REFUSAL, details: {} }, { status: 409, statusText: 'x' });
   const strip = (t: Page) => text(t.$('.pos > app-locked-banner .ad-banner--danger'));
@@ -1688,13 +1689,35 @@ describe('PosPage: rạp bị khóa', () => {
     await t.settle();
     t.ctrl.expectOne(TENANT_URL).flush(LOCKED);
     await t.settle();
-    expect([strip(t), text(t.$('.pos-carthead h2')), t.money().value, t.sell().disabled, t.released()]).toEqual([STRIP, '2 ghế đã chọn', '200.000', false, []]);
+    expect([strip(t), text(t.$('.pos-carthead h2')), t.money().value, t.sell().disabled, t.released()]).toEqual([STRIP_HELD, '2 ghế đã chọn', '200.000', false, []]);
     t.sell().click();
     await t.settle();
     t.ctrl.expectOne(SELL).flush(ORDER);
     await vi.waitFor(() => expect(print).toHaveBeenCalled());
     await t.settle();
-    expect(text(t.$('.pos-cart'))).toContain('Đã thanh toán · Tiền mặt');
+    // bán xong thì giỏ trống
+    expect([text(t.$('.pos-cart')).includes('Đã thanh toán · Tiền mặt'), strip(t)]).toEqual([true, STRIP]);
+  });
+
+  it('hết giờ giữ ghế: dải thôi nói thu tiền được', async () => {
+    const t = await setup({}, undefined, LOCKED);
+    await t.boot();
+    await t.pickTwo();
+    expect(strip(t)).toBe(STRIP_HELD);
+    t.cart().expire();
+    await t.settle();
+    expect(strip(t)).toBe(STRIP);
+  });
+
+  it('đã khóa mà bấm ghế khi giỏ trống: chưa giữ được ghế nào nên dải không nói thu tiền được', async () => {
+    const t = await setup({}, undefined, LOCKED);
+    await t.boot();
+    t.seatEl('g9').click();
+    await t.settle();
+    expect([text(t.$('.pos-carthead h2')), strip(t)]).toEqual(['1 ghế đã chọn', STRIP]);
+    refuse(t.ctrl.expectOne(HOLDS));
+    await t.settle();
+    expect([text(t.$('.pos-carthead h2')), strip(t)]).toEqual(['Chưa có ghế', STRIP]);
   });
 
   it('khóa lúc chưa rõ đã thu tiền: vẫn dặn đừng thu lần hai, vẫn bấm lại được, không nhả ghế', async () => {

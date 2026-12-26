@@ -1,7 +1,7 @@
 import { afterNextRender, ChangeDetectionStrategy, Component, computed, DestroyRef, effect, ElementRef, inject, Injector, input, linkedSignal, untracked } from '@angular/core';
 import { toSignal } from '@angular/core/rxjs-interop';
 import { ActivatedRoute, RouterLink } from '@angular/router';
-import { PlatformApi, PlatformTenantDetail } from '@cinema/api-client';
+import { PlatformApi, PlatformTenantDetail, TenantStatus } from '@cinema/api-client';
 import { LiveIndicatorComponent } from '@cinema/seat-map';
 import { LiveData, SessionStore, StaleBannerComponent } from '@cinema/staff';
 import { ActionsSlotDirective, ButtonComponent, ErrorStateComponent, IconDirective, SkeletonComponent, StatusBadgeComponent, ToastService } from '@cinema/ui';
@@ -78,16 +78,22 @@ export class TenantPage {
     const r = await this.lock.set(t, 'ACTIVE', () => !this.gone && this.id() === t.id);
     if (!r) return;
     if (r.trouble) this.toast.show({ tone: 'danger', message: r.trouble });
-    if (r.done) await this.live.reload();
+    if (r.done) return this.settle('ACTIVE', '[data-lock]');
     this.job.set(undefined);
-    this.refocus(r.done ? '[data-lock]' : '[data-unlock]');
+    this.refocus('[data-unlock]');
   }
 
-  protected async locked(): Promise<void> {
-    this.job.set(undefined);
-    await this.live.reload();
+  protected locked(): void {
     // Không về nút Mở khóa vừa hiện: Enter bấm thừa sẽ mở khóa ngay.
-    this.refocus('.tn-locked');
+    this.settle('LOCKED', '.tn-locked');
+  }
+
+  /** Đã đổi xong: hiện ngay trạng thái mới, đọc lại ở nền có lỗi thì trang vẫn đúng. */
+  private settle(status: TenantStatus, focus: string): void {
+    this.job.set(undefined);
+    this.live.patch((d) => ({ ...d, tenant: { ...d.tenant, status } }));
+    void this.live.reload();
+    this.refocus(focus);
   }
 
   /** Nút vừa bấm biến mất hoặc đang khóa làm rơi focus thì đưa về đây. */

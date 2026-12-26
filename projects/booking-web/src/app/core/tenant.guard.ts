@@ -7,7 +7,7 @@ import { TenantStore } from './tenant.store';
 export const tenantGuard: CanActivateChildFn = async (childRoute) => {
   const router = inject(Router);
   const store = inject(TenantStore);
-  const st = await store.ensure();
+  const st = await store.ensure(!!childRoute.data['sales']);
   if (st === 'notfound') {
     router.navigate(['/khong-tim-thay-rap'], { skipLocationChange: true });
     return false;

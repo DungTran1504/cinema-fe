@@ -43,7 +43,7 @@ export class SpecialPage {
   private readonly store = inject(TenantStore);
   protected readonly platform = PLATFORM_NAME;
 
-  protected readonly text = computed(() => specialText(this.kind(), { tenant: this.store.tenant()?.name, locked: this.store.tenant()?.locked }));
+  protected readonly text = computed(() => specialText(this.kind(), { tenant: this.store.tenant()?.name, counter: this.store.counterOpen() }));
   protected readonly showLogo = computed(() => (this.kind() === 'paused' ? this.store.tenant() : null));
 
   constructor() {
