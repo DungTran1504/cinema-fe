@@ -87,7 +87,7 @@ describe('AdminShell', () => {
     document.documentElement.removeAttribute('style');
   });
 
-  it('menu: 7 mục đúng thứ tự, chỉ mục có màn', async () => {
+  it('menu: 8 mục đúng thứ tự, chỉ mục có màn', async () => {
     const { $, $$, links } = await setup();
     expect($('nav')!.getAttribute('aria-label')).toBe('Quản trị rạp');
     expect(links().map((a) => [text(a), a.getAttribute('href')])).toEqual([
@@ -95,25 +95,26 @@ describe('AdminShell', () => {
       ['Lịch chiếu', '/lich-chieu'],
       ['Phim', '/phim'],
       ['Cụm rạp & Phòng chiếu', '/cum-rap'],
+      ['Bảng giá', '/bang-gia'],
       ['Bán tại quầy', '/quay'],
       ['Soát vé', '/soat-ve'],
       ['Nhân viên', '/nhan-vien'],
     ]);
     expect($$('.ad-navlabel').map(text)).toEqual(['Tại rạp', 'Quản lý']);
-    expect($$('ul.ad-nav').map((ul) => ul.querySelectorAll('li > a').length)).toEqual([4, 2, 1]);
-    for (const label of ['Bảng giá', 'Đơn hàng']) expect(text($('nav'))).not.toContain(label);
+    expect($$('ul.ad-nav').map((ul) => ul.querySelectorAll('li > a').length)).toEqual([5, 2, 1]);
+    expect(text($('nav'))).not.toContain('Đơn hàng');
     expect(links().every((a) => a.querySelector('svg.cb-icon'))).toBe(true);
   });
 
   it('mọi mục menu đều có route', () => {
-    expect(NAV).toHaveLength(7);
+    expect(NAV).toHaveLength(8);
     for (const it of NAV) expect(paths(routes)).toContain(it.path);
   });
 
   it('menu theo vai trò', () => {
     const labels = (...roles: StaffUser['roles']) => navFor(roles).map((it) => it.label);
     expect(labels('TENANT_OWNER').at(-1)).toBe('Nhân viên');
-    expect(labels('CINEMA_MANAGER')).toEqual(['Tổng quan', 'Lịch chiếu', 'Phim', 'Cụm rạp & Phòng chiếu', 'Bán tại quầy', 'Soát vé']);
+    expect(labels('CINEMA_MANAGER')).toEqual(['Tổng quan', 'Lịch chiếu', 'Phim', 'Cụm rạp & Phòng chiếu', 'Bảng giá', 'Bán tại quầy', 'Soát vé']);
     expect(labels('CASHIER')).toEqual(['Bán tại quầy']);
     expect(labels('TICKET_CHECKER')).toEqual(['Soát vé']);
     expect(labels('CASHIER', 'TICKET_CHECKER')).toEqual(['Bán tại quầy', 'Soát vé']);
@@ -164,7 +165,7 @@ describe('AdminShell', () => {
     for (const cinemas of [CINEMAS.slice(0, 1), []]) {
       const { $, links } = await setup({ user: { roles: ['CINEMA_MANAGER'] }, cinemas });
       expect($('select')).toBeNull();
-      expect(links()).toHaveLength(6);
+      expect(links()).toHaveLength(7);
       TestBed.resetTestingModule();
     }
   });

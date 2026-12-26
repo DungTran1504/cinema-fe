@@ -54,6 +54,9 @@
           <b>{{ n.lead }}</b>
         }
         {{ n.text }}
+        @if (n.unpriced) {
+          <span class="lc-unpriced">Bạn sửa giá trong từng suất nhé. Suất tạo sau thì lấy sẵn giá từ <a class="ad-link" routerLink="/bang-gia">Bảng giá</a>.</span>
+        }
       </span>
     </div>
   }

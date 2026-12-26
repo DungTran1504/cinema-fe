@@ -174,7 +174,8 @@ describe('OverviewPage', () => {
     await beat();
     await report(summary({ showtimes: [] }));
     expect(rows()).toEqual([]);
-    expect(text($('.cb-table-wrap .cb-state__title'))).toBe('Hôm nay chưa có suất nào mở bán');
+    expect([text($('.cb-table-wrap .cb-state__title')), text($('.cb-table-wrap .cb-state__desc'))]).toEqual(['Hôm nay chưa có suất nào mở bán', 'Suất phải có giá vé mới mở bán được.']);
+    expect([text($('.cb-table-wrap .cb-state a')), $('.cb-table-wrap .cb-state a')?.getAttribute('href')]).toEqual(['Xem bảng giá', '/bang-gia']);
   });
 
   it('sau 15 giây số đổi mà bảng không nháy khung xương', async () => {

@@ -350,7 +350,7 @@
     5. Doanh thu theo ngày trả tiền, so với cùng thứ tuần trước tới cùng giờ; lấp đầy không tính suất hủy và ghế hỏng.
     6. Refresh token vừa xoay dùng lại được trong 20 giây, dùng muộn hơn thì thu hồi cả phiên.
     7. Quầy tự sinh mã lượt giữ và gửi kèm.
-  - Chênh lệch còn lại so với ảnh: các điểm "Khác nguồn" ở ba mục trên. `trang-thai.trong.png` có 3 bước dẫn sang Trình vẽ, Phim, Bảng giá: 6a chỉ có chữ; 6b đã gắn nút `Thêm cụm rạp`, `Thêm phòng` (Tổng quan, Lịch chiếu), phần Bảng giá chờ 6c.
+  - Chênh lệch còn lại so với ảnh: các điểm "Khác nguồn" ở ba mục trên. `trang-thai.trong.png` có 3 bước dẫn sang Trình vẽ, Phim, Bảng giá: 6a chỉ có chữ; 6b đã gắn nút `Thêm cụm rạp`, `Thêm phòng` (Tổng quan, Lịch chiếu); 6c gắn `Xem bảng giá` ở bảng suất trống của Tổng quan.
   - Minor để sau:
     - Suất đã hủy vẫn chiếm chỗ trên lịch: bấm vào đó mở chi tiết, muốn xếp suất khác thì dùng nút `Tạo suất` hoặc bấm khe trống bên cạnh.
     - Trang khách cũng không có phản ứng khi rớt mạng rồi bấm sang màn chưa tải; có mạng thì bấm lại được.
@@ -447,7 +447,11 @@
   - Đổi xong mọi phiên khác của tài khoản bị thu hồi: tab cùng nhớ máy dùng tiếp phiên mới, máy khác và tab không nhớ máy phải đăng nhập lại.
   - Mất phản hồi thì không tự gửi lại, dặn đăng nhập bằng mật khẩu mới trước.
   - Quầy và Soát vé không có menu tài khoản nên thu ngân, soát vé chưa có lối tự đổi, phải mở thẳng địa chỉ.
-- [ ] Bảng giá
+- [x] Bảng giá (`/bang-gia`, chủ rạp và quản lý cụm) (từ 6c, mới xem với API giả)
+  - Cụm đang xem là cụm ở thanh trên; bản đang sửa giữ riêng từng cụm, rời trang thì hỏi và nói rõ cụm nào chưa lưu. Tự hỏi lại mỗi 60 giây: ô chưa sửa theo giá mới, ô đang sửa thì giữ.
+  - Lưu chỉ gửi loại đã đổi. Mất phản hồi thì đọc lại rồi đối chiếu từng loại vừa gửi; không kiểm phiên bản nên hai người cùng sửa một loại thì người lưu sau thắng.
+  - Khác ảnh: `Suất có giá khác bảng giá` thay cho `Suất đang có giá riêng`, mỗi dòng mở Lịch chiếu đúng ngày; suất chưa có giá ghi `0`, phòng không có loại ghế đó ghi `—`. Dưới 1280px hai cột xếp dọc, nhiều cụm thì tab xuống dòng.
+  - Lối vào: dải báo mở bán lỗi vì chưa đặt giá (dặn sửa giá trong suất, vì Bảng giá chỉ áp cho suất tạo sau), dòng `Lấy từ Bảng giá…` ở hộp tạo suất (mở tab mới, quay lại thì ô chưa sửa lấy giá vừa đặt), chỗ trống ở bảng suất của Tổng quan.
 - [ ] Đơn hàng (+ ngăn kéo chi tiết)
 - [x] Nhân viên (`/nhan-vien`, chỉ chủ rạp) + hộp mời, sửa (từ 6c, mới xem với API giả)
   - Không gửi email mời: tạo xong hiện mật khẩu tạm một lần để chủ rạp tự gửi. Không mời thêm chủ rạp được; hộp có thêm `Họ tên` và `Mọi cụm`.

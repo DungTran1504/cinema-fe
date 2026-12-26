@@ -1,0 +1,37 @@
+/* Phần viết thẳng trong d4-Prices; bố cục chung ở styles/admin.css. */
+:host { display: contents; }
+.bg-title { gap: 2px; }
+/* Nhiều cụm thì xuống dòng: khung cắt phần tràn ngang. */
+.bg-tabs { flex-wrap: wrap; }
+.bg-split { grid-template-columns: minmax(0, 1fr) 420px; }
+.bg-split.is-old { opacity: 0.6; }
+
+.bg-list, .bg-shows { padding: 0 var(--space-5); }
+.bg-list > li { gap: var(--space-4); padding: var(--space-4) 0; }
+.bg-swatch { flex: none; width: 28px; height: 28px; border: 1.5px solid var(--seat-available-line); border-radius: var(--radius-xs); background: var(--seat-available); }
+.bg-swatch.is-vip { border-color: var(--seat-vip); background: var(--seat-vip-soft); }
+.bg-swatch.is-couple { width: 56px; border-color: var(--seat-couple); background: var(--seat-couple-soft); }
+.bg-name { flex: 1; gap: 2px; min-width: 0; }
+.bg-name > b { font-size: 15px; }
+.bg-box { width: 200px; }
+.bg-foot { padding: 14px var(--space-5); border-top: 1px solid var(--line); }
+.bg-foot > .ad-cap { flex: 1; }
+.bg-failure { margin: 0 var(--space-5) var(--space-4); }
+.bg-failure > svg { color: var(--danger); }
+
+.bg-side { gap: var(--space-4); }
+.bg-side > .ad-banner > svg { color: var(--info); }
+.bg-shows > li { padding: 0; }
+.bg-shows > li:not(:has(a)) { padding: 12px 0; }
+.bg-show { flex: 1; display: flex; align-items: flex-start; gap: 12px; padding: 12px 0; border-radius: var(--radius-xs); color: inherit; text-decoration: none; }
+.bg-show:hover b { text-decoration: underline; text-underline-offset: 3px; }
+.bg-show:focus-visible { outline: none; box-shadow: var(--focus-ring); }
+.bg-show > .ad-col { flex: 1; gap: 2px; min-width: 0; overflow-wrap: anywhere; }
+.bg-show > .bg-show__prices { flex: none; gap: 0; font-size: 13px; text-align: right; }
+.bg-none { margin: 0; padding: var(--space-4) var(--space-5); }
+.bg-wait { display: flex; flex-direction: column; gap: var(--space-4); }
+.bg-state { padding: 40px var(--space-6); }
+
+@media (max-width: 1279px) {
+  .bg-split { grid-template-columns: minmax(0, 1fr); }
+}

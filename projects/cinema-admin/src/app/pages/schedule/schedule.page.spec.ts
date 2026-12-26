@@ -585,7 +585,7 @@ describe('SchedulePage', () => {
     });
 
     it('2 suất được, 1 suất chưa đặt giá: hai dải, suất lỗi vẫn chọn', async () => {
-      const { boot, click, one, settle, serve, notices, chosen, press, $ } = await setup();
+      const { boot, click, one, settle, serve, notices, chosen, press, $, $$ } = await setup();
       await boot();
       await click('Chọn tất cả suất nháp (3)');
       await click('Mở bán 3 suất');
@@ -594,8 +594,9 @@ describe('SchedulePage', () => {
       await serve({ [DAY]: [SOLD, B, ...on(A, C)] });
       expect(notices()).toEqual([
         ['success', 'Đã mở bán 2 suất. Khách thấy các suất này ngay trên trang bán vé.'],
-        ['danger', 'Chưa mở bán được 1 suất: 18:30 Mùa Hè Ở Phố Cũ (chưa đặt giá ghế)'],
+        ['danger', 'Chưa mở bán được 1 suất: 18:30 Mùa Hè Ở Phố Cũ (chưa đặt giá ghế) Bạn sửa giá trong từng suất nhé. Suất tạo sau thì lấy sẵn giá từ Bảng giá.'],
       ]);
+      expect($$('.lc-notice a').map((a) => [text(a), a.getAttribute('href')])).toEqual([['Bảng giá', '/bang-gia']]);
       expect([$('.ad-banner--success')!.getAttribute('role'), $('.ad-banner--danger')!.getAttribute('role')]).toEqual(['status', 'alert']);
       expect(chosen()).toEqual(['Mùa Hè Ở Phố Cũ']);
       // chọn lại thì dải cũ hết nghĩa
@@ -604,7 +605,7 @@ describe('SchedulePage', () => {
     });
 
     it('mở xong mà tải lại lịch lỗi: suất đã mở vẫn rời lựa chọn', async () => {
-      const { boot, click, one, settle, fails, notices, chosen } = await setup();
+      const { boot, click, one, settle, fails, notices, chosen, $ } = await setup();
       await boot();
       await click('Chọn tất cả suất nháp (3)');
       await click('Mở bán 3 suất');
@@ -613,6 +614,8 @@ describe('SchedulePage', () => {
       await fails();
       expect(chosen()).toEqual(['Mùa Hè Ở Phố Cũ']);
       expect(notices().map((n) => n[0])).toEqual(['success', 'danger']);
+      // lỗi khác thì không nhắc tới giá
+      expect($('.lc-notice a')).toBeNull();
     });
 
     it('mở bán mất phản hồi: tải lại, chỉ giữ chọn suất còn nháp', async () => {

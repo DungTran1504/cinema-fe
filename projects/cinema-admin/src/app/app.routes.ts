@@ -30,6 +30,7 @@ export const routes: Routes = [
       { path: 'cum-rap', loadComponent: () => import('./pages/rooms/rooms.page').then((m) => m.RoomsPage), canActivate: [staffGuard], data: { roles: MANAGERS } },
       { path: 'cum-rap/phong/:roomId', loadComponent: () => import('./pages/editor/editor.page').then((m) => m.EditorPage), canActivate: [staffGuard], canDeactivate: [unsavedGuard], data: { roles: MANAGERS } },
       { path: 'cum-rap/:cinemaId/phong-moi', loadComponent: () => import('./pages/editor/editor.page').then((m) => m.EditorPage), canActivate: [staffGuard], canDeactivate: [unsavedGuard], data: { roles: MANAGERS } },
+      { path: 'bang-gia', loadComponent: () => import('./pages/prices/prices.page').then((m) => m.PricesPage), canActivate: [staffGuard], canDeactivate: [unsavedGuard], data: { roles: MANAGERS } },
       { path: 'nhan-vien', loadComponent: () => import('./pages/staff/staff.page').then((m) => m.StaffPage), canActivate: [staffGuard], data: { roles: OWNERS } },
     ],
   },

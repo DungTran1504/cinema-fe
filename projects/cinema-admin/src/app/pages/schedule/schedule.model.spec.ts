@@ -138,8 +138,9 @@ describe('schedule.model', () => {
     expect(openNotices([a, b], [ok('a'), ok('b')], MOVIES)).toEqual([done(2)]);
     expect(openNotices([a, b, c], [ok('a'), bad('b', 'PRICE_MISSING'), bad('c', 'SYNC_FAILED')], MOVIES)).toEqual([
       done(1),
-      { tone: 'danger', lead: 'Chưa mở bán được 2 suất:', text: '18:30 Mùa Hè Ở Phố Cũ (chưa đặt giá ghế), 20:45 Bóng Đêm Thứ Bảy (hệ thống đặt vé chưa nhận, thử lại sau)' },
+      { tone: 'danger', lead: 'Chưa mở bán được 2 suất:', text: '18:30 Mùa Hè Ở Phố Cũ (chưa đặt giá ghế), 20:45 Bóng Đêm Thứ Bảy (hệ thống đặt vé chưa nhận, thử lại sau)', unpriced: true },
     ]);
+    expect(openNotices([a], [bad('a', 'SYNC_FAILED')], MOVIES)[0].unpriced).toBeUndefined();
     const unsure = { tone: 'warning', lead: 'Chưa rõ đã mở bán xong chưa.', text: 'Suất nào còn Nháp bên dưới thì bạn mở bán lại nhé.' };
     expect(openNotices([a, b], [ok('a'), bad('b', 'NETWORK')], MOVIES, true)).toEqual([done(1), unsure]);
     expect(openNotices([a], [ok('a')], MOVIES, true)).toEqual([done(1)]);
@@ -216,6 +217,7 @@ describe('schedule.model', () => {
     const s = show('a', '21:45', 1, 4);
     expect(savedNotice({ show: s, opened: false, openError: null }, MOVIES)).toEqual({ tone: 'success', text: 'Đã lưu nháp suất 21:45 Biệt Đội Mèo Mây ở Phòng 1.' });
     expect(savedNotice({ show: s, opened: true, openError: null }, MOVIES)).toEqual({ tone: 'success', text: 'Đã mở bán 1 suất. Khách thấy các suất này ngay trên trang bán vé.' });
-    expect(savedNotice({ show: s, opened: false, openError: 'chưa đặt giá ghế' }, MOVIES)).toEqual({ tone: 'warning', lead: 'Đã lưu nháp nhưng chưa mở bán được:', text: 'chưa đặt giá ghế' });
+    expect(savedNotice({ show: s, opened: false, openError: 'chưa đặt giá ghế' }, MOVIES)).toEqual({ tone: 'warning', lead: 'Đã lưu nháp nhưng chưa mở bán được:', text: 'chưa đặt giá ghế', unpriced: true });
+    expect(savedNotice({ show: s, opened: false, openError: 'suất đã hủy' }, MOVIES).unpriced).toBeUndefined();
   });
 });

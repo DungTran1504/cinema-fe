@@ -79,6 +79,8 @@ export class ShowtimeFormComponent implements OnInit {
   private readonly failure = signal<string | undefined>(undefined);
   /** Bản đang sửa. Tạo mất phản hồi mà suất đã có thì chuyển sang sửa suất đó. */
   private readonly base = signal<ShowtimeView | undefined>(undefined);
+  /** Bảng giá tải được gần nhất. */
+  private listed?: Record<PriceType, number>;
   /** Lần gửi gần nhất bị mất phản hồi; `known`: các suất có trước đó, để nhận ra suất do chính form này tạo. */
   private readonly lost = signal<{ known: ReadonlySet<string>; body: ShowtimeInput } | undefined>(undefined);
 
@@ -153,10 +155,16 @@ export class ShowtimeFormComponent implements OnInit {
   protected readonly canOpen = computed(() => this.canSave() && this.priceRows().length > 0 && this.priceRows().every((r) => !r.missing));
 
   constructor() {
-    const stop = pollWhileVisible(() => this.nowMs.set(this.serverNow()), CLOCK_MS);
+    const stops = [
+      pollWhileVisible(() => this.nowMs.set(this.serverNow()), CLOCK_MS),
+      // Quay lại từ tab Bảng giá.
+      pollWhileVisible(() => {
+        if (!this.base() && !this.busy() && this.priceState() !== 'loading') void this.loadPrices();
+      }, DAY_MS),
+    ];
     inject(DestroyRef).onDestroy(() => {
       this.gone = true;
-      stop();
+      stops.forEach((stop) => stop());
     });
   }
 
@@ -214,11 +222,14 @@ export class ShowtimeFormComponent implements OnInit {
     this.priceState.set('loading');
     try {
       const list = await firstValueFrom(this.staff.prices(this.cinema().id));
-      // Giá đã gõ trong lúc chờ thì giữ.
-      this.prices.update((typed) => ({ NORMAL: typed.NORMAL ?? list.NORMAL, VIP: typed.VIP ?? list.VIP, COUPLE: typed.COUPLE ?? list.COUPLE }));
+      const old = this.listed;
+      this.listed = list;
+      // Giá đã gõ thì giữ, ô chưa đụng tới thì theo Bảng giá.
+      const take = (now: number | null | undefined, t: PriceType) => (now == null || now === old?.[t] ? list[t] : now);
+      this.prices.update((now) => ({ NORMAL: take(now.NORMAL, 'NORMAL'), VIP: take(now.VIP, 'VIP'), COUPLE: take(now.COUPLE, 'COUPLE') }));
       this.priceState.set('ready');
     } catch {
-      this.priceState.set('error');
+      this.priceState.set(this.listed ? 'ready' : 'error');
     }
   }
 

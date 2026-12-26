@@ -57,7 +57,7 @@
 </div>
 
 @if (unsaved.asking()) {
-  <cb-dialog tone="warning" icon="triangle-alert" title="Bạn có thay đổi chưa lưu" description="Rời trang này thì mất các thay đổi vừa làm." (dismiss)="unsaved.answer(false)">
+  <cb-dialog tone="warning" icon="triangle-alert" title="Bạn có thay đổi chưa lưu" [description]="unsaved.text()" (dismiss)="unsaved.answer(false)">
     <ng-container cbActions>
       <button cbButton data-autofocus (click)="unsaved.answer(false)">Ở lại</button>
       <button cbButton variant="danger" (click)="unsaved.answer(true)">Rời trang</button>

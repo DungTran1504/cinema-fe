@@ -1,0 +1,114 @@
+@if (offline() && live.at(); as at) {
+  <app-stale-banner [at]="at" (retry)="live.reload()" />
+}
+<div class="ad-head">
+  <div class="ad-col bg-title">
+    <h1 class="ad-h1">Bảng giá</h1>
+    <p class="ad-sub">Giá mặc định theo loại ghế cho từng cụm rạp. Khi tạo suất chiếu, giá được chép sang suất và sửa riêng được.</p>
+  </div>
+  @if (live.status() === 'stale') {
+    <span class="ad-spacer"></span>
+    <cb-live-indicator status="reconnecting" />
+  }
+</div>
+
+@if (cinema(); as cur) {
+  @if (tabs().length > 1) {
+    <cb-tabs class="bg-tabs" label="Cụm rạp" [items]="tabs()" [value]="cur.id" (valueChange)="rap.selectCinema($event!)" />
+  }
+  @if (board()) {
+    <div class="ad-split bg-split" [class.is-old]="offline()">
+      <section class="ad-card" aria-labelledby="pr-h">
+        <div class="ad-cardhead">
+          <h2 id="pr-h" class="ad-h2">Giá mặc định · {{ cur.name }}</h2>
+          <span class="ad-spacer"></span>
+          @if (lastEdit(); as t) {
+            <span class="ad-cap">{{ t }}</span>
+          }
+        </div>
+        <form novalidate (submit)="$event.preventDefault(); save()">
+          <ul class="ad-list bg-list">
+            @for (r of rows(); track r.type) {
+              <li>
+                <span class="bg-swatch" [class]="'is-' + r.type.toLowerCase()" aria-hidden="true"></span>
+                <span class="ad-col bg-name"><b>{{ r.name }}</b><span class="ad-cap">{{ r.desc }}</span></span>
+                <cb-text-field class="bg-box" [error]="r.error">
+                  <input #box cbInput [mono]="true" type="text" inputmode="numeric" autocomplete="off" placeholder="Chưa đặt giá" [attr.aria-label]="r.label" [readOnly]="!!work().saving"
+                    [value]="r.text" (input)="type(r.type, box)" (blur)="typing.set(undefined)" />
+                  <span cbSuffix>₫</span>
+                </cb-text-field>
+              </li>
+            }
+          </ul>
+          @if (alert(); as text) {
+            <div class="ad-banner ad-banner--danger bg-failure" role="alert">
+              <svg cbIcon name="triangle-alert" [size]="20"></svg>
+              <span>{{ text }}</span>
+            </div>
+          }
+          <div class="ad-row bg-foot">
+            <span class="ad-cap" aria-live="polite">{{ count() ? 'Có ' + count() + ' thay đổi chưa lưu' : 'Không có thay đổi' }}</span>
+            <button cbButton variant="ghost" [disabled]="!count() || !!work().saving" (click)="reset()">Hoàn tác</button>
+            <button cbButton class="bg-save" variant="primary" type="submit" icon="check" [disabled]="!canSave()" [loading]="!!work().saving">Lưu bảng giá</button>
+          </div>
+        </form>
+      </section>
+      <aside class="ad-col bg-side">
+        <div class="ad-banner ad-banner--info">
+          <svg cbIcon name="info" [size]="20"></svg>
+          <span>Giá mới chỉ dùng cho suất tạo <b>sau khi lưu</b>. Suất đã tạo giữ nguyên giá của suất đó.</span>
+        </div>
+        <section class="ad-card bg-own" aria-labelledby="pr-own">
+          @let d = different();
+          <div class="ad-cardhead">
+            <h2 id="pr-own" class="ad-h3">Suất có giá khác bảng giá</h2>
+            <span class="ad-spacer"></span>
+            @if (d.total) {
+              <cb-status-badge tone="info">{{ d.total }} suất</cb-status-badge>
+            }
+          </div>
+          @if (d.total) {
+            <ul class="ad-list bg-shows">
+              @for (s of d.list; track s.id) {
+                <li>
+                  <a class="bg-show" routerLink="/lich-chieu" [queryParams]="{ ngay: s.ngay }">
+                    <span class="ad-col"><b>{{ s.when }}</b><span class="ad-cap">{{ s.what }}</span></span>
+                    <span class="ad-col ad-num bg-show__prices"><span>{{ s.prices }}</span><span class="ad-cap">Thường / VIP / Đôi</span></span>
+                  </a>
+                </li>
+              }
+              @if (d.more > 0) {
+                <li class="ad-cap">và {{ d.more }} suất nữa</li>
+              }
+            </ul>
+          } @else {
+            <p class="ad-cap bg-none">Mọi suất sắp chiếu đang theo bảng giá này.</p>
+          }
+        </section>
+      </aside>
+    </div>
+  } @else if (live.status() === 'loading') {
+    <div class="ad-split bg-split" aria-busy="true" aria-label="Đang tải bảng giá">
+      <section class="ad-card ad-pad bg-wait">
+        @for (i of [0, 1, 2]; track i) {
+          <cb-skeleton shape="rect" height="44px" />
+        }
+      </section>
+      <section class="ad-card ad-pad"><cb-skeleton [lines]="4" /></section>
+    </div>
+  } @else {
+    <section class="ad-card bg-state">
+      <cb-error-state [kind]="failure().kind" [description]="failure().description">
+        <button cbButton cbActions variant="primary" icon="refresh-cw" (click)="live.reload()">Thử lại</button>
+      </cb-error-state>
+    </section>
+  }
+} @else {
+  <section class="ad-card bg-state">
+    <cb-empty-state icon="building-2" title="Rạp chưa có cụm nào" description="Thêm cụm rạp trước khi đặt giá.">
+      @if (owner()) {
+        <a cbButton cbActions variant="primary" icon="plus" routerLink="/cum-rap">Thêm cụm rạp</a>
+      }
+    </cb-empty-state>
+  </section>
+}

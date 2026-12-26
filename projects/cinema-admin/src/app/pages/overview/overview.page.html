@@ -101,7 +101,9 @@
           }
         </ng-template>
         <ng-template cbCell="revenue" [cbCellOf]="shows()" let-s><span class="tq-nowrap">{{ s.revenue | vnd }}</span></ng-template>
-        <cb-empty-state cbEmpty icon="calendar-clock" title="Hôm nay chưa có suất nào mở bán" [compact]="true" />
+        <cb-empty-state cbEmpty icon="calendar-clock" title="Hôm nay chưa có suất nào mở bán" description="Suất phải có giá vé mới mở bán được." [compact]="true">
+          <a cbButton cbActions variant="secondary" size="sm" icon="tag" routerLink="/bang-gia">Xem bảng giá</a>
+        </cb-empty-state>
       </cb-data-table>
     </section>
   </div>

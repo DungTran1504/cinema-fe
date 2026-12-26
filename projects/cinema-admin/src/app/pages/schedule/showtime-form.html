@@ -61,8 +61,11 @@
             Chưa tải được Bảng giá. Bạn thử lại hoặc nhập tay nhé.
             <button type="button" class="ad-link sf-link" (click)="loadPrices()">Thử lại</button>
           </span>
+        } @else if (edit()) {
+          <span class="ad-cap">Giá riêng của suất này.</span>
         } @else {
-          <span class="ad-cap">{{ edit() ? 'Giá riêng của suất này.' : 'Lấy từ Bảng giá ' + cinema().name + ', sửa riêng cho suất này được.' }}</span>
+          <!-- Tab mới: rời trang này thì mất phần đang điền. -->
+          <span class="ad-cap">Lấy từ <a class="ad-link" href="/bang-gia" target="_blank" rel="noopener" title="Mở ở tab mới">Bảng giá {{ cinema().name }}</a>, sửa riêng cho suất này được.</span>
         }
       </div>
       <div class="sf-three">

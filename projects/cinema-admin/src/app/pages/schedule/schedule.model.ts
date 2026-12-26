@@ -19,6 +19,8 @@ export interface Notice {
   tone: 'success' | 'warning' | 'danger';
   lead?: string;
   text: string;
+  /** Có suất chưa đặt giá: thêm lời dặn và lối tới Bảng giá. */
+  unpriced?: boolean;
 }
 
 /** Kết quả của hộp tạo/sửa suất. `openError`: đã lưu nháp mà chưa mở bán được. */
@@ -146,12 +148,14 @@ export function openNotices(sent: ShowtimeView[], results: OpenResult[], movies:
   if (!failed.length) return notices;
   if (unsure) return [...notices, { tone: 'warning', lead: 'Chưa rõ đã mở bán xong chưa.', text: 'Suất nào còn Nháp bên dưới thì bạn mở bán lại nhé.' }];
   const text = failed.map((s) => `${showTime(s)} ${s.movieTitle} (${openReason(byId.get(s.id)?.code ?? null)})`).join(', ');
-  return [...notices, { tone: 'danger', lead: `Chưa mở bán được ${failed.length} suất:`, text }];
+  const unpriced = failed.some((s) => byId.get(s.id)?.code === 'PRICE_MISSING');
+  return [...notices, { tone: 'danger', lead: `Chưa mở bán được ${failed.length} suất:`, text, ...(unpriced && { unpriced }) }];
 }
 
 export function savedNotice({ show, opened, openError }: ShowtimeSaved, movies: MovieView[]): Notice {
   if (opened) return openNotices([show], [{ id: show.id, ok: true, code: null }], movies)[0];
-  if (openError) return { tone: 'warning', lead: 'Đã lưu nháp nhưng chưa mở bán được:', text: openError };
+  const unpriced = openError === REASONS['PRICE_MISSING'];
+  if (openError) return { tone: 'warning', lead: 'Đã lưu nháp nhưng chưa mở bán được:', text: openError, ...(unpriced && { unpriced }) };
   return { tone: 'success', text: `Đã lưu nháp suất ${showTime(show)} ${show.movieTitle} ở ${show.roomName}.` };
 }
 
