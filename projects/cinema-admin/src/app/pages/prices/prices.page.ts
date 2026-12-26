@@ -2,6 +2,7 @@ import { afterNextRender, ChangeDetectionStrategy, Component, computed, DestroyR
 import { RouterLink } from '@angular/router';
 import { AdminCinemaView, ApiError, PriceBoard, PriceType, StaffApi } from '@cinema/api-client';
 import { LiveIndicatorComponent } from '@cinema/seat-map';
+import { attempt, LiveData, loadFailure, SessionStore, StaleBannerComponent, UnsavedChanges, unsure, why } from '@cinema/staff';
 import {
   ActionsSlotDirective,
   ButtonComponent,
@@ -21,13 +22,7 @@ import {
 } from '@cinema/ui';
 import { firstValueFrom } from 'rxjs';
 import { RapStore } from '../../core/rap.store';
-import { SessionStore } from '../../core/session.store';
-import { LiveData } from '../../shared/live-data';
-import { loadFailure } from '../../shared/load-failure';
 import { moneyText, typeMoney } from '../../shared/money';
-import { StaleBannerComponent } from '../../shared/stale-banner';
-import { UnsavedChanges } from '../../shared/unsaved-changes';
-import { attempt, unsure, why } from '../../shared/unsure';
 import { changed, differentText, Draft, PRICE_ROWS, priceError, Prices, prune, shown } from './prices.model';
 
 const POLL_MS = 60_000;

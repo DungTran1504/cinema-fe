@@ -1,6 +1,6 @@
 import { AdminCinemaView, ApiError, StaffInput, StaffMember, StaffPatch } from '@cinema/api-client';
+import { unsure } from '@cinema/staff';
 import { formatDateKey, formatTime, IconName, STATUSES, Tone, vnDateKey } from '@cinema/ui';
-import { unsure } from '../../shared/unsure';
 
 /** Vai trò chủ rạp cấp được; thêm chủ rạp là việc của chủ nền tảng. */
 export type GrantedRole = 'CINEMA_MANAGER' | 'CASHIER' | 'TICKET_CHECKER';

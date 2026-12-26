@@ -2,16 +2,6 @@ import { RapSettings, RapSettingsInput } from '@cinema/api-client';
 import { contrast, deriveBrand } from '@cinema/ui';
 
 export const COLOR_RULE = 'Mã màu gồm 6 ký tự 0–9, A–F';
-
-/** Màu gợi ý của d4-Settings. */
-export const PRESETS = [
-  { hex: '2f80ed', label: 'Xanh dương' },
-  { hex: 'f2542d', label: 'Cam đỏ' },
-  { hex: '12a594', label: 'Xanh ngọc' },
-  { hex: '8e4ec6', label: 'Tím' },
-  { hex: 'e5484d', label: 'Đỏ' },
-  { hex: 'f5d90a', label: 'Vàng chanh' },
-];
 const HOLD_MINUTES = [5, 7, 10, 15];
 const MAX_SEATS = 10;
 
@@ -51,12 +41,6 @@ export function brandReport(hex: string): { text: string; error?: undefined } | 
   } catch {
     return { error: COLOR_RULE };
   }
-}
-
-/** Địa chỉ trang bán vé, suy từ địa chỉ trang quản trị; không suy được thì chỉ ghi tên miền con. */
-export function shopHost(slug: string, host: string): string {
-  if (/^(admin\.)?localhost:4201$/.test(host)) return `${slug}.localhost:4200`;
-  return host.startsWith('admin.') ? `${slug}.${host.slice('admin.'.length)}` : slug;
 }
 
 export function holdOptions(current: number): number[] {

@@ -1,10 +1,9 @@
 import { computed, effect, inject, Injectable, untracked } from '@angular/core';
 import { OrderAdminApi } from '@cinema/api-client';
+import { LiveData, SessionStore } from '@cinema/staff';
 import { firstValueFrom, map } from 'rxjs';
 import { RapStore } from '../core/rap.store';
-import { SessionStore } from '../core/session.store';
 import { hasRole, MANAGERS } from '../core/staff.guard';
-import { LiveData } from './live-data';
 
 const EVERY_MS = 60_000;
 

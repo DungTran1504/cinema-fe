@@ -1,6 +1,6 @@
 # CLAUDE.md
 
-Frontend của hệ thống đặt vé xem phim đa rạp: workspace Angular 21 gồm 3 app và 4 thư viện dùng chung. Backend nằm ở repo `cinema-be` (Spring Boot); hạ tầng ở `cinema-infra`.
+Frontend của hệ thống đặt vé xem phim đa rạp: workspace Angular 21 gồm 3 app và 5 thư viện dùng chung. Backend nằm ở repo `cinema-be` (Spring Boot); hạ tầng ở `cinema-infra`.
 
 - Bản thiết kế FE (đã duyệt 17/12/2026): `../cinema-be/docs/superpowers/specs/2026-12-17-cinema-fe-design.md`
 - Kế hoạch từng bước: `../cinema-be/docs/superpowers/plans/2026-12-17-cinema-fe-*.md`
@@ -39,8 +39,8 @@ Node **20.19.0** (`.nvmrc`). Luôn gọi CLI bằng `npx ng` (bản trong `node_
   | `/quay` | chủ rạp, quản lý cụm, thu ngân | toàn màn; `?suat=<id suất>` |
   | `/soat-ve` | chủ rạp, quản lý cụm, soát vé | toàn màn |
 
-  - Màn mới trong khung: thêm route con ở `app.routes.ts` kèm `data.roles`, một dòng ở `shell/nav.ts`; tải dữ liệu bằng `LiveData` (`shared/live-data.ts`).
-  - Trang có form: gọi `UnsavedChanges.track(dirty, destroyRef)` (`shared/unsaved-changes.ts`) trong constructor và thêm `canDeactivate: [unsavedGuard]` ở route. Lưu xong phải đưa `dirty` về `false` trước khi chuyển trang.
+  - Màn mới trong khung: thêm route con ở `app.routes.ts` kèm `data.roles`, một dòng ở `shell/nav.ts`; tải dữ liệu bằng `LiveData` (`@cinema/staff`).
+  - Trang có form: gọi `UnsavedChanges.track(dirty, destroyRef)` (`@cinema/staff`) trong constructor và thêm `canDeactivate: [unsavedGuard]` ở route. Lưu xong phải đưa `dirty` về `false` trước khi chuyển trang.
   - Tài khoản mẫu: `chu-rap@`, `quan-ly@`, `thu-ngan@`, `soat-ve@` + `may-xanh.example.com` hoặc `hai-dang.example.com`; mật khẩu là `SEED_STAFF_PASSWORD` trong `scripts/seed-dev.example.env`. Sai 5 lần trong 15 phút thì bị khoá.
   - Mật khẩu tạm: tạo nhân viên hoặc `Cấp lại` thì server trả mật khẩu tạm đúng một lần, hiệu lực 48 giờ. Người dùng nó có `roles` rỗng và `mustChangePassword`, mở màn nào cũng về `/doi-mat-khau`. Không lưu mật khẩu này vào storage, địa chỉ, log.
   - Hủy vé hoàn tiền: đơn đang hoàn là `REFUND_PENDING`, xong là `REFUNDED`. Đơn không giữ được ghế cũng ra `REFUNDED` nhưng `paidAt` trống. Chỉ dặn trả tiền mặt khi server xác nhận chính lần gửi này đã hủy đơn.
@@ -70,9 +70,15 @@ Playwright MCP hay không kết nối được; viết script Node ngoài repo d
 | `projects/seat-map` → `@cinema/seat-map` | Sơ đồ ghế (khách, thu ngân, trình vẽ) |
 | `projects/api-client` → `@cinema/api-client` | Gọi API backend |
 | `projects/realtime` → `@cinema/realtime` | WebSocket sơ đồ ghế |
+| `projects/staff` → `@cinema/staff` | Dùng chung cho hai trang quản trị: phiên, Đăng nhập, Đổi mật khẩu, tự làm mới, thay đổi chưa lưu, mật khẩu tạm; style `styles/admin.css` |
 | `docs/design/` | Bộ bàn giao thiết kế (nguồn sự thật về giao diện) |
 
 Thư viện dùng **dạng mã nguồn** qua `paths` trong `tsconfig.json`, không build bằng ng-packagr.
+
+`@cinema/staff`:
+- App khai phần riêng qua `STAFF_APP` (khóa storage, tài khoản nào bị từ chối, nơi vào sau đăng nhập, chữ ở màn Đăng nhập): `cinema-admin` ở `core/cinema-app.ts`. Lib không import ngược từ app.
+- Route dùng `loadLoginPage`, `loadPasswordPage`. Không viết `import('@cinema/staff')`: cả thư viện sẽ vào gói đầu (thêm khoảng 37 kB).
+- Dữ liệu dựng phiên cho spec ở `@cinema/staff/testing`. Spec không phải khai `STAFF_APP`: `src/test-providers.ts` của project khai sẵn (`providersFile` trong `angular.json`).
 
 ## Quy trình git
 

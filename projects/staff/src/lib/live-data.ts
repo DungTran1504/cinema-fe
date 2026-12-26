@@ -1,7 +1,7 @@
 import { DestroyRef, effect, inject, signal, untracked } from '@angular/core';
 import { ApiError, mapApiError, networkError, ServerClock } from '@cinema/api-client';
 import { defer, Subscription, throwError, timeout } from 'rxjs';
-import { SessionStore } from '../core/session.store';
+import { SessionStore } from './session.store';
 import { pollWhileVisible } from './poll';
 
 /** Server treo quá mức này coi như mất mạng, nếu không thì nhịp sau không bao giờ được hỏi. */

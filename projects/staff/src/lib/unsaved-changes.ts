@@ -1,6 +1,6 @@
 import { computed, DestroyRef, inject, Injectable, Signal, signal } from '@angular/core';
 import { CanDeactivateFn, NavigationSkipped, Router } from '@angular/router';
-import { SessionStore } from '../core/session.store';
+import { SessionStore } from './session.store';
 
 interface Question {
   answer: Promise<boolean>;
@@ -12,7 +12,7 @@ interface Tracked {
   note?: Signal<string | undefined>;
 }
 
-/** Thay đổi chưa lưu của trang đang mở. Hộp hỏi vẽ một lần ở AdminShell. */
+/** Thay đổi chưa lưu của trang đang mở. Hộp hỏi là `app-unsaved-dialog`, đặt một lần ở khung. */
 @Injectable({ providedIn: 'root' })
 export class UnsavedChanges {
   private readonly tracked = signal<readonly Tracked[]>([]);

@@ -3,7 +3,9 @@ import { HttpTestingController, provideHttpClientTesting } from '@angular/common
 import { TestBed } from '@angular/core/testing';
 import { provideRouter, Router } from '@angular/router';
 import { StaffRole } from '@cinema/api-client';
-import { AUTH, KEY, settle, TEMP, tokens } from '../../core/session.fixture';
+import { AUTH, settle, TEMP, tokens } from '../session.fixture';
+import { STAFF_APP } from '../staff-app';
+import { KEY, TEST_APP } from '../staff-app.fixture';
 import { LoginPage } from './login.page';
 
 describe('LoginPage', () => {
@@ -134,6 +136,14 @@ describe('LoginPage', () => {
     expect(el.textContent).toContain('Bán tại quầy');
     expect(el.textContent).not.toContain('Quên mật khẩu');
     expect(el.querySelector('a')).toBeNull();
+  });
+
+  it('không có danh sách vai trò thì không vẽ khung', () => {
+    TestBed.configureTestingModule({ providers: [{ provide: STAFF_APP, useValue: { ...TEST_APP, loginSub: 'Dành cho chủ nền tảng.', loginHomes: [] } }] });
+    const { el } = setup();
+    expect(el.querySelector('.ad-sub')!.textContent).toBe('Dành cho chủ nền tảng.');
+    expect([el.querySelector('.ad-card'), el.querySelector('ul')]).toEqual([null, null]);
+    expect(el.textContent).not.toContain('vai trò');
   });
 
   it('mật khẩu tạm thì sang đổi mật khẩu, nhớ trang đang mở nếu là trang trong app', async () => {

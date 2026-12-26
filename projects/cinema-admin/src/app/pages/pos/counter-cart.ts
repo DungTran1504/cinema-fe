@@ -1,8 +1,8 @@
 import { computed, DestroyRef, inject, Injectable, signal, WritableSignal } from '@angular/core';
 import { ApiError, CounterApi, CounterMethod, HoldResult, OrderView, ServerClock, toApiError } from '@cinema/api-client';
+import { SessionStore } from '@cinema/staff';
 import { ToastService, Tone } from '@cinema/ui';
 import { firstValueFrom, Observable } from 'rxjs';
-import { SessionStore } from '../../core/session.store';
 import { DayShow } from '../../shared/day-shows';
 import { Payment, savedHold, SavedHold } from '../../shared/saved-hold';
 

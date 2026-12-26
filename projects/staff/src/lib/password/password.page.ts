@@ -2,11 +2,11 @@ import { afterNextRender, ChangeDetectionStrategy, Component, computed, DestroyR
 import { Router, RouterLink } from '@angular/router';
 import { ApiError, toApiError } from '@cinema/api-client';
 import { ButtonComponent, clearBrand, FieldComponent, FieldInputDirective, FieldSuffixDirective, IconDirective, ToastService } from '@cinema/ui';
-import { SessionStore } from '../../core/session.store';
-import { internalPath } from '../../core/staff.guard';
-import { unsure } from '../../shared/unsure';
-import { landing } from '../../shell/nav';
+import { internalPath } from '../internal-path';
 import { LoginArtComponent } from '../login/login-art';
+import { SessionStore } from '../session.store';
+import { STAFF_APP } from '../staff-app';
+import { unsure } from '../unsure';
 
 type Key = 'current' | 'next' | 'again';
 
@@ -31,6 +31,7 @@ export class PasswordPage {
   /** Query ?tiep= — đến từ địa chỉ nên chưa tin được. */
   readonly tiep = input<unknown>();
 
+  private readonly app = inject(STAFF_APP);
   private readonly session = inject(SessionStore);
   private readonly router = inject(Router);
   private readonly toast = inject(ToastService);
@@ -93,7 +94,7 @@ export class PasswordPage {
   }
 
   protected async leave(): Promise<void> {
-    await this.router.navigateByUrl(landing(this.tiep(), this.session.user()?.roles ?? []), { replaceUrl: true });
+    await this.router.navigateByUrl(this.app.landing(this.tiep(), this.session.user()?.roles ?? []), { replaceUrl: true });
   }
 
   protected async logout(): Promise<void> {

@@ -1,17 +1,11 @@
 import { afterNextRender, ChangeDetectionStrategy, Component, ElementRef, inject, Injector, input, signal } from '@angular/core';
 import { Router } from '@angular/router';
 import { toApiError } from '@cinema/api-client';
-import { ButtonComponent, clearBrand, FieldComponent, FieldInputDirective, FieldSuffixDirective, IconDirective, IconName, SwitchComponent } from '@cinema/ui';
-import { SessionStore } from '../../core/session.store';
-import { internalPath } from '../../core/staff.guard';
-import { landing } from '../../shell/nav';
+import { ButtonComponent, clearBrand, FieldComponent, FieldInputDirective, FieldSuffixDirective, IconDirective, SwitchComponent } from '@cinema/ui';
+import { internalPath } from '../internal-path';
+import { SessionStore } from '../session.store';
+import { STAFF_APP } from '../staff-app';
 import { LoginArtComponent } from './login-art';
-
-const ROLES: { icon: IconName; role: string; home: string }[] = [
-  { icon: 'layout-dashboard', role: 'Chủ rạp, Quản lý cụm', home: 'Tổng quan' },
-  { icon: 'store', role: 'Thu ngân', home: 'Bán tại quầy' },
-  { icon: 'scan-line', role: 'Soát vé', home: 'Soát vé' },
-];
 
 /** Đăng nhập nhân viên, chung mọi vai trò; xong thì về `tiep` hoặc màn theo vai trò; mật khẩu tạm thì đổi trước đã. */
 @Component({
@@ -25,12 +19,12 @@ export class LoginPage {
   /** Query ?tiep= — đến từ địa chỉ nên chưa tin được. */
   readonly tiep = input<unknown>();
 
+  protected readonly app = inject(STAFF_APP);
   private readonly session = inject(SessionStore);
   private readonly router = inject(Router);
   private readonly injector = inject(Injector);
   private readonly host = inject<ElementRef<HTMLElement>>(ElementRef).nativeElement;
 
-  protected readonly roles = ROLES;
   protected readonly email = signal('');
   protected readonly password = signal('');
   protected readonly remember = signal(true);
@@ -60,7 +54,7 @@ export class LoginPage {
       await this.session.login(email, password, this.remember());
       const next = this.session.mustChange()
         ? this.router.createUrlTree(['/doi-mat-khau'], { queryParams: { tiep: internalPath(this.tiep()) } })
-        : landing(this.tiep(), this.session.user()?.roles ?? []);
+        : this.app.landing(this.tiep(), this.session.user()?.roles ?? []);
       await this.router.navigateByUrl(next, { replaceUrl: true });
     } catch (e) {
       this.failed.set(toApiError(e).message);

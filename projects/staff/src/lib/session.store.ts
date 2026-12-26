@@ -2,11 +2,10 @@ import { computed, inject, Injectable, signal } from '@angular/core';
 import { ApiError, AuthApi, AuthSession, StaffUser, toApiError, TokenResponse } from '@cinema/api-client';
 import { ToastService } from '@cinema/ui';
 import { firstValueFrom } from 'rxjs';
+import { STAFF_APP } from './staff-app';
 
 export type SessionState = 'unknown' | 'in' | 'out' | 'expired' | 'error';
 
-/** Khoá storage của refresh token, cũng là tên khóa giữa các tab. */
-const KEY = 'cb-admin-refresh';
 const EARLY_MS = 30_000;
 const LOCK_WAIT_MS = 15_000;
 const STORES = [() => sessionStorage, () => localStorage];
@@ -18,6 +17,8 @@ const expiredError = () => new ApiError(401, 'SESSION_EXPIRED', 'Phiên đăng n
 export class SessionStore implements AuthSession {
   private readonly api = inject(AuthApi);
   private readonly toasts = inject(ToastService);
+  private readonly app = inject(STAFF_APP);
+  private readonly key = this.app.storageKey;
   private readonly stateSig = signal<SessionState>('unknown');
   private readonly userSig = signal<StaffUser | null>(null);
   private access: { token: string; until: number } | null = null;
@@ -39,13 +40,14 @@ export class SessionStore implements AuthSession {
 
   async login(email: string, password: string, remember: boolean): Promise<void> {
     const r = await firstValueFrom(this.api.login(email, password));
-    if (r.user.tenantId === null) {
+    const refused = this.app.refuse(r.user);
+    if (refused !== null) {
       this.revoke(r.refreshToken);
-      throw new ApiError(403, 'NOT_STAFF', 'Tài khoản này không thuộc rạp nào. Bạn đăng nhập ở trang quản trị nền tảng nhé.');
+      throw new ApiError(403, 'NOT_STAFF', refused);
     }
     this.reset();
     try {
-      (remember ? localStorage : sessionStorage).setItem(KEY, r.refreshToken);
+      (remember ? localStorage : sessionStorage).setItem(this.key, r.refreshToken);
     } catch {
       this.memory = r.refreshToken;
     }
@@ -149,7 +151,7 @@ export class SessionStore implements AuthSession {
       return run();
     };
     try {
-      return await locks.request(KEY, { signal: AbortSignal.timeout(LOCK_WAIT_MS) }, once);
+      return await locks.request(this.key, { signal: AbortSignal.timeout(LOCK_WAIT_MS) }, once);
     } catch (e) {
       if (started) throw e;
       return run();
@@ -178,7 +180,7 @@ export class SessionStore implements AuthSession {
 
   private read(): string | null {
     try {
-      return sessionStorage.getItem(KEY) ?? localStorage.getItem(KEY) ?? this.memory;
+      return sessionStorage.getItem(this.key) ?? localStorage.getItem(this.key) ?? this.memory;
     } catch {
       return this.memory;
     }
@@ -187,7 +189,7 @@ export class SessionStore implements AuthSession {
   /** Nơi đang giữ token; storage bị chặn hoặc chưa có token thì undefined. */
   private holder(): Storage | undefined {
     try {
-      return STORES.map((s) => s()).find((s) => s.getItem(KEY) !== null);
+      return STORES.map((s) => s()).find((s) => s.getItem(this.key) !== null);
     } catch {
       return undefined;
     }
@@ -196,7 +198,7 @@ export class SessionStore implements AuthSession {
   /** Ghi token mới vào đúng chỗ của token cũ. */
   private replace(token: string, store = this.holder()): void {
     try {
-      if (store) store.setItem(KEY, token);
+      if (store) store.setItem(this.key, token);
       else this.memory = token;
     } catch {
       this.memory = token;
@@ -208,7 +210,7 @@ export class SessionStore implements AuthSession {
     if (!only || this.memory === only) this.memory = null;
     for (const s of STORES)
       try {
-        if (!only || s().getItem(KEY) === only) s().removeItem(KEY);
+        if (!only || s().getItem(this.key) === only) s().removeItem(this.key);
       } catch {
         // storage bị chặn: không có gì để xoá
       }

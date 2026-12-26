@@ -1,18 +1,12 @@
 import { afterNextRender, ChangeDetectionStrategy, Component, computed, DestroyRef, ElementRef, inject, Injector, signal } from '@angular/core';
 import { IssuedStaff, ServerClock, StaffApi, StaffMember } from '@cinema/api-client';
 import { LiveIndicatorComponent } from '@cinema/seat-map';
+import { attempt, LiveData, loadFailure, pollWhileVisible, SessionStore, StaleBannerComponent, TempPasswordComponent, unsure, why } from '@cinema/staff';
 import { ActionsSlotDirective, ButtonComponent, CellDirective, DataTableComponent, DialogComponent, ErrorStateComponent, StatusBadgeComponent, TableColumn, ToastService } from '@cinema/ui';
 import { firstValueFrom } from 'rxjs';
 import { RapStore } from '../../core/rap.store';
-import { SessionStore } from '../../core/session.store';
-import { LiveData } from '../../shared/live-data';
-import { loadFailure } from '../../shared/load-failure';
-import { pollWhileVisible } from '../../shared/poll';
-import { StaleBannerComponent } from '../../shared/stale-banner';
-import { attempt, unsure, why } from '../../shared/unsure';
 import { StaffFormComponent } from './staff-form';
 import { avatarOf, clusterText, lastSeen, lateNotice, refusal, ROLES, rolesOf, staffState } from './staff.model';
-import { TempPasswordComponent } from './temp-password';
 
 const POLL_MS = 60_000;
 const CLOCK_MS = 30_000;

@@ -1,6 +1,6 @@
 import { MovieStatus, MovieView } from '@cinema/api-client';
+import { fold } from '@cinema/staff';
 import { IconName, TabItem, Tone, toRating } from '@cinema/ui';
-import { fold } from '../../shared/fold';
 
 /** Thứ tự ở đây cũng là thứ tự tab và thứ tự nhóm trong bảng. */
 export const MOVIE_STATUS: Record<MovieStatus, { tone: Tone; icon: IconName; label: string }> = {

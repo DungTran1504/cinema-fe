@@ -5,10 +5,11 @@ import { provideLocationMocks } from '@angular/common/testing';
 import { TestBed } from '@angular/core/testing';
 import { Router } from '@angular/router';
 import { ServerClock } from '@cinema/api-client';
+import { SessionStore } from '@cinema/staff';
+import { AUTH, REFUSED, settle, TEMP, tokens } from '@cinema/staff/testing';
 import { App } from './app';
 import { appConfig } from './app.config';
-import { AUTH, KEY, REFUSED, settle, TEMP, tokens } from './core/session.fixture';
-import { SessionStore } from './core/session.store';
+import { KEY } from './core/rap.fixture';
 
 describe('App', () => {
   beforeEach(() => {

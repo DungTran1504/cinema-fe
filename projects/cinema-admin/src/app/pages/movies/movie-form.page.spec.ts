@@ -5,12 +5,10 @@ import { TestBed } from '@angular/core/testing';
 import { provideRouter, Router, withComponentInputBinding } from '@angular/router';
 import { RouterTestingHarness } from '@angular/router/testing';
 import { MovieInput, MovieStats, MovieView, StaffRole } from '@cinema/api-client';
+import { IMAGE_SIZE, ImageSize, SessionStore, UnsavedChanges } from '@cinema/staff';
+import { AUTH, tokens } from '@cinema/staff/testing';
 import { ToastService } from '@cinema/ui';
 import { routes } from '../../app.routes';
-import { AUTH, tokens } from '../../core/session.fixture';
-import { SessionStore } from '../../core/session.store';
-import { IMAGE_SIZE, ImageSize } from '../../shared/image-file';
-import { UnsavedChanges } from '../../shared/unsaved-changes';
 import { MovieFormPage } from './movie-form.page';
 import { movie } from './movies.fixture';
 

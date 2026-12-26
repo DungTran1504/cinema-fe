@@ -1,5 +1,5 @@
+import { fold } from '@cinema/staff';
 import { DayShow, dayNote } from '../../shared/day-shows';
-import { fold } from '../../shared/fold';
 
 export { parseMoney } from '../../shared/money';
 

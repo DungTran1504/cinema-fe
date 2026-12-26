@@ -1,8 +1,8 @@
 import { computed, effect, inject, Injectable, signal, untracked } from '@angular/core';
 import { AdminCinemaView, CatalogApi, StaffApi, StaffUser, TenantInfo } from '@cinema/api-client';
+import { SessionStore } from '@cinema/staff';
 import { applyBrand, BrandTheme, clearBrand, themeMode } from '@cinema/ui';
 import { firstValueFrom } from 'rxjs';
-import { SessionStore } from './session.store';
 
 const KEY = 'cb-admin-cinema';
 

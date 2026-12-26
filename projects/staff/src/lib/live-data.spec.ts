@@ -1,8 +1,8 @@
 import { Component, signal } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 import { ApiError, networkError, ServerClock } from '@cinema/api-client';
-import { SessionState, SessionStore } from '../core/session.store';
 import { LiveData } from './live-data';
+import { SessionState, SessionStore } from './session.store';
 
 const EVERY = 15_000;
 /** 19:12 T7 12/12/2026 giờ VN. */

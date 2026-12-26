@@ -1,6 +1,7 @@
 import { StaffRole } from '@cinema/api-client';
+import { internalPath } from '@cinema/staff';
 import { IconName } from '@cinema/ui';
-import { CHECKERS, hasRole, homeOf, internalPath, MANAGERS, OWNERS, SELLERS } from '../core/staff.guard';
+import { CHECKERS, hasRole, homeOf, MANAGERS, OWNERS, SELLERS } from '../core/staff.guard';
 
 export interface NavItem {
   path: string;

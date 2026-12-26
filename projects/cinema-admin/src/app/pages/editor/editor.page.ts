@@ -2,12 +2,10 @@ import { afterNextRender, ChangeDetectionStrategy, Component, computed, DestroyR
 import { Router, RouterLink } from '@angular/router';
 import { ApiError, RoomView, StaffApi } from '@cinema/api-client';
 import { PaintCell, SEAT_TYPES, SeatMapComponent } from '@cinema/seat-map';
+import { loadFailure, tidy, UnsavedChanges } from '@cinema/staff';
 import { ActionsSlotDirective, ButtonComponent, DialogComponent, ErrorStateComponent, FieldComponent, FieldInputDirective, IconDirective, SkeletonComponent, ToastService } from '@cinema/ui';
 import { Subscription } from 'rxjs';
 import { RapStore } from '../../core/rap.store';
-import { loadFailure } from '../../shared/load-failure';
-import { tidy } from '../../shared/name-key';
-import { UnsavedChanges } from '../../shared/unsaved-changes';
 import { CustomerPreviewComponent, NO_PRICES } from './customer-preview';
 import { EditorSideComponent } from './editor-side';
 import { EditorToolsComponent, TOOLS } from './editor-tools';

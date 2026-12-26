@@ -2,6 +2,7 @@ import { ChangeDetectionStrategy, Component, computed, inject, signal } from '@a
 import { RouterLink } from '@angular/router';
 import { MovieStats, MovieView, StaffApi } from '@cinema/api-client';
 import { LiveIndicatorComponent } from '@cinema/seat-map';
+import { LiveData, loadFailure, StaleBannerComponent } from '@cinema/staff';
 import {
   ActionsSlotDirective,
   AgeRatingComponent,
@@ -24,9 +25,6 @@ import {
 } from '@cinema/ui';
 import { firstValueFrom } from 'rxjs';
 import { RapStore } from '../../core/rap.store';
-import { LiveData } from '../../shared/live-data';
-import { loadFailure } from '../../shared/load-failure';
-import { StaleBannerComponent } from '../../shared/stale-banner';
 import { filterMovies, MOVIE_STATUS, MovieFilter, movieLine, movieTabs } from './movies.model';
 
 const POLL_MS = 60_000;

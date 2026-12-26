@@ -3,8 +3,10 @@ import { HttpTestingController, provideHttpClientTesting, TestRequest } from '@a
 import { TestBed } from '@angular/core/testing';
 import { ApiError } from '@cinema/api-client';
 import { ToastService } from '@cinema/ui';
-import { AUTH, KEY, PASSWORD_URL, REFUSED, settle, TEMP, tokens } from './session.fixture';
+import { AUTH, PASSWORD_URL, REFUSED, settle, TEMP, tokens } from './session.fixture';
 import { SessionStore } from './session.store';
+import { STAFF_APP } from './staff-app';
+import { KEY, TEST_APP } from './staff-app.fixture';
 
 /** Phiên đã đăng nhập: access A1, refresh R1. */
 async function signedIn(remember = true) {
@@ -445,6 +447,40 @@ describe('SessionStore', () => {
     });
     expectLogout('R1');
     expect([store.state(), localStorage.getItem(KEY)]).toEqual(['unknown', null]);
+  });
+
+  it('app từ chối tài khoản: thu hồi phiên vừa tạo, báo lý do của app', async () => {
+    localStorage.setItem(KEY, 'R7');
+    const refuse = vi.fn(() => 'Tài khoản này là của một rạp.');
+    TestBed.configureTestingModule({ providers: [{ provide: STAFF_APP, useValue: { ...TEST_APP, refuse } }] });
+    const { store, ctrl, expectLogout } = setup();
+    const p = caught(store.login('a@b.c', 'mat-khau', true));
+    const r = tokens(1);
+    ctrl.expectOne(`${AUTH}/login`).flush(r);
+    expect(await p).toMatchObject({ status: 403, message: 'Tài khoản này là của một rạp.' });
+    expect(refuse).toHaveBeenCalledExactlyOnceWith(r.user);
+    expectLogout('R1');
+    // phiên đang nhớ trên máy không bị đụng tới
+    expect([store.state(), store.user(), localStorage.getItem(KEY)]).toEqual(['unknown', null, 'R7']);
+  });
+
+  it('mỗi app một khóa storage', async () => {
+    const names = fakeLocks((run) => run());
+    localStorage.setItem(KEY, 'R7');
+    TestBed.configureTestingModule({ providers: [{ provide: STAFF_APP, useValue: { ...TEST_APP, storageKey: 'cb-khac' } }] });
+    const { store, ctrl, expectRefresh, expectLogout } = setup();
+    // token của app kia không phải của mình
+    expect(await store.ensure()).toBe('out');
+    const p = store.login('a@b.c', 'mat-khau', true);
+    ctrl.expectOne(`${AUTH}/login`).flush(tokens(1));
+    await p;
+    const next = store.refresh();
+    expectRefresh('R1').flush(tokens(2));
+    await next;
+    expect([localStorage.getItem('cb-khac'), localStorage.getItem(KEY), names]).toEqual(['R2', 'R7', ['cb-khac']]);
+    void store.logout();
+    expectLogout('R2');
+    expect([localStorage.getItem('cb-khac'), localStorage.getItem(KEY)]).toEqual([null, 'R7']);
   });
 
   it('storage bị chặn vẫn đăng nhập được', async () => {

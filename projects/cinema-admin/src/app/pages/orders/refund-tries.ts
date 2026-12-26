@@ -1,6 +1,6 @@
 import { DestroyRef, inject, Injectable, signal } from '@angular/core';
 import { OrderDetail, ServerClock } from '@cinema/api-client';
-import { SessionStore } from '../../core/session.store';
+import { SessionStore } from '@cinema/staff';
 
 /** Đồng hồ máy so với server có thể lệch chừng này mà không biết. */
 const SLACK_MS = 3000;

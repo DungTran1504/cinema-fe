@@ -38,29 +38,10 @@
       }
       <span class="ad-spacer"></span>
       <span class="ad-cap ad-num ad-today">{{ today() }}</span>
-      <div #account class="ad-account" (focusout)="onFocusOut($event)">
-        <button #trigger type="button" class="ad-account__btn" aria-controls="tai-khoan" [attr.aria-expanded]="menu()" (click)="menu.set(!menu())">
-          <span class="ad-avatar" aria-hidden="true">{{ avatar() }}</span>
-          <span class="ad-account__name"><b>{{ userName() }}</b><span class="ad-cap">{{ role() }}</span></span>
-          <svg cbIcon name="chevron-down" [size]="16"></svg>
-        </button>
-        @if (menu()) {
-          <div class="ad-account__menu" id="tai-khoan">
-            <a cbButton class="ad-account__item" variant="ghost" icon="lock" routerLink="/doi-mat-khau" [queryParams]="{ tiep: router.url }" (click)="close()">Đổi mật khẩu</a>
-            <button cbButton class="ad-account__item" variant="ghost" icon="log-out" [disabled]="loggingOut()" (click)="logout()">Đăng xuất</button>
-          </div>
-        }
-      </div>
+      <app-account-menu [name]="userName()" [role]="role()" [loggingOut]="loggingOut()" (logout)="logout()" />
     </header>
     <main #page class="ad-page" id="noi-dung" (blur)="page.removeAttribute('tabindex')"><router-outlet /></main>
   </div>
 </div>
 
-@if (unsaved.asking()) {
-  <cb-dialog tone="warning" icon="triangle-alert" title="Bạn có thay đổi chưa lưu" [description]="unsaved.text()" (dismiss)="unsaved.answer(false)">
-    <ng-container cbActions>
-      <button cbButton data-autofocus (click)="unsaved.answer(false)">Ở lại</button>
-      <button cbButton variant="danger" (click)="unsaved.answer(true)">Rời trang</button>
-    </ng-container>
-  </cb-dialog>
-}
+<app-unsaved-dialog />

@@ -3,9 +3,9 @@ import { HttpTestingController, provideHttpClientTesting, TestRequest } from '@a
 import { createEnvironmentInjector, EnvironmentInjector } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 import { HoldResult, OrderView, serverTimeInterceptor } from '@cinema/api-client';
+import { SessionStore } from '@cinema/staff';
+import { AUTH, tokens } from '@cinema/staff/testing';
 import { ToastService } from '@cinema/ui';
-import { AUTH, tokens } from '../../core/session.fixture';
-import { SessionStore } from '../../core/session.store';
 import { DayShow } from '../../shared/day-shows';
 import { CounterCart } from './counter-cart';
 

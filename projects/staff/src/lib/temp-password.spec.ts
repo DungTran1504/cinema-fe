@@ -2,8 +2,13 @@ import { Component, signal } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 import { IssuedStaff } from '@cinema/api-client';
 import { ToastService } from '@cinema/ui';
-import { DUYEN, issued, SECRET } from './staff.fixture';
 import { TempPasswordComponent } from './temp-password';
+
+const SECRET = 'Kx7mPq2RtW';
+const DUYEN: IssuedStaff = {
+  id: 's6', email: 'duyen.le@example.com', name: 'Lê Duyên', roles: ['TICKET_CHECKER'], cinemaIds: ['c2'], active: true,
+  mustChangePassword: true, tempPasswordExpiresAt: '2026-12-13T19:12:00Z', lastSeenAt: null, tempPassword: SECRET,
+};
 
 @Component({
   imports: [TempPasswordComponent],
@@ -14,7 +19,7 @@ import { TempPasswordComponent } from './temp-password';
   `,
 })
 class Host {
-  readonly staff = signal<IssuedStaff | undefined>(issued(DUYEN));
+  readonly staff = signal<IssuedStaff | undefined>(DUYEN);
   closed = 0;
 }
 

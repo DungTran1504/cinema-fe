@@ -5,12 +5,12 @@ import { TestBed } from '@angular/core/testing';
 import { provideRouter, Router, Routes, withComponentInputBinding } from '@angular/router';
 import { RouterTestingHarness } from '@angular/router/testing';
 import { AUTH_SESSION, ServerClock, staffAuthInterceptor, StaffUser } from '@cinema/api-client';
+import { SessionStore, UnsavedChanges } from '@cinema/staff';
+import { AUTH, settle, tokens } from '@cinema/staff/testing';
 import { routes } from '../app.routes';
+import { CINEMAS, CINEMAS_URL, TENANT, TENANT_URL } from '../core/rap.fixture';
 import { RapStore } from '../core/rap.store';
-import { AUTH, CINEMAS, CINEMAS_URL, settle, TENANT, TENANT_URL, tokens } from '../core/session.fixture';
-import { SessionStore } from '../core/session.store';
 import { ORDERS_URL } from '../pages/orders/orders.fixture';
-import { UnsavedChanges } from '../shared/unsaved-changes';
 import { NAV, navFor } from './nav';
 
 const text = (e: Element | null | undefined) => (e?.textContent ?? '').replace(/\s+/g, ' ').trim();

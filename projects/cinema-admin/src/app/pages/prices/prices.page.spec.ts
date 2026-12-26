@@ -5,15 +5,15 @@ import { TestBed } from '@angular/core/testing';
 import { provideRouter, Router, withComponentInputBinding } from '@angular/router';
 import { RouterTestingHarness } from '@angular/router/testing';
 import { AdminCinemaView, AUTH_SESSION, PriceBoard, staffAuthInterceptor, StaffRole } from '@cinema/api-client';
+import { SessionStore, unsavedGuard } from '@cinema/staff';
+import { AUTH, flushStart, tokens } from '@cinema/staff/testing';
 import { ToastService } from '@cinema/ui';
 import { routes } from '../../app.routes';
+import { CINEMAS_URL, flushRap, KEY, TENANT, TENANT_URL } from '../../core/rap.fixture';
 import { RapStore } from '../../core/rap.store';
-import { AUTH, CINEMAS_URL, flushRap, flushStart, KEY, TENANT, TENANT_URL, tokens } from '../../core/session.fixture';
-import { SessionStore } from '../../core/session.store';
 import { AdminShell } from '../../shell/admin-shell';
 import { NO_REFUNDS } from '../orders/orders.fixture';
 import { Q1, TD } from '../rooms/rooms.fixture';
-import { unsavedGuard } from '../../shared/unsaved-changes';
 import { board, CORE, DIFFERENT, TD_BOARD } from './prices.fixture';
 import { PricesPage } from './prices.page';
 

@@ -3,10 +3,11 @@ import { HttpTestingController, provideHttpClientTesting } from '@angular/common
 import { signal } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 import { StaffUser } from '@cinema/api-client';
+import { SessionStore } from '@cinema/staff';
+import { settle, staffUser } from '@cinema/staff/testing';
 import { deriveBrand } from '@cinema/ui';
+import { CINEMAS, CINEMAS_URL, flushRap, TENANT, TENANT_URL } from './rap.fixture';
 import { RapStore } from './rap.store';
-import { CINEMAS, CINEMAS_URL, flushRap, settle, staffUser, TENANT, TENANT_URL } from './session.fixture';
-import { SessionStore } from './session.store';
 
 const SAVED = 'cb-admin-cinema';
 

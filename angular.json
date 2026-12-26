@@ -109,7 +109,7 @@
             "styles": [
               "projects/ui/styles/tokens.css",
               "projects/ui/styles/bundle.css",
-              "projects/cinema-admin/src/styles/admin.css",
+              "projects/staff/styles/admin.css",
               "projects/cinema-admin/src/styles/pos.css",
               "projects/cinema-admin/src/styles/gate.css",
               "projects/cinema-admin/src/styles.css"
@@ -156,7 +156,10 @@
           }
         },
         "test": {
-          "builder": "@angular/build:unit-test"
+          "builder": "@angular/build:unit-test",
+          "options": {
+            "providersFile": "projects/cinema-admin/src/test-providers.ts"
+          }
         },
         "lint": {
           "builder": "@angular-eslint/builder:lint",
@@ -389,6 +392,43 @@
               "projects/realtime/**/*.html"
             ],
             "eslintConfig": "projects/realtime/eslint.config.js"
+          }
+        }
+      }
+    },
+    "staff": {
+      "projectType": "library",
+      "root": "projects/staff",
+      "sourceRoot": "projects/staff/src",
+      "prefix": "app",
+      "architect": {
+        "build": {
+          "builder": "@angular/build:ng-packagr",
+          "configurations": {
+            "production": {
+              "tsConfig": "projects/staff/tsconfig.lib.prod.json"
+            },
+            "development": {
+              "tsConfig": "projects/staff/tsconfig.lib.json"
+            }
+          },
+          "defaultConfiguration": "production"
+        },
+        "test": {
+          "builder": "@angular/build:unit-test",
+          "options": {
+            "tsConfig": "projects/staff/tsconfig.spec.json",
+            "providersFile": "projects/staff/src/test-providers.ts"
+          }
+        },
+        "lint": {
+          "builder": "@angular-eslint/builder:lint",
+          "options": {
+            "lintFilePatterns": [
+              "projects/staff/**/*.ts",
+              "projects/staff/**/*.html"
+            ],
+            "eslintConfig": "projects/staff/eslint.config.js"
           }
         }
       }

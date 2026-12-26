@@ -1,7 +1,7 @@
 import { Component } from '@angular/core';
 import { RouterOutlet } from '@angular/router';
+import { SessionExpiredComponent } from '@cinema/staff';
 import { ToastRegionComponent } from '@cinema/ui';
-import { SessionExpiredComponent } from './core/session-expired';
 
 @Component({
   selector: 'app-root',

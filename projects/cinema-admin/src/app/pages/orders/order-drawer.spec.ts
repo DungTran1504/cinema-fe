@@ -3,10 +3,11 @@ import { HttpTestingController, provideHttpClientTesting, TestRequest } from '@a
 import { Component, computed, signal } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 import { OrderDetail, OrderView, ServerClock, StaffRole } from '@cinema/api-client';
+import { SessionStore } from '@cinema/staff';
+import { staffUser } from '@cinema/staff/testing';
 import { ToastService } from '@cinema/ui';
+import { CINEMAS, TENANT } from '../../core/rap.fixture';
 import { RapStore } from '../../core/rap.store';
-import { CINEMAS, staffUser, TENANT } from '../../core/session.fixture';
-import { SessionStore } from '../../core/session.store';
 import { PrintService } from '../../shared/print.service';
 import { OrderDrawerComponent } from './order-drawer';
 import { counterOrder, detail, event, NO_SEAT, NOW, order, ORDERS_URL, refunded, uid, vnTime } from './orders.fixture';

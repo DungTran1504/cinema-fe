@@ -4,9 +4,10 @@ import { TestBed } from '@angular/core/testing';
 import { provideRouter, Router } from '@angular/router';
 import { AUTH_SESSION, staffAuthInterceptor, StaffUser } from '@cinema/api-client';
 import { ToastService } from '@cinema/ui';
-import { AUTH, KEY, PASSWORD_URL, REFUSED, settle, TEMP, tokens } from '../../core/session.fixture';
-import { SessionStore } from '../../core/session.store';
-import { UnsavedChanges } from '../../shared/unsaved-changes';
+import { AUTH, PASSWORD_URL, REFUSED, settle, TEMP, tokens } from '../session.fixture';
+import { SessionStore } from '../session.store';
+import { KEY } from '../staff-app.fixture';
+import { UnsavedChanges } from '../unsaved-changes';
 import { PasswordPage } from './password.page';
 
 const CURRENT = 'mat-khau-cu';

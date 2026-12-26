@@ -1,4 +1,5 @@
 import { ChangeDetectionStrategy, Component } from '@angular/core';
+import { PLATFORM_NAME } from '@cinema/ui';
 
 /** Hình ghế trang trí: 6 hàng × 14 cột, chừa 2 lối đi. */
 const SEATS = Array.from({ length: 84 }, (_, i) => {
@@ -17,7 +18,7 @@ const SEATS = Array.from({ length: 84 }, (_, i) => {
     <section class="lg-art" data-theme="dark" aria-hidden="true">
       <div class="ad-row">
         <span class="lg-mark">«»</span>
-        <b class="lg-platform">«Tên nền tảng»</b>
+        <b class="lg-platform">{{ platform }}</b>
       </div>
       <div class="lg-seats">
         @for (s of seats; track $index) {
@@ -26,12 +27,13 @@ const SEATS = Array.from({ length: 84 }, (_, i) => {
       </div>
       <div class="ad-col lg-pitch">
         <p class="lg-pitch__title">Lịch chiếu, quầy vé và cửa phòng chiếu trên cùng một sơ đồ ghế.</p>
-        <p class="lg-pitch__sub">Trang quản trị dùng chung cho mọi rạp trên «Tên nền tảng».</p>
+        <p class="lg-pitch__sub">Trang quản trị dùng chung cho mọi rạp trên {{ platform }}.</p>
       </div>
     </section>
   `,
   styleUrl: './login-art.css',
 })
 export class LoginArtComponent {
+  protected readonly platform = PLATFORM_NAME;
   protected readonly seats = SEATS;
 }

@@ -1,6 +1,7 @@
 import { afterNextRender, ChangeDetectionStrategy, Component, computed, DestroyRef, effect, ElementRef, inject, linkedSignal, signal, untracked, viewChild } from '@angular/core';
 import { Router, RouterLink } from '@angular/router';
 import { CheckinApi, createLoader, LoadState, ServerClock } from '@cinema/api-client';
+import { pollWhileVisible, SessionStore } from '@cinema/staff';
 import {
   ActionsSlotDirective,
   BottomSheetComponent,
@@ -18,10 +19,8 @@ import {
 } from '@cinema/ui';
 import { firstValueFrom } from 'rxjs';
 import { RapStore } from '../../core/rap.store';
-import { SessionStore } from '../../core/session.store';
 import { hasRole, MANAGERS, SELLERS } from '../../core/staff.guard';
 import { DayShow, dayNote, DayShowsLoader } from '../../shared/day-shows';
-import { pollWhileVisible } from '../../shared/poll';
 import { feedbackText, GateFeedback } from './feedback';
 import { GateSession } from './gate-session';
 import { defaultShow } from './gate.model';

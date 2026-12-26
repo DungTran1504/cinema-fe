@@ -1,16 +1,16 @@
 import { Component } from '@angular/core';
 import { Routes } from '@angular/router';
-import { CHECKERS, MANAGERS, OWNERS, passwordGuard, SELLERS, staffGuard } from './core/staff.guard';
+import { loadLoginPage, loadPasswordPage, passwordGuard, unsavedGuard } from '@cinema/staff';
+import { CHECKERS, MANAGERS, OWNERS, SELLERS, staffGuard } from './core/staff.guard';
 import { BlockedPage } from './pages/blocked/blocked.page';
-import { unsavedGuard } from './shared/unsaved-changes';
 
 /** Đường dẫn không tên: staffGuard chuyển về màn theo vai trò. */
 @Component({ selector: 'app-empty-page', template: '' })
 class EmptyPage {}
 
 export const routes: Routes = [
-  { path: 'dang-nhap', loadComponent: () => import('./pages/login/login.page').then((m) => m.LoginPage) },
-  { path: 'doi-mat-khau', loadComponent: () => import('./pages/password/password.page').then((m) => m.PasswordPage), canActivate: [passwordGuard] },
+  { path: 'dang-nhap', loadComponent: loadLoginPage },
+  { path: 'doi-mat-khau', loadComponent: loadPasswordPage, canActivate: [passwordGuard] },
   { path: 'quay', loadComponent: () => import('./pages/pos/pos.page').then((m) => m.PosPage), canActivate: [staffGuard], data: { roles: SELLERS } },
   { path: 'soat-ve', loadComponent: () => import('./pages/gate/gate.page').then((m) => m.GatePage), canActivate: [staffGuard], data: { roles: CHECKERS } },
   // Không tải lazy: lúc mất mạng cũng phải hiện được.

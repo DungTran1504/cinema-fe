@@ -6,9 +6,10 @@ import { TestBed } from '@angular/core/testing';
 import { provideRouter, Router } from '@angular/router';
 import { RouterTestingHarness } from '@angular/router/testing';
 import { MovieView, RoomView, ShowtimeView, StaffRole } from '@cinema/api-client';
+import { SessionStore } from '@cinema/staff';
+import { AUTH, tokens } from '@cinema/staff/testing';
+import { CINEMAS, CINEMAS_URL, TENANT, TENANT_URL } from '../../core/rap.fixture';
 import { RapStore } from '../../core/rap.store';
-import { AUTH, CINEMAS, CINEMAS_URL, TENANT, TENANT_URL, tokens } from '../../core/session.fixture';
-import { SessionStore } from '../../core/session.store';
 import { DAY, EVE, MOVIES, ROOMS, show } from './schedule.fixture';
 import { SchedulePage } from './schedule.page';
 

@@ -3,8 +3,8 @@ import { HttpTestingController, provideHttpClientTesting, TestRequest } from '@a
 import { Component, inject, signal } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 import { OrderDetail } from '@cinema/api-client';
-import { staffUser } from '../../core/session.fixture';
-import { SessionStore } from '../../core/session.store';
+import { SessionStore } from '@cinema/staff';
+import { staffUser } from '@cinema/staff/testing';
 import { counterOrder, detail, NO_SEAT, NOW, order, ORDERS_URL, refunded, uid } from './orders.fixture';
 import { RefundDialogComponent } from './refund-dialog';
 import { RefundTries } from './refund-tries';

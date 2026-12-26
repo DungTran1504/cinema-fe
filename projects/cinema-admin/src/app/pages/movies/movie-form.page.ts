@@ -1,6 +1,7 @@
 import { afterNextRender, ChangeDetectionStrategy, Component, computed, DestroyRef, effect, ElementRef, inject, Injector, input, signal, untracked, viewChild } from '@angular/core';
 import { Router, RouterLink } from '@angular/router';
 import { ApiError, MovieInput, MovieStats, MovieStatus, MovieView, StaffApi } from '@cinema/api-client';
+import { attempt, checkImage, IMAGE_ACCEPT, IMAGE_SIZE, loadFailure, POSTER_RULE, SessionStore, UnsavedChanges, unsure, why } from '@cinema/staff';
 import {
   ActionsSlotDirective,
   AgeRatingComponent,
@@ -21,11 +22,6 @@ import {
   ToastService,
 } from '@cinema/ui';
 import { catchError, from, map, Observable, of, Subscription, switchMap, timeout } from 'rxjs';
-import { SessionStore } from '../../core/session.store';
-import { checkImage, IMAGE_ACCEPT, IMAGE_SIZE, POSTER_RULE } from '../../shared/image-file';
-import { loadFailure } from '../../shared/load-failure';
-import { UnsavedChanges } from '../../shared/unsaved-changes';
-import { attempt, unsure, why } from '../../shared/unsure';
 import {
   editInput,
   FIELD_KEYS,

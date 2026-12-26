@@ -1,11 +1,9 @@
 import { afterNextRender, ChangeDetectionStrategy, Component, computed, DestroyRef, ElementRef, inject, Injector, input, linkedSignal, output, signal, viewChild } from '@angular/core';
 import { AdminCinemaView, ApiError, CinemaInput, StaffApi, toApiError } from '@cinema/api-client';
+import { nameKey, SessionStore, tidy, unsure, why } from '@cinema/staff';
 import { ActionsSlotDirective, ButtonComponent, DialogComponent, FieldComponent, FieldInputDirective, IconDirective, ToastService } from '@cinema/ui';
 import { firstValueFrom } from 'rxjs';
 import { RapStore } from '../../core/rap.store';
-import { SessionStore } from '../../core/session.store';
-import { nameKey, tidy } from '../../shared/name-key';
-import { unsure, why } from '../../shared/unsure';
 
 const sameCinema = (c: AdminCinemaView, r: CinemaInput) => c.name === r.name && c.address === r.address && c.openingHours === r.openingHours;
 
