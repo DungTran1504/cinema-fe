@@ -36,6 +36,7 @@ describe('SpecialPage', () => {
     const el = render('paused', provideFakeTenant({ onlineSalesEnabled: false, locked: true }));
     expect(el.querySelector('.fl-head .cb-logo')).not.toBeNull();
     expect(el.textContent).toContain('Rạp Mây Xanh đang tạm dừng bán vé trên trang này.');
+    expect(el.textContent).not.toContain('tại quầy');
     expect(el.querySelector('a[href="/tra-cuu"]')).not.toBeNull();
   });
 

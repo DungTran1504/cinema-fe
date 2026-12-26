@@ -7,6 +7,8 @@ interface Context {
   movie?: string;
   cinemaName?: string;
   tenant?: string;
+  /** Bị chủ nền tảng khóa: quầy cũng ngừng bán. */
+  locked?: boolean;
 }
 
 /** Chữ và biểu tượng màn 10 (theo d2-Special). Chưa biết tên rạp thì dùng chữ chung. */
@@ -15,7 +17,7 @@ export function specialText(kind: SpecialKind, c: Context): { icon: IconName; ti
     case 'soldout':
       return { icon: 'ticket', title: `Suất ${c.time} đã hết vé`, description: `${c.movie} · ${c.cinemaName} không còn ghế trống ở suất này.` };
     case 'paused':
-      return { icon: 'store', title: 'Rạp tạm ngưng bán vé online', description: `${c.tenant || 'Rạp'} đang tạm dừng bán vé trên trang này. Bạn vẫn mua được vé tại quầy của rạp.` };
+      return { icon: 'store', title: 'Rạp tạm ngưng bán vé online', description: `${c.tenant || 'Rạp'} đang tạm dừng bán vé trên trang này.${c.locked ? '' : ' Bạn vẫn mua được vé tại quầy của rạp.'}` };
     case 'notfound':
       return {
         icon: 'map-pin',

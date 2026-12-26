@@ -17,6 +17,11 @@ describe('specialText', () => {
     expect(specialText('paused', {})).toEqual({ ...p, description: 'Rạp đang tạm dừng bán vé trên trang này. Bạn vẫn mua được vé tại quầy của rạp.' });
   });
 
+  it('rạp bị khóa: quầy cũng ngừng bán nên không mời ra quầy', () => {
+    const open = specialText('paused', { tenant: 'Rạp Mây Xanh' });
+    expect(specialText('paused', { tenant: 'Rạp Mây Xanh', locked: true })).toEqual({ ...open, description: 'Rạp Mây Xanh đang tạm dừng bán vé trên trang này.' });
+  });
+
   it('không tìm thấy rạp', () => {
     expect(specialText('notfound', {})).toEqual({
       icon: 'map-pin',
