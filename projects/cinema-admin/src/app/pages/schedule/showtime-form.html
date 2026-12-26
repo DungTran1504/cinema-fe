@@ -65,17 +65,20 @@
           <span class="ad-cap">Giá riêng của suất này.</span>
         } @else {
           <!-- Tab mới: rời trang này thì mất phần đang điền. -->
-          <span class="ad-cap">Lấy từ <a class="ad-link" href="/bang-gia" target="_blank" rel="noopener" title="Mở ở tab mới">Bảng giá {{ cinema().name }}</a>, sửa riêng cho suất này được.</span>
+          <span class="ad-cap">Lấy từ <a class="ad-link" href="/bang-gia" target="_blank" rel="noopener" title="Mở ở tab mới" (click)="keepCinema()" (auxclick)="keepCinema()">Bảng giá {{ cinema().name }}</a>, sửa riêng cho suất này được.</span>
         }
       </div>
       <div class="sf-three">
         @for (p of priceRows(); track p.type) {
-          <cb-text-field size="sm" [label]="p.label">
-            <input #money cbInput [mono]="true" type="text" inputmode="numeric" autocomplete="off" [readOnly]="!!busy()" [value]="p.text" (input)="typePrice(p.type, money)" />
+          <cb-text-field size="sm" [label]="p.label" [error]="typing() === p.type ? undefined : p.error">
+            <input #money cbInput [mono]="true" type="text" inputmode="numeric" autocomplete="off" [readOnly]="!!busy()" [value]="p.text" (input)="typePrice(p.type, money)" (blur)="typing.set(undefined)" />
             <span cbSuffix>₫</span>
           </cb-text-field>
         }
       </div>
+      @if (priceNote(); as t) {
+        <span class="ad-cap" role="status">{{ t }}</span>
+      }
       @if (unpriced()) {
         <span class="ad-cap">Loại ghế chưa có giá thì chỉ lưu nháp được.</span>
       }

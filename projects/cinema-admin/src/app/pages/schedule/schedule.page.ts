@@ -86,9 +86,11 @@ export class SchedulePage {
   private readonly clock = inject(ServerClock);
   private readonly router = inject(Router);
   private readonly route = inject(ActivatedRoute);
-  protected readonly cinema = inject(RapStore).cinema;
+  private readonly rap = inject(RapStore);
+  protected readonly cinema = this.rap.cinema;
   protected readonly owner = inject(SessionStore).owner;
 
+  private readonly paused = computed(() => this.rap.tenant()?.onlineSalesEnabled === false);
   private readonly nowMs = signal(this.serverNow());
   private readonly today = computed(() => vnDateKey(new Date(this.nowMs())));
   private readonly param = toSignal(this.route.queryParamMap.pipe(map((q) => q.get('ngay'))), { requireSync: true });
@@ -227,10 +229,10 @@ export class SchedulePage {
   protected async onSaved(result: ShowtimeSaved): Promise<void> {
     this.form.set(undefined);
     const key = this.key();
-    const notices = [savedNotice(result, this.movies())];
+    const notices = [savedNotice(result, this.movies(), this.paused())];
     const fresh = await this.done(notices);
     // Phim có thể vừa ngừng chiếu ở nơi khác. Dải đã bị bỏ hoặc thay thì thôi.
-    if (fresh && this.works()[key]?.notices === notices) this.patch(key, { notices: [savedNotice(result, fresh.movies)] });
+    if (fresh && this.works()[key]?.notices === notices) this.patch(key, { notices: [savedNotice(result, fresh.movies, this.paused())] });
   }
 
   protected async onCancelled(s: ShowtimeView): Promise<void> {
@@ -255,14 +257,14 @@ export class SchedulePage {
       const opened = new Set(results.filter((r) => r.ok).map((r) => r.id));
       this.selected.update((ids) => new Set([...ids].filter((id) => !opened.has(id))));
       const fresh = await this.refresh(key);
-      notices = openNotices(sent, results, fresh?.movies ?? movies);
+      notices = openNotices(sent, results, fresh?.movies ?? movies, false, this.paused());
     } catch (err) {
       const e = toApiError(err);
       const fresh = await this.refresh(key);
       const live = new Set(fresh?.day.filter(isOpened).map((s) => s.id));
       const results = sent.map((s) => ({ id: s.id, ok: live.has(s.id), code: e.code }));
       // 401: đã có hộp thoại hết phiên.
-      notices = e.status === 401 ? [] : openNotices(sent, results, fresh?.movies ?? movies, unsure(e));
+      notices = e.status === 401 ? [] : openNotices(sent, results, fresh?.movies ?? movies, unsure(e), this.paused());
     }
     this.patch(key, { sending: undefined, notices });
   }

@@ -1,5 +1,6 @@
 import { AdminCinemaView, ApiError, StaffInput, StaffMember, StaffPatch } from '@cinema/api-client';
 import { formatDateKey, formatTime, IconName, STATUSES, Tone, vnDateKey } from '@cinema/ui';
+import { unsure } from '../../shared/unsure';
 
 /** Vai trò chủ rạp cấp được; thêm chủ rạp là việc của chủ nền tảng. */
 export type GrantedRole = 'CINEMA_MANAGER' | 'CASHIER' | 'TICKET_CHECKER';
@@ -88,4 +89,12 @@ export const applied = (m: StaffMember, patch: StaffPatch) => isEmpty(staffPatch
 export function refusal(e: ApiError): string {
   if (e.status === 403) return 'Tài khoản của bạn không có quyền làm việc này.';
   return e.status === 404 ? 'Không tìm thấy nhân viên này nữa.' : e.message;
+}
+
+/** Câu báo kết quả về sau khi đã rời trang; không còn gì phải làm thì undefined. `secret`: xong là có mật khẩu tạm mà không ai thấy. */
+export function lateNotice(what: string, error?: ApiError, secret = false): string | undefined {
+  if (!error) return secret ? `Đã ${what} nhưng chưa ai thấy mật khẩu tạm. Bạn mở Nhân viên rồi cấp lại nhé.` : undefined;
+  // 401: đã có hộp thoại hết phiên.
+  if (error.status === 401) return undefined;
+  return unsure(error) ? `Chưa rõ đã ${what} chưa. Bạn mở Nhân viên để xem lại nhé.` : `Chưa ${what} được. ${refusal(error)}`;
 }

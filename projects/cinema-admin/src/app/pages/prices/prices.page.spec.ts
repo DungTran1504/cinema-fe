@@ -678,6 +678,45 @@ describe('PricesPage', () => {
       await t.after((r) => r.flush(priced(75_000, 100_000).prices), t.one(pricesUrl()));
       expect(t.toasts()).toEqual([['success', 'Đã lưu bảng giá Mây Xanh Quận 1']]);
     });
+
+    it('rời trang lúc đang lưu mà không rõ, hoặc bị từ chối: câu báo ở lại, không bảo bấm lưu ở trang đã đóng', async () => {
+      const said = async (put: (r: TestRequest) => void, read?: (r: TestRequest) => void) => {
+        const t = await setup();
+        await t.boot();
+        await t.type(VIP, '100000');
+        await t.press('Lưu bảng giá');
+        const sent = t.one(pricesUrl(), 'PUT');
+        await leaving(t);
+        await t.press('Rời trang');
+        await t.after(put, sent);
+        if (read) await t.after(read, t.one(pricesUrl()));
+        const out = TestBed.inject(ToastService).toasts().map((x) => [x.message, x.duration]);
+        TestBed.resetTestingModule();
+        document.body.replaceChildren();
+        localStorage.clear();
+        return out;
+      };
+      const LOOK = 'Bạn mở lại Bảng giá để xem nhé.';
+      expect(await said(lose, lose)).toEqual([[`Bảng giá Mây Xanh Quận 1: Mất kết nối mạng, chưa rõ đã lưu chưa. ${LOOK}`, 0]]);
+      expect(await said(lose, (r) => r.flush(board().prices))).toEqual([[`Bảng giá Mây Xanh Quận 1: Mất kết nối mạng nên chưa lưu được. ${LOOK}`, 0]]);
+      expect(await said(refuse(403, 'X', 'Không có quyền'))).toEqual([[`Bảng giá Mây Xanh Quận 1: Không có quyền. ${LOOK}`, 0]]);
+    });
+
+    it('đăng xuất lúc đang lưu, người khác vào: không báo và không giữ giá của người trước', async () => {
+      const t = await setup();
+      await t.boot();
+      await t.type(VIP, '100000');
+      await t.press('Lưu bảng giá');
+      const put = t.one(pricesUrl(), 'PUT');
+      const session = TestBed.inject(SessionStore);
+      void session.logout();
+      t.ctrl.match(`${AUTH}/logout`).forEach((r) => r.flush(null));
+      const login = session.login('b@b.c', 'mat-khau', true);
+      t.ctrl.expectOne(`${AUTH}/login`).flush(tokens(5, { id: 'u2', roles: ['TENANT_OWNER'] }));
+      await login;
+      await t.after((r) => r.flush(priced(75_000, 100_000).prices), put);
+      expect([t.toasts(), t.calls().filter((c) => c.includes('prices'))]).toEqual([[], []]);
+    });
   });
 });
 

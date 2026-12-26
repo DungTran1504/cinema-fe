@@ -938,6 +938,29 @@ describe('MovieFormPage', () => {
       ctrl.verify();
     });
 
+    it('đã nhận bản mới làm gốc thì bản gửi trước đó không còn là của mình', async () => {
+      const { edit, type, save, one, after, reply, banner, ctrl } = await setup();
+      await edit();
+      const bodies: MovieInput[] = [];
+      for (const name of ['An', 'Bình']) {
+        await type('Đạo diễn', name);
+        await save();
+        const r = one('PUT', PUT);
+        bodies.push(r.request.body);
+        await after(lost, r);
+        await reply(one('GET', LIST), [RACE]);
+      }
+      await type('Đạo diễn', 'Chi');
+      await save();
+      await after(changed, one('PUT', PUT));
+      await reply(one('GET', LIST), [stored('m5', bodies[1], 3)]);
+      // người khác vừa đặt lại đúng tên của lần gửi đầu
+      await after(changed, one('PUT', PUT));
+      await reply(one('GET', LIST), [stored('m5', bodies[0], 4)]);
+      expect(banner()).toContain(MOVED);
+      ctrl.verify();
+    });
+
     it('409 mà nội dung không đổi (người khác bấm lưu không sửa gì) thì gửi lại với version mới', async () => {
       const { edit, type, save, one, after, reply, banner } = await setup();
       await edit();

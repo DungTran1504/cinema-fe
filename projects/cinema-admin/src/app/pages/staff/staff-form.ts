@@ -1,10 +1,11 @@
 import { afterNextRender, ChangeDetectionStrategy, Component, computed, DestroyRef, ElementRef, inject, Injector, input, OnInit, output, signal, viewChild, viewChildren } from '@angular/core';
 import { AdminCinemaView, ApiError, IssuedStaff, StaffApi, StaffInput, StaffMember, StaffPatch } from '@cinema/api-client';
-import { ActionsSlotDirective, ButtonComponent, DialogComponent, FieldComponent, FieldInputDirective, IconDirective } from '@cinema/ui';
+import { ActionsSlotDirective, ButtonComponent, DialogComponent, FieldComponent, FieldInputDirective, IconDirective, ToastService } from '@cinema/ui';
 import { RapStore } from '../../core/rap.store';
+import { SessionStore } from '../../core/session.store';
 import { tidy } from '../../shared/name-key';
 import { attempt, unsure, why } from '../../shared/unsure';
-import { applied, emailKey, GRANTED, GrantedRole, isEmpty, refusal, ROLES, rolesOf, staffPatch } from './staff.model';
+import { applied, emailKey, GRANTED, GrantedRole, isEmpty, lateNotice, refusal, ROLES, rolesOf, staffPatch } from './staff.model';
 
 type Key = 'name' | 'email' | 'role' | 'cinemas';
 /** Việc của nút vừa bấm, cũng là chữ trong câu báo. */
@@ -120,12 +121,17 @@ export class StaffFormComponent implements OnInit {
   readonly saved = output<IssuedStaff | StaffMember>();
   /** Đã tạo xong nhưng mất phản hồi: chưa ai thấy mật khẩu tạm. */
   readonly lost = output<StaffMember>();
+  /** Email đã mời từ trước mà chưa ai đăng nhập: có thể chưa ai thấy mật khẩu tạm. */
+  readonly known = output<StaffMember>();
   /** Đã đồng ý cấp lại mật khẩu tạm cho người đang sửa. */
   readonly reissue = output<StaffMember>();
   readonly dismiss = output<void>();
 
   private readonly staff = inject(StaffApi);
   private readonly rap = inject(RapStore);
+  private readonly session = inject(SessionStore);
+  private readonly toast = inject(ToastService);
+  private readonly userId = this.session.user()?.id;
   private readonly injector = inject(Injector);
   private readonly nameBox = viewChild.required<ElementRef<HTMLElement>>('nameBox');
   private readonly emailBox = viewChild.required<ElementRef<HTMLElement>>('emailBox');
@@ -292,13 +298,17 @@ export class StaffFormComponent implements OnInit {
     if (before.error) return this.fail(before.error, 'tạo', this.sent.has(key));
     const known = before.ok.find((m) => emailKey(m.email) === key);
     if (known && this.sent.has(key)) return this.adopt(known, body);
+    if (known?.active && known.mustChangePassword && !known.lastSeenAt) {
+      this.known.emit(known);
+      return true;
+    }
     if (known) {
       this.errors.set({ email: 'Email này đã có trong danh sách nhân viên' });
       return false;
     }
 
     const { ok, error } = await attempt(this.staff.createMember(body));
-    if (this.gone) return true;
+    if (this.gone) return this.sayLate(`tạo tài khoản ${body.name}`, error, true);
     if (!error) {
       this.saved.emit(ok);
       return true;
@@ -307,7 +317,7 @@ export class StaffFormComponent implements OnInit {
     // Bị từ chối vì trùng email: có khi vì chính lần gửi trước tới muộn.
     if (!this.sent.has(key)) return this.fail(error, 'tạo');
     const after = await attempt(this.staff.members());
-    if (this.gone) return true;
+    if (this.gone) return this.sayLate(`tạo tài khoản ${body.name}`, error, true);
     if (after.error) return this.fail(error, 'tạo', true);
     const mine = after.ok.find((m) => emailKey(m.email) === key);
     return mine ? this.adopt(mine, body) : this.fail(error, 'tạo');
@@ -328,18 +338,26 @@ export class StaffFormComponent implements OnInit {
 
   private async send(m: StaffMember, patch: StaffPatch, verb: Verb): Promise<boolean> {
     const { ok, error } = await attempt(this.staff.updateMember(m.id, patch));
-    if (this.gone) return true;
+    const what = verb === 'lưu' ? `lưu ${m.name}` : `${verb} tài khoản ${m.name}`;
+    if (this.gone) return this.sayLate(what, error);
     if (!error) {
       this.saved.emit(ok);
       return true;
     }
     if (!unsure(error)) return this.fail(error, verb);
     const after = await attempt(this.staff.members());
-    if (this.gone) return true;
+    if (this.gone) return this.sayLate(what, error);
     if (after.error) return this.fail(error, verb, true);
     const now = after.ok.find((x) => x.id === m.id);
     if (!now || !applied(now, patch)) return this.fail(error, verb);
     this.saved.emit(now);
+    return true;
+  }
+
+  /** Đã rời trang mà chưa đăng xuất: báo ở thông báo nhanh, giữ tới khi bấm đóng. */
+  private sayLate(what: string, error?: ApiError, secret = false): true {
+    const message = this.session.user()?.id === this.userId ? lateNotice(what, error, secret) : undefined;
+    if (message) this.toast.show({ tone: 'warning', message, duration: 0 });
     return true;
   }
 

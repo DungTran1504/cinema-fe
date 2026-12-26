@@ -25,6 +25,7 @@ const VOIDED = 'Đơn 9PUUA8UA đã bị hủy, vé không còn hiệu lực. B�
 
 const LAPSED = 'Đã hết giờ giữ ghế, ghế chọn trước đó đã được nhả. Bạn chọn lại ghế nhé.';
 const RELEASED = 'Ghế đang giữ ở suất trước đã được nhả. Bạn chọn lại ghế nhé.';
+const STILL_PAID = 'Lần thu trước chưa được ghi nhận. Khách đã trả tiền thì đừng thu lần hai.';
 const NOT_SOLD = 'Đơn trước chưa được ghi nhận và ghế đã được nhả. Bạn chọn lại ghế, khách đã trả tiền thì đừng thu lần hai.';
 const SHOW = { id: 's1', cinemaId: 'c1', time: '19:30' } as DayShow;
 
@@ -1033,8 +1034,8 @@ describe('CounterCart: xác nhận', () => {
     expect(saved()).toEqual(unsureAt('a1'));
   });
 
-  it('chưa rõ kết quả, bấm lại báo hết hạn: đơn chưa tạo, mở hộp thoại hết giờ', async () => {
-    const { cart, mine, req, lostReply } = setup();
+  it('chưa rõ kết quả, bấm lại báo hết hạn: đơn chưa tạo, mở hộp thoại hết giờ, vẫn dặn đừng thu lần hai', async () => {
+    const { cart, mine, req, lostReply, toasts } = setup();
     await lostReply(A1);
     const p = cart.confirm('CASH');
     refuse(await req('POST', SELL), [410, 'HOLD_EXPIRED']);
@@ -1045,14 +1046,25 @@ describe('CounterCart: xác nhận', () => {
     (await req('DELETE', H1)).flush(null);
     await p2;
     expect([mine(), cart.expired()]).toEqual([[], false]);
+    // bỏ giỏ rồi vẫn còn, tới khi bấm đóng hoặc bán xong đơn kế
+    expect(toasts().map((t) => [t.message, t.duration])).toEqual([[STILL_PAID, 0]]);
+  });
+
+  it('lần thu đầu tiên bị từ chối thì không dặn gì về lần thu trước', async () => {
+    const { cart, req, holding, messages } = setup();
+    await holding(A1);
+    const p = cart.confirm('CASH');
+    refuse(await req('POST', SELL), [410, 'HOLD_EXPIRED']);
+    expect(await p).toBeNull();
+    expect([cart.expired(), messages()]).toEqual([true, []]);
   });
 
   it.each<Err>([
     [400, 'VALIDATION_FAILED'],
     [404, 'HOLD_NOT_FOUND'],
     [409, 'SALES_CLOSED'],
-  ])('chưa rõ kết quả mà server trả lời dứt khoát (%i %s) thì mở khoá', async (...err) => {
-    const { cart, mine, req, lostReply } = setup();
+  ])('chưa rõ kết quả mà server trả lời dứt khoát (%i %s) thì mở khoá, dặn đừng thu lần hai', async (...err) => {
+    const { cart, mine, req, lostReply, messages } = setup();
     await lostReply(A1);
     const p = cart.confirm('CASH');
     refuse(await req('POST', SELL), err);
@@ -1061,6 +1073,7 @@ describe('CounterCart: xác nhận', () => {
     expect(cart.locked()).toBe(false);
     expect(mine()).toEqual(['a1']);
     expect(cart.expired()).toBe(err[1] === 'HOLD_NOT_FOUND');
+    expect(messages()).toContain(STILL_PAID);
   });
 
   it.each<Err>([

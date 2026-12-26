@@ -4,13 +4,14 @@ import { LiveIndicatorComponent } from '@cinema/seat-map';
 import { ActionsSlotDirective, ButtonComponent, CellDirective, DataTableComponent, DialogComponent, ErrorStateComponent, StatusBadgeComponent, TableColumn, ToastService } from '@cinema/ui';
 import { firstValueFrom } from 'rxjs';
 import { RapStore } from '../../core/rap.store';
+import { SessionStore } from '../../core/session.store';
 import { LiveData } from '../../shared/live-data';
 import { loadFailure } from '../../shared/load-failure';
 import { pollWhileVisible } from '../../shared/poll';
 import { StaleBannerComponent } from '../../shared/stale-banner';
 import { attempt, unsure, why } from '../../shared/unsure';
 import { StaffFormComponent } from './staff-form';
-import { avatarOf, clusterText, lastSeen, refusal, ROLES, rolesOf, staffState } from './staff.model';
+import { avatarOf, clusterText, lastSeen, lateNotice, refusal, ROLES, rolesOf, staffState } from './staff.model';
 import { TempPasswordComponent } from './temp-password';
 
 const POLL_MS = 60_000;
@@ -56,6 +57,7 @@ export class StaffPage {
   private readonly staff = inject(StaffApi);
   private readonly clock = inject(ServerClock);
   private readonly toast = inject(ToastService);
+  private readonly session = inject(SessionStore);
   private readonly injector = inject(Injector);
   private readonly host = inject<ElementRef<HTMLElement>>(ElementRef).nativeElement;
   protected readonly rap = inject(RapStore);
@@ -142,12 +144,27 @@ export class StaffPage {
     });
   }
 
+  protected onKnown(member: StaffMember): void {
+    this.form.set(undefined);
+    this.keep(member);
+    this.offer.set({
+      member,
+      title: `${member.name} đã có tài khoản`,
+      text: 'Email này đã được mời nhưng chưa đăng nhập lần nào. Chưa ai có mật khẩu tạm thì bạn cấp lại để lấy mật khẩu mới nhé. Vai trò và cụm giữ như lần mời trước.',
+    });
+  }
+
   protected async reissue(member: StaffMember): Promise<void> {
     if (this.issuing()) return;
     this.form.set(undefined);
     this.issuing.set(member.id);
+    const userId = this.session.user()?.id;
     const { ok, error } = await attempt(this.staff.reissuePassword(member.id));
-    if (this.gone) return;
+    if (this.gone) {
+      const message = this.session.user()?.id === userId ? lateNotice(`cấp mật khẩu tạm cho ${member.name}`, error, true) : undefined;
+      if (message) this.toast.show({ tone: 'warning', message, duration: 0 });
+      return;
+    }
     this.issuing.set(undefined);
     if (!error) {
       this.offer.set(undefined);

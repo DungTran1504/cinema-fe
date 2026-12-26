@@ -337,6 +337,17 @@ describe('PasswordPage', () => {
     ctrl.expectOne(PASSWORD_URL).error(new ProgressEvent('error'));
     await settle();
     expect(toasts()).toEqual([['warning', UNSURE]]);
+    expect(TestBed.inject(ToastService).toasts()[0].duration).toBe(0);
+  });
+
+  it('ghi rõ đang đổi cho tài khoản nào: tab khác có thể vừa đăng nhập người khác', async () => {
+    for (const user of [{}, TEMP]) {
+      const { el } = await setup({ user });
+      expect(text(el.querySelector('.lg-intro'))).toContain('Tài khoản thu-ngan@example.com');
+      TestBed.resetTestingModule();
+      document.body.replaceChildren();
+      localStorage.clear();
+    }
   });
 
   it('Đăng xuất về Đăng nhập', async () => {

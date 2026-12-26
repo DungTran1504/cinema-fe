@@ -20,7 +20,7 @@ const NO_CLUSTER = 'Bạn chọn ít nhất một cụm nhé';
   template: `
     @if (shown()) {
       <app-staff-form [edit]="edit()" [cinemas]="cinemas()" [offline]="offline()" (saved)="saved.push($event); shown.set(false)"
-        (lost)="lost.push($event); shown.set(false)" (reissue)="reissue.push($event); shown.set(false)" (dismiss)="closed = closed + 1; shown.set(false)" />
+        (lost)="lost.push($event); shown.set(false)" (known)="known.push($event); shown.set(false)" (reissue)="reissue.push($event); shown.set(false)" (dismiss)="closed = closed + 1; shown.set(false)" />
     }
   `,
 })
@@ -31,6 +31,7 @@ class Host {
   readonly offline = signal(false);
   readonly saved: (IssuedStaff | StaffMember)[] = [];
   readonly lost: StaffMember[] = [];
+  readonly known: StaffMember[] = [];
   readonly reissue: StaffMember[] = [];
   closed = 0;
 }
@@ -241,10 +242,31 @@ describe('StaffFormComponent', () => {
     it('email đã có trong danh sách, khác hoa thường: không gửi, báo ở ô email', async () => {
       const { fill, type, press, list, hint, calls, control } = await setup();
       await fill();
-      await type('Email', 'Duyen.LE@example.com');
+      await type('Email', 'NgocAnh@example.com');
+      await press();
+      await list([OWNER, ANH]);
+      expect([hint('Email'), calls(), document.activeElement === control('Email')]).toEqual(['Email này đã có trong danh sách nhân viên', [], true]);
+    });
+
+    it('email đã mời mà chưa ai đăng nhập: nhờ trang mời cấp lại, không sửa tài khoản đó', async () => {
+      const { fill, pick, press, list, host, calls } = await setup();
+      await fill();
+      await pick('Thu ngân');
       await press();
       await list([OWNER, DUYEN]);
-      expect([hint('Email'), calls(), document.activeElement === control('Email')]).toEqual(['Email này đã có trong danh sách nhân viên', [], true]);
+      expect([host.known, host.lost, calls()]).toEqual([[DUYEN], [], []]);
+    });
+
+    it('đã khóa, hoặc đã đăng nhập bằng mật khẩu tạm: vẫn báo trùng ở ô email', async () => {
+      for (const over of [{ active: false }, { lastSeenAt: '2026-12-12T10:00:00Z' }]) {
+        const { fill, press, list, host, hint } = await setup();
+        await fill();
+        await press();
+        await list([OWNER, { ...DUYEN, ...over }]);
+        expect([host.known, hint('Email')]).toEqual([[], 'Email này đã có trong danh sách nhân viên']);
+        TestBed.resetTestingModule();
+        document.body.replaceChildren();
+      }
     });
 
     it('lỗi fields.email, fields.name của server gắn đúng ô, giữ phần đã nhập', async () => {

@@ -213,6 +213,18 @@ describe('schedule.model', () => {
     expect(sameShow({ ...s, status: 'CANCELLED' }, sent)).toBe(false);
   });
 
+  it('rạp đang tạm ngưng bán online: không nói khách thấy ngay', () => {
+    const [a, b] = [show('a', '21:45', 1, 4), show('b', '10:00', 2, 3)];
+    const ok = [a, b].map((s) => ({ id: s.id, ok: true, code: null }));
+    const stopped = (...shows: ShowtimeView[]) => MOVIES.map((m) => (shows.some((s) => s.movieId === m.id) ? { ...m, status: 'STOPPED' as const } : m));
+    const said = (movies: MovieView[]) => openNotices([a, b], ok, movies, false, true)[0].text;
+    const PAUSED = 'Đã mở bán 2 suất. Rạp đang tạm ngưng bán online nên khách chưa mua được, quầy bán được ngay.';
+    expect(said(MOVIES)).toBe(PAUSED);
+    expect(said(stopped(a))).toBe(`${PAUSED} Trong đó 1 suất của phim đã ngừng chiếu: chỉ bán ở quầy.`);
+    expect(said(stopped(a, b))).toBe('Đã mở bán 2 suất. Phim đã ngừng chiếu nên chỉ bán ở quầy, khách không thấy trên trang bán vé.');
+    expect(savedNotice({ show: a, opened: true, openError: null }, MOVIES, true).text).toContain('Rạp đang tạm ngưng bán online');
+  });
+
   it('savedNotice: lưu nháp, mở bán luôn, lưu được mà chưa mở bán được', () => {
     const s = show('a', '21:45', 1, 4);
     expect(savedNotice({ show: s, opened: false, openError: null }, MOVIES)).toEqual({ tone: 'success', text: 'Đã lưu nháp suất 21:45 Biệt Đội Mèo Mây ở Phòng 1.' });

@@ -17,6 +17,7 @@ const LAPSED = 'Đã hết giờ giữ ghế, ghế chọn trước đó đã đ
 const RELEASED = 'Ghế đang giữ ở suất trước đã được nhả. Bạn chọn lại ghế nhé.';
 /** Khách có thể đã đưa tiền: giữ câu này tới khi thu ngân bấm đóng hoặc bán xong đơn kế. */
 const NOT_RECORDED = 'Đơn trước chưa được ghi nhận và ghế đã được nhả. Bạn chọn lại ghế, khách đã trả tiền thì đừng thu lần hai.';
+const STILL_PAID = 'Lần thu trước chưa được ghi nhận. Khách đã trả tiền thì đừng thu lần hai.';
 const NOTICE_MS = 10_000;
 
 /** Server đã từ chối. Còn lại (mất mạng, 5xx, thân hỏng) là không biết server đã làm hay chưa. */
@@ -113,7 +114,7 @@ export class CounterCart {
   private found?: HoldResult;
   private queue: Promise<unknown> = Promise.resolve();
   private shakes = 0;
-  /** Thông báo `NOT_RECORDED` đang hiện. */
+  /** Lời dặn đừng thu lần hai đang hiện. */
   private notice?: number;
   private gone = false;
 
@@ -399,6 +400,7 @@ export class CounterCart {
     // Đang chưa rõ mà bị 401, 403…: lời từ chối này không cho biết lần gửi trước đã thành đơn chưa.
     const known = rejected(e) && (!s.unsure() || NOT_SOLD.includes(e.code));
     if (known) savedHold.settle(holdId);
+    if (known && s.unsure() && this.current(s)) this.notice = this.toast('danger', STILL_PAID, 0);
     s.unsure.set(known ? undefined : (s.unsure() ?? payment));
     if (rejected(e)) this.fail(s, e);
     if (known && e.code === 'SEAT_UNAVAILABLE' && this.current(s)) void this.drop(s);

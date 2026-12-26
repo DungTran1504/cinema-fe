@@ -119,7 +119,7 @@ export class PasswordPage {
   private fail(e: ApiError): void {
     // Hộp hết phiên đã báo, hoặc người dùng tự đăng xuất trong lúc chờ.
     if (e.code === 'SESSION_EXPIRED') return;
-    if (this.gone) return void this.toast.show({ tone: 'warning', message: unsure(e) ? UNSURE : e.message });
+    if (this.gone) return void this.toast.show({ tone: 'warning', message: unsure(e) ? UNSURE : e.message, duration: 0 });
     const reason = (e.details['fields'] as Record<string, unknown> | undefined)?.['newPassword'];
     if (unsure(e)) this.lost.set(true);
     else if (e.code === 'WRONG_PASSWORD') this.errors.set({ current: `${this.first} không đúng` });

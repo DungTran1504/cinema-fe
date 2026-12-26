@@ -1,6 +1,6 @@
 import { DifferentShow, PriceType } from '@cinema/api-client';
-import { formatDayLabel, formatTime, formatVND } from '@cinema/ui';
-import { moneyText } from '../../shared/money';
+import { formatDayLabel, formatTime } from '@cinema/ui';
+import { moneyText, PRICE_RANGE, priceOk } from '../../shared/money';
 
 export type Prices = Record<PriceType, number>;
 /** Giá đang sửa của một cụm; null là ô vừa xóa trống. */
@@ -11,9 +11,6 @@ export const PRICE_ROWS: { type: PriceType; name: string; desc: string }[] = [
   { type: 'VIP', name: 'Ghế VIP', desc: 'Thường ở các hàng giữa, có biểu tượng ngôi sao' },
   { type: 'COUPLE', name: 'Ghế đôi', desc: 'Một ô rộng gấp đôi, bán như một đơn vị cho 2 người' },
 ];
-
-const [MIN, MAX] = [1_000, 10_000_000];
-const RANGE = `Giá từ ${formatVND(MIN)} đến ${formatVND(MAX)}`;
 
 /** Giá hiện trong ô: 0 là chưa đặt nên để trống. */
 export const shown = (n: number) => n || null;
@@ -30,7 +27,7 @@ export const changed = (board: Prices, draft: Draft): Partial<Prices> => Object.
 /** `current` là giá trên server: giữ nguyên nó, hoặc loại chưa đặt giá mà vẫn trống, thì không lỗi. */
 export function priceError(n: number | null, current: number): string | undefined {
   if (n === shown(current)) return undefined;
-  return n !== null && n >= MIN && n <= MAX ? undefined : RANGE;
+  return n !== null && priceOk(n) ? undefined : PRICE_RANGE;
 }
 
 export function differentText(s: DifferentShow): { when: string; what: string; prices: string } {

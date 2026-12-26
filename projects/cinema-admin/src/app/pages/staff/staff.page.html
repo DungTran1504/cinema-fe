@@ -10,7 +10,7 @@
   @if (live.status() === 'stale') {
     <cb-live-indicator status="reconnecting" />
   }
-  <button cbButton data-invite variant="primary" icon="plus" [disabled]="offline()" (click)="form.set({})">Mời nhân viên</button>
+  <button cbButton data-invite variant="primary" icon="plus" [disabled]="offline() || !!issuing()" (click)="form.set({})">Mời nhân viên</button>
 </div>
 
 @if (rows(); as list) {
@@ -69,7 +69,7 @@
 </div>
 
 @if (form(); as f) {
-  <app-staff-form [edit]="f.edit" [cinemas]="rap.cinemas()" [offline]="offline()" (saved)="onSaved($event)" (lost)="onLost($event)" (reissue)="reissue($event)" (dismiss)="closeForm()" />
+  <app-staff-form [edit]="f.edit" [cinemas]="rap.cinemas()" [offline]="offline()" (saved)="onSaved($event)" (lost)="onLost($event)" (known)="onKnown($event)" (reissue)="reissue($event)" (dismiss)="closeForm()" />
 }
 @if (offer(); as o) {
   <cb-dialog tone="warning" icon="triangle-alert" [title]="o.title" [description]="o.text" [dismissible]="!issuing()" [backdropDismiss]="false" (dismiss)="closeOffer()">

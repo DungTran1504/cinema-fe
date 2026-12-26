@@ -125,7 +125,8 @@ async function setup() {
     return JSON.stringify((Object.values(of) as unknown[]).map((v) => (typeof v === 'function' && 'set' in v ? (v as unknown as () => unknown)() : v instanceof LiveData ? v.data() : null)));
   };
   const toasts = () => TestBed.inject(ToastService).toasts().map((t) => t.message);
-  return { harness, ctrl, rap, $, $$, settle, one, after, reply, list, goto, boot, beat, rows, row, cells, acts, top, title, button, press, type, pick, invite, box, leaked, page, memory, toasts };
+  const kept = () => TestBed.inject(ToastService).toasts().map((t) => t.duration);
+  return { harness, ctrl, rap, $, $$, settle, one, after, reply, list, goto, boot, beat, rows, row, cells, acts, top, title, button, press, type, pick, invite, box, leaked, page, memory, toasts, kept };
 }
 
 describe('StaffPage', () => {
@@ -209,15 +210,77 @@ describe('StaffPage', () => {
       expect([cells('Lê Duyên')[3], memory().includes(DUYEN.email), memory().includes(SECRET)]).toEqual(['Đã mời', true, false]);
     });
 
-    it('rời trang lúc đang chờ cấp lại: phản hồi về muộn thì bỏ', async () => {
-      const { boot, row, press, button, one, after, harness, settle, leaked, toasts, page, memory } = await setup();
+    it('rời trang lúc đang chờ cấp lại: bỏ mật khẩu, dặn cấp lại', async () => {
+      const { boot, row, press, button, one, after, harness, settle, leaked, toasts, kept, page, memory } = await setup();
       await boot();
       await press(button('Cấp lại mật khẩu tạm', row('Lê Duyên')));
       const [r, left] = [one(REISSUE, 'POST'), page()];
       await harness.navigateByUrl('/khac');
       await settle();
       await after((x) => x.flush(issued(DUYEN)), r);
-      expect([leaked(), memory(left).includes(SECRET), toasts()]).toEqual([false, false, []]);
+      expect([leaked(), memory(left).includes(SECRET), toasts()]).toEqual([
+        false, false, ['Đã cấp mật khẩu tạm cho Lê Duyên nhưng chưa ai thấy mật khẩu tạm. Bạn mở Nhân viên rồi cấp lại nhé.'],
+      ]);
+      // không tự ẩn
+      expect(kept()).toEqual([0]);
+    });
+
+    it('rời trang lúc đang tạo, đang cấp, đang khóa: kết quả về sau vẫn được báo', async () => {
+      const said = async (start: 'tạo' | 'cấp' | 'khóa', act: (r: TestRequest) => void) => {
+        const t = await setup();
+        await t.boot(start === 'tạo' ? ALL.slice(0, 4) : ALL);
+        let r: TestRequest;
+        if (start === 'tạo') {
+          await t.invite();
+          r = t.one(STAFF_URL, 'POST');
+        } else if (start === 'cấp') {
+          await t.press(t.button('Cấp lại mật khẩu tạm', t.row('Lê Duyên')));
+          r = t.one(REISSUE, 'POST');
+        } else {
+          await t.press(t.button('Sửa', t.row('Lê Duyên')));
+          await t.press(t.button('Khóa tài khoản'));
+          await t.press(t.button('Khóa tài khoản'));
+          r = t.one(`${STAFF_URL}/s6`, 'PATCH');
+        }
+        await t.harness.navigateByUrl('/khac');
+        await t.settle();
+        await t.after(act, r);
+        // lượt đối chiếu sau khi mất phản hồi
+        t.ctrl.match(STAFF_URL).forEach((x) => !x.cancelled && lose(x));
+        await t.settle();
+        const out = t.toasts();
+        TestBed.resetTestingModule();
+        document.body.replaceChildren();
+        localStorage.clear();
+        return out;
+      };
+      const done = (m: StaffMember) => (r: TestRequest) => r.flush(issued(m));
+      expect(await said('tạo', done(DUYEN))).toEqual(['Đã tạo tài khoản Lê Duyên nhưng chưa ai thấy mật khẩu tạm. Bạn mở Nhân viên rồi cấp lại nhé.']);
+      expect(await said('tạo', lose)).toEqual(['Chưa rõ đã tạo tài khoản Lê Duyên chưa. Bạn mở Nhân viên để xem lại nhé.']);
+      expect(await said('tạo', refuse(403))).toEqual(['Chưa tạo tài khoản Lê Duyên được. Tài khoản của bạn không có quyền làm việc này.']);
+      expect(await said('cấp', lose)).toEqual(['Chưa rõ đã cấp mật khẩu tạm cho Lê Duyên chưa. Bạn mở Nhân viên để xem lại nhé.']);
+      expect(await said('khóa', lose)).toEqual(['Chưa rõ đã khóa tài khoản Lê Duyên chưa. Bạn mở Nhân viên để xem lại nhé.']);
+      expect(await said('khóa', (r) => r.flush({ ...DUYEN, active: false }))).toEqual([]);
+      expect(await said('cấp', refuse(401))).toEqual([]);
+    });
+
+    it('đăng xuất lúc đang tạo, đang cấp: người sau không thấy tên nhân viên của người trước', async () => {
+      for (const start of ['tạo', 'cấp']) {
+        const { boot, invite, press, button, row, one, after, harness, ctrl, settle, toasts } = await setup();
+        await boot(start === 'tạo' ? ALL.slice(0, 4) : ALL);
+        if (start === 'tạo') await invite();
+        else await press(button('Cấp lại mật khẩu tạm', row('Lê Duyên')));
+        const r = one(start === 'tạo' ? STAFF_URL : REISSUE, 'POST');
+        void TestBed.inject(SessionStore).logout();
+        ctrl.match(`${AUTH}/logout`).forEach((x) => x.flush(null));
+        await harness.navigateByUrl('/khac');
+        await settle();
+        await after((x) => x.flush(issued(DUYEN)), r);
+        expect([start, toasts()]).toEqual([start, []]);
+        TestBed.resetTestingModule();
+        document.body.replaceChildren();
+        localStorage.clear();
+      }
     });
 
     it('rời trang lúc hộp đang mở: không còn mật khẩu', async () => {
@@ -249,6 +312,30 @@ describe('StaffPage', () => {
       expect([title(), box()?.value, $$('.cb-dialog').length]).toEqual(['Mật khẩu tạm của Lê Duyên', SECRET, 1]);
     });
 
+    it('tạo chưa rõ, đóng hộp, mời lại đúng email đó: mời cấp lại mật khẩu tạm', async () => {
+      const { boot, invite, one, after, press, button, reply, list, title, top, box, type, pick } = await setup();
+      await boot(ALL.slice(0, 4));
+      await invite();
+      await after(lose, one(STAFF_URL, 'POST'));
+      await after(lose, one(STAFF_URL));
+      await press(button('Hủy'));
+      await reply(ALL);
+      await press(button('Mời nhân viên'));
+      await type('Họ tên', 'Lê Duyên');
+      await type('Email', DUYEN.email);
+      await pick('Thu ngân');
+      await pick('Mây Xanh Quận 1');
+      await press(button('Tạo tài khoản'));
+      await list(ALL);
+      expect([title(), text(top()!.querySelector('.cb-dialog__desc'))]).toEqual([
+        'Lê Duyên đã có tài khoản',
+        'Email này đã được mời nhưng chưa đăng nhập lần nào. Chưa ai có mật khẩu tạm thì bạn cấp lại để lấy mật khẩu mới nhé. Vai trò và cụm giữ như lần mời trước.',
+      ]);
+      await press(button('Cấp lại mật khẩu tạm'));
+      await after((r) => r.flush(issued(DUYEN)), one(REISSUE, 'POST'));
+      expect(box()?.value).toBe(SECRET);
+    });
+
     it('để sau cũng được: dòng mới vẫn có nút cấp lại', async () => {
       const { boot, invite, one, after, list, button, press, top, acts } = await setup();
       await boot(ALL.slice(0, 4));
@@ -278,6 +365,17 @@ describe('StaffPage', () => {
       await reply([OWNER, fresh]);
       await press(button('Đóng'));
       expect(document.activeElement).toBe(button('Cấp lại mật khẩu tạm', row('Lê Duyên')));
+    });
+
+    it('đang cấp cho người này thì chưa mời được người khác, để mật khẩu sau không đè mật khẩu trước', async () => {
+      const { boot, row, press, button, one, after, $ } = await setup();
+      await boot();
+      const add = () => $<HTMLButtonElement>('[data-invite]')!.disabled;
+      expect(add()).toBe(false);
+      await press(button('Cấp lại mật khẩu tạm', row('Lê Duyên')));
+      expect(add()).toBe(true);
+      await after((r) => r.flush(issued(DUYEN)), one(REISSUE, 'POST'));
+      expect(add()).toBe(false);
     });
 
     it('mất phản hồi: nói mật khẩu cũ có thể đã hết dùng, cho cấp lại', async () => {

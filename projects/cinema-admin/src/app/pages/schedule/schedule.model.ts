@@ -130,8 +130,8 @@ export function openReason(code: string | null): string {
   return REASONS[code ?? ''] ?? `lỗi ${code}`;
 }
 
-/** `unsure`: mất phản hồi, nên suất còn nháp có thể sắp mở xong chứ chưa chắc là lỗi. */
-export function openNotices(sent: ShowtimeView[], results: OpenResult[], movies: MovieView[], unsure = false): Notice[] {
+/** `unsure`: mất phản hồi, nên suất còn nháp có thể sắp mở xong chứ chưa chắc là lỗi. `paused`: rạp đang tạm ngưng bán online. */
+export function openNotices(sent: ShowtimeView[], results: OpenResult[], movies: MovieView[], unsure = false, paused = false): Notice[] {
   const byId = new Map(results.map((r) => [r.id, r]));
   const failed = sent.filter((s) => !byId.get(s.id)?.ok);
   const opened = sent.length - failed.length;
@@ -142,7 +142,9 @@ export function openNotices(sent: ShowtimeView[], results: OpenResult[], movies:
     const seen =
       hidden === opened
         ? 'Phim đã ngừng chiếu nên chỉ bán ở quầy, khách không thấy trên trang bán vé.'
-        : `Khách thấy các suất này ngay trên trang bán vé${hidden ? `, trừ ${hidden} suất của phim đã ngừng chiếu: chỉ bán ở quầy` : ''}.`;
+        : paused
+          ? `Rạp đang tạm ngưng bán online nên khách chưa mua được, quầy bán được ngay.${hidden ? ` Trong đó ${hidden} suất của phim đã ngừng chiếu: chỉ bán ở quầy.` : ''}`
+          : `Khách thấy các suất này ngay trên trang bán vé${hidden ? `, trừ ${hidden} suất của phim đã ngừng chiếu: chỉ bán ở quầy` : ''}.`;
     notices.push({ tone: 'success', text: `Đã mở bán ${opened} suất. ${seen}` });
   }
   if (!failed.length) return notices;
@@ -152,8 +154,8 @@ export function openNotices(sent: ShowtimeView[], results: OpenResult[], movies:
   return [...notices, { tone: 'danger', lead: `Chưa mở bán được ${failed.length} suất:`, text, ...(unpriced && { unpriced }) }];
 }
 
-export function savedNotice({ show, opened, openError }: ShowtimeSaved, movies: MovieView[]): Notice {
-  if (opened) return openNotices([show], [{ id: show.id, ok: true, code: null }], movies)[0];
+export function savedNotice({ show, opened, openError }: ShowtimeSaved, movies: MovieView[], paused = false): Notice {
+  if (opened) return openNotices([show], [{ id: show.id, ok: true, code: null }], movies, false, paused)[0];
   const unpriced = openError === REASONS['PRICE_MISSING'];
   if (openError) return { tone: 'warning', lead: 'Đã lưu nháp nhưng chưa mở bán được:', text: openError, ...(unpriced && { unpriced }) };
   return { tone: 'success', text: `Đã lưu nháp suất ${showTime(show)} ${show.movieTitle} ở ${show.roomName}.` };

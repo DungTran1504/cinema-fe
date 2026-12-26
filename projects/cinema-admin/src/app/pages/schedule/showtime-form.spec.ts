@@ -174,6 +174,13 @@ describe('ShowtimeFormComponent', () => {
       const t = await setup();
       const link = t.$<HTMLAnchorElement>('.sf-prices a')!;
       expect([text(link), link.getAttribute('href'), link.target, link.title]).toEqual(['Bảng giá Mây Xanh Quận 1', '/bang-gia', '_blank', 'Mở ở tab mới']);
+      // tab khác vừa chọn cụm khác: tab mới vẫn phải mở đúng cụm ghi trên link, cả khi bấm chuột giữa
+      link.addEventListener('click', (e) => e.preventDefault());
+      for (const type of ['click', 'auxclick']) {
+        localStorage.setItem('cb-admin-cinema', 'c2');
+        link.dispatchEvent(new MouseEvent(type, { bubbles: true, cancelable: true }));
+        expect(localStorage.getItem('cb-admin-cinema')).toBe('c1');
+      }
       const edit = await (TestBed.resetTestingModule(), setup((h) => h.edit.set(show('a', '20:00', 1, 3, { prices: PRICES })), null));
       expect([text(edit.$('.sf-prices__head .ad-cap')), edit.$('.sf-prices a')]).toEqual(['Giá riêng của suất này.', null]);
     });
@@ -194,6 +201,50 @@ describe('ShowtimeFormComponent', () => {
         t.one('GET', PRICES_URL).flush({ NORMAL: 80_000, VIP: 95_000, COUPLE: 190_000 });
         await t.settle();
         expect(money(t)).toEqual(['80.000', '95.000', '200.000']);
+      });
+
+      const said = (t: Awaited<ReturnType<typeof setup>>) => text(t.$('.sf-prices [role="status"]'));
+
+      it('giá mới chưa về thì chưa cho mở bán; lưu nháp thì chỉ gửi giá đã gõ, server tự lấy phần còn lại', async () => {
+        const t = await filled();
+        await t.type('Đôi', '200000');
+        await back(t);
+        expect([t.locked(), said(t)]).toEqual([[false, true], 'Đang lấy giá mới từ Bảng giá…']);
+        const prices = t.one('GET', PRICES_URL);
+        await t.click('Lưu nháp');
+        expect(t.one('POST', SHOWS).request.body.prices).toEqual({ COUPLE: 200_000 });
+        prices.flush(PRICES);
+        await t.settle();
+      });
+
+      it('gõ tay đủ các ô rồi thì không phải chờ Bảng giá', async () => {
+        const t = await filled();
+        for (const [label, value] of [['Thường', '70000'], ['VIP', '90000'], ['Đôi', '170000']]) await t.type(label, value);
+        await back(t);
+        expect([t.locked(), said(t)]).toEqual([[false, false], '']);
+      });
+
+      it('gõ lại đúng bằng giá cũ cũng là đã gõ; giá tự đổi thì nói, sửa giá là hết', async () => {
+        const t = await filled();
+        await t.type('Thường', '70000');
+        await t.type('Thường', '75000');
+        await back(t);
+        t.one('GET', PRICES_URL).flush({ NORMAL: 99_000, VIP: 111_000, COUPLE: 180_000 });
+        await t.settle();
+        expect([money(t), said(t)]).toEqual([['75.000', '111.000', '180.000'], 'Vừa lấy giá mới từ Bảng giá, bạn xem lại trước khi mở bán.']);
+        await t.type('VIP', '112000');
+        expect(said(t)).toBe('');
+        await back(t);
+        t.one('GET', PRICES_URL).flush({ NORMAL: 99_000, VIP: 111_000, COUPLE: 180_000 });
+        await t.settle();
+        expect([money(t), said(t)]).toEqual([['75.000', '112.000', '180.000'], '']);
+      });
+
+      it('đang gửi mà quay lại tab thì không hỏi giá', async () => {
+        const t = await filled();
+        await t.click('Lưu nháp');
+        await back(t);
+        expect(t.ctrl.match(PRICES_URL)).toEqual([]);
       });
 
       it('hỏi lại lỗi thì giữ giá đang có, không báo lỗi', async () => {
@@ -368,6 +419,36 @@ describe('ShowtimeFormComponent', () => {
       expect(t.locked()).toEqual([false, true]);
       await t.click('Lưu nháp');
       expect(t.one('POST', SHOWS).request.body.prices).toEqual({ NORMAL: 75_000, VIP: 95_000, COUPLE: 0 });
+    });
+
+    it('gõ thiếu số không (85 thay cho 85.000) hoặc quá 10 triệu: không lưu, không mở bán, nhắc khi rời ô', async () => {
+      const t = await filled();
+      const hint = () => text(t.field('Thường')!.querySelector('.cb-field__hint'));
+      const RANGE = 'Giá từ 1.000 ₫ đến 10.000.000 ₫'.replaceAll(' ₫', '\u00a0₫');
+      const box = t.control('Thường')!;
+      for (const wrong of ['85', '10000001']) {
+        box.focus();
+        await t.type('Thường', wrong, false);
+        expect([hint(), t.locked()]).toEqual(['', [true, true]]);
+        box.blur();
+        await t.settle();
+        expect([hint(), box.getAttribute('aria-invalid')]).toEqual([RANGE, 'true']);
+      }
+      box.focus();
+      await t.type('Thường', '85', false);
+      t.$('form')!.dispatchEvent(new Event('submit', { cancelable: true }));
+      await t.settle();
+      expect([hint(), t.ctrl.match((r) => r.method === 'POST')]).toEqual([RANGE, []]);
+      await t.type('Thường', '85000');
+      expect([hint(), t.locked()]).toEqual(['', [false, false]]);
+    });
+
+    it('phòng không có loại ghế đang gõ sai giá thì không chặn', async () => {
+      const t = await filled();
+      await t.type('VIP', '85');
+      expect(t.locked()).toEqual([true, true]);
+      await t.choose('Phòng', 'Phòng 2');
+      expect(t.locked()).toEqual([false, false]);
     });
 
     it('phòng không có VIP thì không có ô VIP, không gửi giá VIP', async () => {

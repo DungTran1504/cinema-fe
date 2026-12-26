@@ -318,6 +318,18 @@ describe('SchedulePage', () => {
       expect([t.$('.ad-head .cb-live'), t.$('app-stale-banner'), t.button('Tạo suất')!.disabled]).toEqual([null, null, false]);
     });
 
+    it('hỏi phim được, được, rồi lỗi: theo danh sách mới nhất, không lùi về bản đầu', async () => {
+      const t = await setup();
+      await t.boot();
+      await t.beat();
+      await t.serve(undefined, undefined, stop('m3'));
+      expect(labels(t)).toEqual([MARK]);
+      await t.beat();
+      down(await withoutMovies(t, { [DAY]: LIST }));
+      await t.settle();
+      expect(labels(t)).toEqual([MARK]);
+    });
+
     it('hỏi lại phim bị treo: thôi chờ sau 5 giây, suất vẫn cập nhật', async () => {
       const t = await setup();
       await t.goto();

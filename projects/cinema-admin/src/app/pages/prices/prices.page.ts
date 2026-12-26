@@ -40,6 +40,8 @@ interface Board extends PriceBoard {
 interface Work {
   saving?: boolean;
   failure?: string;
+  /** Việc phải làm khi còn ở trang; rời trang thì bản sửa đã mất. */
+  next?: string;
   /** Giá server không nhận, kèm lý do. */
   refused?: Partial<Record<PriceType, { value: number | null; text: string }>>;
 }
@@ -119,7 +121,7 @@ export class PricesPage {
   );
   protected readonly count = computed(() => Object.keys(this.draft()).length);
   /** Ô đã khớp với server thì lời báo cũ hết đúng. */
-  protected readonly alert = computed(() => (this.count() ? this.work().failure : undefined));
+  protected readonly alert = computed(() => (this.count() ? [this.work().failure, this.work().next].filter(Boolean).join(' ') : undefined));
   protected readonly canSave = computed(() => this.count() > 0 && !this.work().saving && !this.offline());
 
   protected readonly lastEdit = computed(() => {
@@ -194,7 +196,7 @@ export class PricesPage {
   /** Mất phản hồi: đọc lại rồi đối chiếu từng loại vừa gửi. */
   private async checkLost(cinema: AdminCinemaView, body: Partial<Prices>, error: ApiError): Promise<void> {
     const now = await this.reread(cinema);
-    if (!now) return this.finish(cinema, { failure: `${why(error)}, chưa rõ đã lưu chưa. Có mạng lại thì bạn bấm lưu lần nữa nhé.` });
+    if (!now) return this.finish(cinema, { failure: `${why(error)}, chưa rõ đã lưu chưa.`, next: 'Có mạng lại thì bạn bấm lưu lần nữa nhé.' });
     this.learn(cinema.id, now);
     const sent = PRICE_ROWS.filter((r) => body[r.type] !== undefined);
     const wrong = sent.filter((r) => now[r.type] !== body[r.type]);
@@ -204,10 +206,8 @@ export class PricesPage {
     }
     const right = sent.filter((r) => !wrong.includes(r)).map((r) => r.name);
     const left = wrong.map((r) => `${r.name} thì chưa, giá trên hệ thống ${now[r.type] ? `là ${formatVND(now[r.type])}` : 'còn trống'}`);
-    const failure = right.length
-      ? `${why(error)}. ${right.join(', ')} đã có giá mới; ${left.join('; ')}. Bạn xem rồi bấm lưu lại nhé.`
-      : `${why(error)} nên chưa lưu được. Bạn bấm lưu lại nhé.`;
-    this.finish(cinema, { failure });
+    if (!right.length) return this.finish(cinema, { failure: `${why(error)} nên chưa lưu được.`, next: 'Bạn bấm lưu lại nhé.' });
+    this.finish(cinema, { failure: `${why(error)}. ${right.join(', ')} đã có giá mới; ${left.join('; ')}.`, next: 'Bạn xem rồi bấm lưu lại nhé.' });
   }
 
   private refusal(e: ApiError, body: Partial<Prices>): Work {
@@ -227,7 +227,9 @@ export class PricesPage {
     if (work.saving) return;
     if (this.viewing(cinema)) return this.refocus(!!work.refused);
     const text = work.failure ?? (work.refused && 'Giá không hợp lệ');
-    if (text) this.toast.show({ tone: 'danger', message: `Bảng giá ${cinema.name}: ${text}` });
+    if (!text) return;
+    if (this.gone) return void this.toast.show({ tone: 'danger', message: `Bảng giá ${cinema.name}: ${text.replace(/\.?$/, '.')} Bạn mở lại Bảng giá để xem nhé.`, duration: 0 });
+    this.toast.show({ tone: 'danger', message: `Bảng giá ${cinema.name}: ${[text, work.next].filter(Boolean).join(' ')}` });
   }
 
   private viewing(cinema: AdminCinemaView): boolean {
