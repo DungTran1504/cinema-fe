@@ -34,10 +34,12 @@ export const TOOLS: { id: Tool; label: string; icon: IconName; hint: string }[] 
       <button type="button" class="ad-iconbtn" aria-label="Hoàn tác" title="Hoàn tác (Ctrl Z)" [disabled]="locked() || !canUndo()" (click)="step(undo)"><svg cbIcon name="undo-2" [size]="18"></svg></button>
       <button type="button" class="ad-iconbtn" aria-label="Làm lại" title="Làm lại (Ctrl Shift Z)" [disabled]="locked() || !canRedo()" (click)="step(redo)"><svg cbIcon name="redo-2" [size]="18"></svg></button>
       <span class="ad-spacer"></span>
-      <span class="ad-cap et-dir">Đánh số</span>
-      <div class="ad-seg" role="group" aria-label="Chiều đánh số ghế">
-        <button type="button" [attr.aria-pressed]="dir() === 'ltr'" [disabled]="locked()" (click)="direct.emit('ltr')">Trái → phải</button>
-        <button type="button" [attr.aria-pressed]="dir() === 'rtl'" [disabled]="locked()" (click)="direct.emit('rtl')">Phải → trái</button>
+      <div class="ad-row et-row">
+        <span class="ad-cap et-dir">Đánh số</span>
+        <div class="ad-seg" role="group" aria-label="Chiều đánh số ghế">
+          <button type="button" [attr.aria-pressed]="dir() === 'ltr'" [disabled]="locked()" (click)="direct.emit('ltr')">Trái → phải</button>
+          <button type="button" [attr.aria-pressed]="dir() === 'rtl'" [disabled]="locked()" (click)="direct.emit('rtl')">Phải → trái</button>
+        </div>
       </div>
     </div>
   `,

@@ -347,6 +347,12 @@ describe('EditorPage', () => {
       expect([pressed()[0], $$('[role="toolbar"] button').map((b) => b.tabIndex)]).toEqual(['Ghế hỏng', [-1, -1, -1, -1, -1, 0]]);
     });
 
+    it('màn hẹp thì chữ Đánh số xuống dòng cùng hai nút, không nằm lại một mình', async () => {
+      const { edit, $ } = await setup();
+      await edit();
+      expect(text($('.et-dir')!.parentElement)).toBe('Đánh sốTrái → phảiPhải → trái');
+    });
+
     it('tên trống, trùng phòng khác trong cụm thì báo ở ô tên và khóa lưu', async () => {
       const { edit, typeName, nameError, saveButton, save, one, $ } = await setup();
       await edit();
