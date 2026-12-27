@@ -15,9 +15,9 @@ const PHONE = 'Số điện thoại gồm 10 số, bắt đầu bằng 0';
 
 const TICKET_BADGE: Record<string, string> = { VALID: 'not_checked', USED: 'checked_in', VOID: 'cancelled' };
 
-/** Mã đơn gõ thường hay có dấu cách đều tra được. */
+/** Mã đơn gõ thường hay có dấu cách đều tra được; mã in trên từng vé (<mã đơn>-<số>) thì lấy phần mã đơn. */
 export function normalizeCode(s: string): string {
-  return s.replace(/\s+/g, '').toUpperCase();
+  return s.replace(/\s+/g, '').toUpperCase().replace(/^([A-Z0-9]{8})[-–—]?\d{1,3}$/, '$1');
 }
 
 export function validateLookup(f: LookupForm): LookupErrors {

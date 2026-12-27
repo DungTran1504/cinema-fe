@@ -24,6 +24,8 @@ export function ticketCards(o: OrderView, cinema: string, split: boolean): Ticke
     ...base,
     seats: [t.seatLabel],
     total: o.seats.find((x) => x.label === t.seatLabel)?.price ?? 0,
+    // Mã đơn soát cả đơn: vé tách phải in mã của riêng nó.
+    code: t.code ?? o.code,
     qrValue: t.qr ?? undefined,
     page: i + 1,
     pages: n,

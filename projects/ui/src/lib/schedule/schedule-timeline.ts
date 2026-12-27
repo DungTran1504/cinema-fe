@@ -45,6 +45,8 @@ export function timelineAxis(shows: TimelineShow[], cleanup = 15): { startHour: 
   imports: [IconDirective],
   styles: `
     :host { display: contents; }
+    /* Khung rộng hơn 24 giờ thì lưới giãn cho kín, không hở nền bên phải. */
+    .cb-tl__grid { min-width: 100%; grid-template-columns: var(--rooms) minmax(calc(var(--hours) * var(--hour)), 1fr); }
     /* Suất đang focus không nằm dưới cột phòng dính trái. */
     .cb-tl__scroll { scroll-padding: 0 6px 0 calc(var(--rooms) + 6px); }
     /* Viền chọn và viền focus giống hệt nhau: thêm một lớp để thấy suất vừa được chọn bằng bàn phím. */

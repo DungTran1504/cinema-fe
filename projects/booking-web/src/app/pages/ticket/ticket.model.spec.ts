@@ -18,6 +18,13 @@ describe('ticketCards', () => {
     expect(cards[0]).toMatchObject({ seats: ['F7'], qrValue: 'T.7', page: 1, pages: 2 });
   });
 
+  it('tách thì in mã của từng vé: gõ tay mã đơn là soát luôn vé của người đi cùng', () => {
+    const [a, b] = paidOrder().tickets;
+    const o = paidOrder({ tickets: [{ ...a, code: '5PUQTS2K-1' }, { ...b, code: '5PUQTS2K-2' }], code: '5PUQTS2K' });
+    expect(ticketCards(o, 'Rạp Mây Xanh', true).map((c) => c.code)).toEqual(['5PUQTS2K-1', '5PUQTS2K-2']);
+    expect(ticketCards(o, 'Rạp Mây Xanh', false).map((c) => c.code)).toEqual(['5PUQTS2K']);
+  });
+
   it('một vé thì không tách', () => {
     const o = paidOrder({ seats: [paidOrder().seats[0]], tickets: [paidOrder().tickets[0]], amount: 95000 });
     const cards = ticketCards(o, 'Rạp Mây Xanh', true);

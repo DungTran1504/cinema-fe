@@ -11,7 +11,7 @@ export function ticketImageLines(d: TicketCardData): string[] {
     d.date + ' · ' + d.time,
     d.room,
     'Tổng tiền ' + formatVND(d.total),
-    'Mã đơn ' + d.code,
+    ((d.pages ?? 0) > 1 ? 'Mã vé ' : 'Mã đơn ') + d.code,
   ].filter((l): l is string => !!l);
 }
 

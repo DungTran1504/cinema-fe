@@ -6,6 +6,11 @@ describe('lookup.model', () => {
     expect(normalizeCode(' mx 7k3q9p ')).toBe('MX7K3Q9P');
   });
 
+  it('normalizeCode nhận cả mã in trên từng vé', () => {
+    expect(normalizeCode('5puqts2k-2')).toBe('5PUQTS2K');
+    expect(normalizeCode('5PUQTS2K - 12')).toBe('5PUQTS2K');
+  });
+
   it('validateLookup: trống thì 2 lỗi đúng chữ', () => {
     expect(validateLookup({ code: '', phone: '' })).toEqual({ code: 'Bạn nhập mã đơn nhé', phone: 'Số điện thoại gồm 10 số, bắt đầu bằng 0' });
     expect(validateLookup({ code: '  ', phone: '0912345678' })).toEqual({ code: 'Bạn nhập mã đơn nhé' });
