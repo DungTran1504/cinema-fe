@@ -44,6 +44,8 @@ class Ingress(BaseHTTPRequestHandler):
         headers = {'Cache_Control': 'max-age=14400' if bad == 'cloudflare-nho-index' else 'no-cache'}
         if bad != 'thieu-csp':
             headers['Content_Security_Policy'] = CSP
+        if bad != 'thieu-cookie':
+            headers['Set_Cookie'] = 'cb-web=abc; Path=/; HttpOnly; SameSite=Lax'
         self.reply(200, page(app), 'text/html', **headers)
 
     def not_found(self):
@@ -56,7 +58,7 @@ class Ingress(BaseHTTPRequestHandler):
         sub = host.split('.')[0]
         app = sub if sub in ('admin', 'platform') else 'web'
         js = b'export const a = 1;' * 50
-        if access and (sub == 'platform' and bad != 'nen-tang-mo' or sub == 'pay' and path.startswith('/admin') and bad != 'nut-van-mo'):
+        if access == '1' and (sub == 'platform' and bad != 'nen-tang-mo' or sub == 'pay' and path.startswith('/admin') and bad != 'nut-van-mo'):
             return self.reply(302, Location='https://la.example.com/' if bad == 'chuyen-huong-la' else ACCESS)
         if sub == 'pay' and path == '/assets/tokens.css':
             return self.not_found() if bad == 'thieu-assets' else self.reply(200, b':root{}', 'text/css')
@@ -137,13 +139,16 @@ only() {
 K=cinema.localhost G=cinema.test
 
 go dung http $K
-check "đúng (k3d) ⇒ không SAI, thoát 0" '[ $rc = 0 ] && [ -z "$sai" ] && [ "$(grep -c "^OK" "$TMP/out")" = 18 ]'
+check "đúng (k3d) ⇒ không SAI, thoát 0" '[ $rc = 0 ] && [ -z "$sai" ] && [ "$(grep -c "^OK" "$TMP/out")" = 19 ]'
 check "k3d: không đòi trang ở miền gốc" '[ $rc = 0 ] && ! grep -q "//$K:$PORT/" "$TMP/curl.log"'
 check "mọi lần gọi curl có hạn chờ" '[ -s "$TMP/curl.log" ] && ! grep -v -- "--connect-timeout [0-9]* --max-time [0-9]*" "$TMP/curl.log" | grep -q .'
-go xong http $G
-check "đúng (tên miền thật) ⇒ không SAI, có kiểm miền gốc" '[ $rc = 0 ] && [ -z "$sai" ] && grep -q "^OK .*//$G:$PORT/ " "$TMP/out"'
+ACCESS=0 go xong http $G
+check "ACCESS=0, đúng (tên miền thật) ⇒ không SAI, có kiểm miền gốc" '[ $rc = 0 ] && [ -z "$sai" ] && grep -q "^OK .*//$G:$PORT/ " "$TMP/out"'
 ACCESS=1 go xong http $G
 check "ACCESS=1, trang nền tảng và nút vặn về Access ⇒ không SAI" '[ $rc = 0 ] && [ -z "$sai" ] && [ "$(grep -c "^OK.*Cloudflare Access" "$TMP/out")" = 2 ]'
+
+go xong http $G
+check "tên miền thật mà quên ACCESS ⇒ vẫn đòi Access, trang nền tảng và nút vặn đang mở là SAI" 'only "platform.$G:$PORT/ " "pay.$G:$PORT/admin/chaos" && [ "$(grep -c "KHÔNG qua Access" <<< "$sai")" = 2 ]'
 
 T="may-xanh.$K:$PORT" A="admin.$K:$PORT" P="platform.$K:$PORT" Y="pay.$K:$PORT"
 go api-html http $K
@@ -152,6 +157,8 @@ go chunk-html http $K
 check "chunk lạ trả index.html 200 ⇒ SAI" 'only "$T/chunk-KHONGCO0.js"'
 go thieu-csp http $K
 check "thiếu CSP ⇒ SAI hai trang khách" 'only "$T/ " "$T/don/x/ve"'
+go thieu-cookie http $K
+check "không có cookie giữ khách ở một pod ⇒ SAI" 'only "$T/ "'
 go cloudflare-nho-index http $K
 check "index.html không no-cache ⇒ SAI hai trang khách" 'only "$T/ " "$T/don/x/ve"'
 go nham-app http $K
@@ -172,7 +179,7 @@ go nut-van-tat http $K
 check "nút vặn không trả 401 ⇒ SAI" 'only "$Y/admin/chaos"'
 go lo-noi-bo http $K
 check "/internal, /actuator không 404 ⇒ SAI" 'only "$Y/internal/x" "$Y/actuator/health"'
-go thieu-mien-goc http $G
+ACCESS=0 go thieu-mien-goc http $G
 check "miền gốc không ra trang khách ⇒ SAI" 'only "//$G:$PORT/ "'
 ACCESS=1 go nen-tang-mo http $G
 check "ACCESS=1 mà trang nền tảng trả 200 ⇒ SAI, nói rõ đang mở" 'only "platform.$G:$PORT/ " && grep -q "KHÔNG qua Access" <<< "$sai"'

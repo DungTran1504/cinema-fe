@@ -1,10 +1,11 @@
 #!/usr/bin/env bash
 # smoke-web.sh <http|https> <miền[:cổng]> <rạp> — kiểm đường vào của ba app qua ingress. In OK/SAI; có SAI thì exit 1.
-# ACCESS=1 khi trang nền tảng và trang nút vặn sự cố nằm sau Cloudflare Access. Nút vặn (chaos-enabled) phải đang bật.
+# Tên miền thật thì trang nền tảng và trang nút vặn sự cố phải nằm sau Cloudflare Access (bỏ kiểm: ACCESS=0). Nút vặn (chaos-enabled) phải đang bật.
 set -u
 proto=${1:-} X=${2:-} slug=${3:-}
 case $proto in http|https) ;; *) X= ;; esac
 [ -n "$X" ] && [ -n "$slug" ] || { echo "dùng: smoke-web.sh <http|https> <miền[:cổng]> <rạp>" >&2; exit 2; }
+case ${X%%:*} in *.localhost) ACCESS=${ACCESS:-0} ;; *) ACCESS=${ACCESS:-1} ;; esac
 TMP=$(mktemp -d); trap 'rm -rf "$TMP"' EXIT
 fail=0
 
@@ -28,9 +29,9 @@ received() {
   [ -n "$(hdr content-security-policy)" ] || printf ', không có CSP'
 }
 check() { if eval "$2"; then echo "OK   $url ⇒ $1"; else echo "SAI  $url ⇒ cần $1; nhận $(received)${note:-}"; fail=1; fi; }
-# behind <mô tả khi không có Access> <điều kiện>: ACCESS=1 thì phải bị Access chặn trước khi tới cụm.
+# behind <mô tả khi không có Access> <điều kiện>: có Access thì phải bị chặn trước khi tới cụm.
 behind() {
-  if [ "${ACCESS:-}" != 1 ]; then check "$1" "$2"; return; fi
+  if [ "$ACCESS" != 1 ]; then check "$1" "$2"; return; fi
   local note=
   case $code in 200|401) note=' — KHÔNG qua Access, đang mở ra internet: DỪNG LẠI' ;; esac
   check "302 về Cloudflare Access" on_access
@@ -44,6 +45,8 @@ for path in / /don/x/ve; do
   check "200, trang khách, no-cache, có CSP" '[ "$code" = 200 ] && title "Đặt vé xem phim" && hdr cache-control | grep -q no-cache && [ -n "$(hdr content-security-policy)" ]'
   [ -n "$js" ] || js=$(grep -oE '(src|href)="[^"]+\.js"' "$TMP/body" | sed -n '1{s/^[^"]*"//;s/"$//;p;}')
 done
+get "$web/"
+check "cookie giữ khách ở một pod" 'hdr set-cookie | grep -q "^cb-web="'
 get "$admin/"
 check "200, trang quản trị rạp" '[ "$code" = 200 ] && title "Quản trị rạp"'
 get "$platform/"
@@ -63,7 +66,7 @@ get "$web/api/v1/core/public/tenant" -H "X-Tenant: $slug"
 check "200, JSON" '[ "$code" = 200 ] && json'
 get "$admin/api/v1/core/admin/cinemas"
 check "401, không phải HTML" '[ "$code" = 401 ] && ! html'
-if [ "${ACCESS:-}" != 1 ]; then
+if [ "$ACCESS" != 1 ]; then
   get "$platform/api/v1/core/platform/tenants"
   check "401, không phải HTML" '[ "$code" = 401 ] && ! html'
 fi

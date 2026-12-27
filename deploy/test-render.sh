@@ -43,6 +43,7 @@ for app in $APPS; do
   # Luật ngắn nhất của API cũng dài hơn 30 ký tự; bằng hay vượt là trang giành mất /api, /ws.
   check "$app: độ ưu tiên nhỏ hơn 30, luôn thua route API" '[ "$(prio)" -gt 0 ] 2>/dev/null && [ "$(prio)" -lt 30 ]'
   check "$app: ingress trỏ Service $app, cổng http ⇒ 8080" 'grep -A3 "service:" <<< "$ING" | grep -q "name: $app$" && grep -q "^  name: $app$" <<< "$SVC" && [ "$(list port <<< "$SVC")" = 8080 ] && [ "$(list containerPort <<< "$DEP")" = 8080 ]'
+  check "$app: giữ khách ở một pod bằng cookie (index.html bản này không xin file của bản kia lúc thay bản)" 'grep -q "^    traefik.ingress.kubernetes.io/service.sticky.cookie: \"true\"$" <<< "$SVC" && grep -q "service.sticky.cookie.name: cb-web$" <<< "$SVC" && grep -q "service.sticky.cookie.httponly: \"true\"$" <<< "$SVC" && grep -q "service.sticky.cookie.samesite: lax$" <<< "$SVC"'
   check "$app: Service, Deployment, NetworkPolicy, PDB cùng chọn một nhãn" '[ "$(for m in "$SVC" "$DEP" "$NP" "$PDB"; do grep -c "app.kubernetes.io/name: $app$" <<< "$m"; done | tr "\n" " ")" = "2 4 2 2 " ]'
   check "$app: thay bản không giảm bản nào, bản mới lên cùng lúc" 'grep -q "maxUnavailable: 0$" <<< "$DEP" && grep -q "maxSurge: 100%$" <<< "$DEP"'
   check "$app: chờ 5 giây trước khi tắt" 'grep -A2 "preStop:" <<< "$DEP" | grep -q "seconds: 5$"'

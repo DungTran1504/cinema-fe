@@ -34,6 +34,12 @@ ctx "" gcp
 check "env gcp mà không có KUBE_CONTEXT ⇒ dừng" '[ $rc != 0 ] && [ ! -f "$ARGS_FILE" ] && grep -q "cần KUBE_CONTEXT" "$TMP/out"'
 ctx cinema-gcp gcp
 check "env gcp ⇒ đúng context, values gcp" '[ $rc = 0 ] && grep -q -- "--kube-context cinema-gcp .*/values/gcp/booking-web.yaml " "$ARGS_FILE"'
+ctx default gcp
+check "env gcp nhận context default (runner trên node-1)" '[ $rc = 0 ] && grep -q -- "--kube-context default " "$ARGS_FILE"'
+for c in cluster-a k3d-cinema; do
+  ctx $c gcp
+  check "env gcp mà KUBE_CONTEXT=$c ⇒ dừng, không deploy nhầm cụm" '[ $rc = 2 ] && [ ! -f "$ARGS_FILE" ] && grep -q "KUBE_CONTEXT=$c" "$TMP/out"'
+done
 # SKIP_IF_OLDER=1 (deploy "bản mới nhất"): không ghi đè bản mới hơn đang chạy. Không bật: chỉ định tag cũ = quay về chủ động.
 G="$TMP/repo"; mkdir -p "$G/deploy"; cp "$D/deploy.sh" "$G/deploy/" 2>/dev/null
 git -C "$G" init -q && git -C "$G" -c user.email=t@t -c user.name=t commit -q --allow-empty -m c1

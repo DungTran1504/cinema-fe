@@ -4,6 +4,12 @@ metadata:
   name: {{ include "cinema-web.name" . }}
   labels:
     {{- include "cinema-web.labels" . | nindent 4 }}
+  annotations:
+    # Lúc thay bản có hai bản cùng phục vụ: giữ khách ở một pod, nếu không index.html bản này xin file của bản kia và trang trắng.
+    traefik.ingress.kubernetes.io/service.sticky.cookie: "true"
+    traefik.ingress.kubernetes.io/service.sticky.cookie.name: cb-web
+    traefik.ingress.kubernetes.io/service.sticky.cookie.httponly: "true"
+    traefik.ingress.kubernetes.io/service.sticky.cookie.samesite: lax
 spec:
   selector:
     {{- include "cinema-web.selector" . | nindent 4 }}
