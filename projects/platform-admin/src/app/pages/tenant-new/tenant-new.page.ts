@@ -111,8 +111,8 @@ export class TenantNewPage {
   private readonly sent = signal<readonly Send[]>([]);
   /** Đang báo "Chưa rõ đã tạo chưa". */
   private unclear = false;
-  /** Mật khẩu tạm chỉ nằm ở đây; đóng hộp, rời trang hoặc người khác đăng nhập là bỏ. */
-  protected readonly issued = linkedSignal<string | undefined, { tenant: Named; owner: IssuedStaff } | undefined>({ source: () => this.session.user()?.id, computation: () => undefined });
+  /** Mật khẩu tạm chỉ nằm ở đây; đóng hộp, rời trang hoặc người khác đăng nhập là bỏ. Phải qua computed: phiên tự làm mới thì user là object mới. */
+  protected readonly issued = linkedSignal<string | undefined, { tenant: Named; owner: IssuedStaff } | undefined>({ source: computed(() => this.session.user()?.id), computation: () => undefined });
 
   private readonly filled = computed(() => KEYS.some((k) => this.draft()[k]) || !!this.logo() || this.color() !== COLORS[0].hex);
   private readonly dirty = computed(() => this.sending() || this.filled());

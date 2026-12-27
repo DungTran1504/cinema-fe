@@ -84,6 +84,7 @@ Thư viện dùng **dạng mã nguồn** qua `paths` trong `tsconfig.json`, khô
 `@cinema/staff`:
 - App khai phần riêng qua `STAFF_APP` (khóa storage, tài khoản nào bị từ chối, nơi vào sau đăng nhập, chữ ở màn Đăng nhập): `cinema-admin` ở `core/cinema-app.ts`, `platform-admin` ở `core/platform-app.ts`. Lib không import ngược từ app.
 - Route dùng `loadLoginPage`, `loadPasswordPage`. Không viết `import('@cinema/staff')`: cả thư viện sẽ vào gói đầu (thêm khoảng 37 kB).
+- `session.user()` là object mới sau mỗi lần phiên tự làm mới (15 phút), dù vẫn là một người. `linkedSignal`, `effect` theo người đăng nhập phải đọc `id` qua `computed()`, nếu không hộp đang mở sẽ tự mất.
 - Dữ liệu dựng phiên cho spec ở `@cinema/staff/testing`. Spec không phải khai `STAFF_APP`: `src/test-providers.ts` của project khai sẵn (`providersFile` trong `angular.json`).
 
 ## Quy trình git

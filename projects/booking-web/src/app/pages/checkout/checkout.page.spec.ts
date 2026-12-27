@@ -254,6 +254,20 @@ describe('CheckoutPage', () => {
     expect(loadHold('s1')).toBeNull();
   });
 
+  it('rạp tạm ngưng mà đã có đơn chờ trả thì không nhả ghế', async () => {
+    saveOrder({ orderId: 'o1', holdId: 'h1', holdToken: 't1', showtimeId: 's1', startsAt: '2026-12-12T12:30:00Z' });
+    const { boot, payBtn, ctrl, settle, nav } = setup();
+    await boot(hold({ status: 'CONVERTED' }));
+    ctrl.expectOne((r) => r.url === `${B}/orders/o1`).flush(order());
+    await settle();
+    payBtn().click();
+    ctrl.expectOne((r) => r.method === 'POST').flush({ code: 'ONLINE_SALES_PAUSED', message: 'Rạp đang tạm ngưng bán vé online', details: {} }, { status: 409, statusText: 'Conflict' });
+    await settle();
+    expect(nav).toHaveBeenCalledWith(['/rap-tam-ngung'], { skipLocationChange: true });
+    expect(ctrl.match((r) => r.method === 'DELETE')).toEqual([]);
+    expect(loadHold('s1')?.holdId).toBe('h1');
+  });
+
   it('server báo lỗi không thuộc ô nào ⇒ toast, bấm lại được', async () => {
     const { boot, fill, payBtn, ctrl, settle, toasts, f } = setup();
     await boot();

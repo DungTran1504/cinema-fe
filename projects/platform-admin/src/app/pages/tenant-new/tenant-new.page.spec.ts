@@ -90,6 +90,14 @@ async function setup({ data = overview(), size = { w: 512, h: 512 } }: Options =
   /** Các lời gọi đang chờ. */
   const calls = () => ctrl.match(() => true).filter((r) => !r.cancelled).map((r) => `${r.request.method} ${r.request.url}`);
   /** Tab khác đăng nhập người khác: tab này đổi theo ngay tại trang đang mở. */
+  /** Cứ 15 phút phiên đổi token một lần: user là object mới, vẫn là người đó. */
+  const renewSession = async () => {
+    const renewed = session.refresh();
+    await settle();
+    one('POST', `${AUTH}/refresh`).flush(tokens(6, { ...PLATFORM_USER }));
+    await renewed;
+    await settle();
+  };
   const switchUser = async () => {
     const login = session.login('b@b.c', 'mat-khau', true);
     one('POST', `${AUTH}/login`).flush(tokens(5, { ...PLATFORM_USER, id: 'p2' }));
@@ -145,7 +153,7 @@ async function setup({ data = overview(), size = { w: 512, h: 512 } }: Options =
   /** Mật khẩu còn nằm đâu đó trong trang, địa chỉ, storage hay thông báo không. */
   const leaked = () =>
     [document.documentElement.outerHTML, ...[...document.querySelectorAll('input')].map((i) => i.value), TestBed.inject(Location).path(), JSON.stringify([history.state, { ...localStorage }, { ...sessionStorage }, toasts.toasts()])].some((s) => s.includes(SECRET));
-  return { root, ctrl, router, session, toasts, $, $$, settle, one, answer, post, ask, calls, switchUser, field, box, type, leave, wrong, errors, fill, button, press, alert, dialog, free, pick, go, said, leaked };
+  return { root, ctrl, router, session, toasts, $, $$, settle, one, answer, post, ask, calls, switchUser, renewSession, field, box, type, leave, wrong, errors, fill, button, press, alert, dialog, free, pick, go, said, leaked };
 }
 
 type Page = Awaited<ReturnType<typeof setup>>;
@@ -858,6 +866,13 @@ describe('TenantNewPage', () => {
       expect([t.dialog(), t.leaked(), t.said(), t.router.url]).toEqual(['', false, [], '/rap/moi']);
       await t.go('/rap/t1');
       expect([t.router.url, t.said()]).toEqual(['/rap/t1', []]);
+    });
+
+    it('phiên tự làm mới mà vẫn là mình: hộp mật khẩu còn nguyên', async () => {
+      const t = await sent();
+      await t.post((r) => r.flush(created()));
+      await t.renewSession();
+      expect([t.dialog(), t.leaked()]).toEqual(['Mật khẩu tạm của Trần Sen', true]);
     });
 
     it.each<[string, (r: TestRequest) => void]>([

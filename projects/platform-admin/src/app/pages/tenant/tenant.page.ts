@@ -59,8 +59,8 @@ export class TenantPage {
   /** ?cap-lai=1: rạp vừa tạo mà chưa ai thấy mật khẩu tạm của chủ rạp. */
   protected readonly ask = toSignal(inject(ActivatedRoute).queryParamMap.pipe(map((q) => q.has('cap-lai'))), { requireSync: true });
 
-  /** Đang hỏi khóa, đang mở khóa. Sang rạp khác hoặc người khác đăng nhập thì bỏ. */
-  protected readonly job = linkedSignal<string, 'lock' | 'unlock' | undefined>({ source: () => `${this.id()} ${this.session.user()?.id}`, computation: () => undefined });
+  /** Đang hỏi khóa, đang mở khóa. Sang rạp khác hoặc người khác đăng nhập thì bỏ; phiên tự làm mới thì không, nên phải qua computed. */
+  protected readonly job = linkedSignal<string, 'lock' | 'unlock' | undefined>({ source: computed(() => `${this.id()} ${this.session.user()?.id}`), computation: () => undefined });
 
   constructor() {
     inject(DestroyRef).onDestroy(() => (this.gone = true));
