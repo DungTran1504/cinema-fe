@@ -118,7 +118,7 @@ describe('schedule.model', () => {
   });
 
   it('openReason', () => {
-    const codes = ['PRICE_MISSING', 'SYNC_FAILED', 'SHOWTIME_NOT_DRAFT', 'NOT_FOUND', 'FORBIDDEN', 'HAS_TICKETS', 'LẠ'];
+    const codes = ['PRICE_MISSING', 'SYNC_FAILED', 'SHOWTIME_NOT_DRAFT', 'NOT_FOUND', 'FORBIDDEN', 'HAS_TICKETS', 'TENANT_LOCKED', 'LẠ'];
     expect(codes.map(openReason)).toEqual([
       'chưa đặt giá ghế',
       'hệ thống đặt vé chưa nhận, thử lại sau',
@@ -126,6 +126,7 @@ describe('schedule.model', () => {
       'suất không còn',
       'không có quyền ở cụm này',
       'đã có khách giữ hoặc mua ghế',
+      'rạp đang bị khóa, bạn liên hệ chủ nền tảng nhé',
       'lỗi LẠ',
     ]);
   });

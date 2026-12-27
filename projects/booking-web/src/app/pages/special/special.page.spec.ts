@@ -32,10 +32,19 @@ describe('SpecialPage', () => {
     expect(el.querySelector('a[aria-label="Về trang chủ rạp"]')).toBeNull();
   });
 
-  it('rạp bị khóa', () => {
-    const el = render('paused', provideFakeTenant({}, 'locked'));
+  it('rạp bị khóa: như tắt bán online, có logo và lối tra cứu', () => {
+    const el = render('paused', provideFakeTenant({ onlineSalesEnabled: false, locked: true }));
+    expect(el.querySelector('.fl-head .cb-logo')).not.toBeNull();
+    expect(el.textContent).toContain('Rạp Mây Xanh đang tạm dừng bán vé trên trang này.');
+    expect(el.textContent).not.toContain('tại quầy');
+    expect(el.querySelector('a[href="/tra-cuu"]')).not.toBeNull();
+  });
+
+  it('chưa tải được rạp (backend cũ trả 403): chữ chung, khung nền tảng, vẫn có lối tra cứu', () => {
+    const el = render('paused', provideFakeTenant(null, 'error'));
     expect(el.textContent).toContain('Rạp đang tạm dừng bán vé trên trang này.');
-    expect(el.textContent).not.toContain('Tra cứu vé đã mua');
+    expect(el.textContent).not.toContain('tại quầy');
     expect(el.querySelector('.fl-head')!.textContent).toContain('«Tên nền tảng»');
+    expect(el.querySelector('a[href="/tra-cuu"]')).not.toBeNull();
   });
 });

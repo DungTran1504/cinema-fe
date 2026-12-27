@@ -172,8 +172,8 @@
   - Kiểm bằng Playwright (390 + 1440, Mây Xanh, đơn thật đã trả): khớp `09-tra-cuu-ve.phone/.desktop` (chỉ khác dữ liệu); mã gõ thường có dấu cách + SĐT có dấu cách/`+84`/dấu chấm đều tra được; Enter trong ô SĐT gửi form; Back từ vé về kết quả; context mới mở `?ma=` ⇒ tra rồi `Mở vé` được. Quá giới hạn thật (11 lần/phút) ⇒ `Bạn tra cứu quá nhiều lần`; 404 và mất mạng bằng route giả. Tương phản mọi chữ phụ ≥ 4,5, không tràn ngang ở 390.
 - [x] 10 · Trạng thái đặc biệt (ngừng bán, hết vé, tạm ngưng online, không tìm thấy rạp, lỗi mạng)
   - [x] Phần rạp: không tìm thấy rạp, tạm ngưng bán online (`SpecialPage`, 390 và 1440 khớp ảnh thiết kế).
-    - Tắt bán online ⇒ màn 1–4 (route `data.sales`) hiện trang tạm ngưng, giữ nguyên địa chỉ; `tra-cuu`, `don/:id/*` không bị chặn. Giữ ghế / tạo đơn bị `ONLINE_SALES_PAUSED` ⇒ đặt cờ tắt + chuyển trang.
-    - Trang tạm ngưng bỏ nút về (trang chủ cũng đang tạm ngưng); rạp bị nền tảng khóa dùng chung khung nhưng không có tra cứu (mọi API công khai 403).
+    - Tắt bán online ⇒ màn 1–4 (route `data.sales`) hiện trang tạm ngưng, giữ nguyên địa chỉ; `tra-cuu`, `don/:id/*` không bị chặn. Giữ ghế / tạo đơn bị `ONLINE_SALES_PAUSED` ⇒ ngưng ngay + chuyển trang, rồi hỏi lại rạp vì sao; chưa biết chắc rạp không bị khóa thì không mời ra quầy. Đang tạm ngưng mà vào lại màn mua vé thì hỏi lại, rạp mở lại là vào được, không phải tải lại trang.
+    - Trang tạm ngưng bỏ nút về (trang chủ cũng đang tạm ngưng); rạp bị nền tảng khóa dùng chung trang này, bỏ câu mời ra quầy vì quầy cũng ngừng bán.
   - [x] Ngừng bán, hết vé, lỗi mạng (màn chọn ghế, thanh toán, vé; 390 khớp ảnh thiết kế).
     - Hết vé: tính một lần khi sơ đồ REST về (không nhảy qua lại theo realtime), chỉ khi trình duyệt không giữ ghế nào ở suất; kèm nhóm `Còn vé hôm nay` (suất khác còn ghế, chưa ngừng bán). Ngừng bán ưu tiên hơn hết vé.
     - Ngừng bán, hết vé giữ đầu trang phim + hàng chip (khác ảnh: ảnh không có đầu trang phim).
@@ -490,10 +490,49 @@
     - Đơn quầy hiện `Đã hoàn tiền` ngay khi hủy dù tiền có thể chưa tới tay khách.
     - Hai người cùng sửa một loại giá, hoặc cùng lưu Cài đặt đúng một lúc, thì người lưu sau thắng.
     - Đăng nhập người khác ở tab khác cùng trình duyệt: tab cũ mang phiên của người mới, menu có thể trống tới khi tải lại.
-- [ ] Trạng thái chung: đang tải, trống, lỗi, mất mạng, không có quyền, hết phiên, kết nối lại
+- [x] Trạng thái chung: đang tải, trống, lỗi, mất mạng, không có quyền, hết phiên, kết nối lại
+  - Soát lại 27/12: lỗi, mất mạng ở các màn chính, hết phiên và không có quyền ở khung chung bằng ảnh (trong 113 cặp so với bản trước bước 7, chữ giống hệt); đang tải, trống bằng cách đọc template từng màn. Nhân viên không có màn trống vì luôn có chủ rạp.
 
 ## Bước 7 — platform-admin và nút vặn sự cố
-- [ ] Danh sách rạp
-- [ ] Tạo rạp mới (kiểm tên miền con)
-- [ ] Chi tiết rạp (merchant, khóa/mở)
-- [ ] Nút vặn sự cố (payment-mock)
+- [x] Đăng nhập, khung và nhãn tình trạng (`platform-admin`, cổng 4202)
+  - Thiết kế không có màn Đăng nhập cho nền tảng: dùng chung màn của `@cinema/staff`, bỏ khung vai trò. Tài khoản của một rạp bị từ chối và phiên vừa tạo bị thu hồi.
+  - Nhãn tình trạng hiện sự cố nặng nhất, hỏi lại mỗi 60 giây. Chưa có số, lần hỏi gần nhất lỗi, vừa mở lại tab đã ẩn lâu, hoặc đặt vé chưa đo xong đơn kẹt thì không có nhãn, không nói `Hệ thống bình thường`. **Không kiểm realtime**: `realtime-gateway` chết thì nhãn vẫn bình thường, xem ở Grafana.
+  - `Nút vặn sự cố` chỉ có khi cổng thanh toán đang cho bật; `Theo dõi` và `Grafana` chỉ có trên cụm (`platform.<miền>`). Cả hai mở thẻ mới.
+  - Khác ảnh: tài khoản có mũi tên mở menu Đổi mật khẩu, Đăng xuất như khung của `cinema-admin`.
+- [x] Danh sách rạp (`/rap`)
+  - Một lượt hỏi `overview` 60 giây dùng chung với khung. Gạch `—` là dịch vụ đặt vé không trả lời, `0` là chưa bán vé nào; tỉ lệ thanh toán lỗi cũng do dịch vụ đặt vé đếm.
+  - Tên tháng ở thẻ số theo `asOf` giờ Việt Nam, nên số cũ lúc mất mạng qua đêm cuối tháng vẫn mang đúng tên tháng.
+  - Khác ảnh: chữ viết tắt trên nền xanh dương, cam đỏ, xanh ngọc là chữ tối vì tương phản hơn chữ trắng; ở máy mình thẻ cuối ghi `Grafana chỉ có trên cụm`; dưới 1200px thẻ số xếp hai cột, bảng cuộn trong khung.
+  - Tháng trước chưa có vé tới cùng thời điểm thì ghi `Cùng kỳ tháng 11 chưa có vé`. Tăng từ 11 lần trở lên ghi `gấp 11 lần`.
+  - Backend thật: bốn cột và ba thẻ khớp DB; bán 2 vé ở một rạp thì cột vé và thẻ tổng tự tăng trong 60 giây; dừng dịch vụ đặt vé thì số vé thành `—`, danh sách vẫn đủ rạp.
+- [x] Tạo rạp mới (`/rap/moi`)
+  - Mất phản hồi lúc tạo: hỏi lại `overview`, nhận rạp của mình theo tên miền con, giờ tạo (giờ server) và email chủ rạp, rồi sang `/rap/:id?cap-lai=1` để cấp lại mật khẩu tạm. Hỏi không được thì ghi `Chưa rõ đã tạo chưa`; bấm lại thì tìm trước rồi mới gửi. Đã sửa form trước khi bấm lại thì thông báo nói rạp đang mang tên chủ rạp, email đăng nhập nào.
+  - Rời trang lúc đang gửi thì kết quả hiện ở thông báo giữ tới khi đóng, không có mật khẩu. Đăng xuất hoặc người khác đăng nhập thì không báo.
+  - `Còn trống` chỉ hiện khi danh sách vừa hỏi xong; danh sách cũ hoặc chưa tải được thì ghi `Trang bán vé sẽ ở …`, server kiểm lần cuối.
+  - Khác ảnh: có `Tên chủ rạp` nên `Tên rạp` chiếm cả hàng; không nhận SVG; nút `Tạo rạp` không khóa khi tên miền con sai, bấm thì focus về ô sai; lỗi hiện khi rời ô chứ không theo từng chữ (chữ có dấu, ký tự lạ thì báo ngay).
+  - Backend thật: chủ rạp mới đăng nhập được và bị bắt đổi mật khẩu; cắt phản hồi, trùng tên, trùng email, dừng từng dịch vụ đều báo đúng và không để lại rạp dở dang.
+- [x] Chi tiết rạp (`/rap/:id`)
+  - Đã có: thông tin, chủ rạp kèm cấp lại mật khẩu tạm, merchant kèm tạo lại khóa. Tự hỏi lại mỗi 60 giây, không đụng tới hộp đang mở, khóa đang hiện, focus.
+  - Khóa bí mật chỉ có trong lời trả lời lúc tạo lại, chỉ nằm ở `app-merchant-card`: tự che sau 30 giây, con mắt mở lại được; sang rạp khác, rời trang, đăng xuất, tải lại trang là mất. Cần xem thì tạo lại.
+  - Tạo lại khóa bị `SYNC_FAILED` hoặc mất phản hồi thì có dải báo kèm `Đồng bộ lại`. Rời trang thì lời nhắc đi theo ở thông báo và đồng bộ được ngay tại đó; tải lại trang hoặc đăng xuất thì hỏi trước, vì lời nhắc sẽ mất. Đã mất lời nhắc thì `Tạo lại khóa` cũng đẩy khóa mới sang đủ ba nơi.
+  - `?cap-lai=1` mở sẵn hộp mời cấp lại cho chủ rạp duy nhất chưa đăng nhập lần nào. Không có ai như vậy, hoặc có từ hai người, thì không mời mà nói vì sao.
+  - Khác ảnh: không có `Địa chỉ nhận webhook`; ô khóa không có con mắt, nút sao chép khi chưa tạo lại; có nút `Cấp lại mật khẩu tạm` ở dòng Chủ rạp; chữ viết tắt trên nền cam đỏ là chữ tối như Danh sách rạp; không hiện logo rạp (ảnh cũng không có).
+  - Backend thật: số khớp DB; tạo lại khóa lúc webhook còn chờ gửi thì đơn vẫn ra vé; dừng từng dịch vụ hoặc cắt phản hồi thì cả ba nơi vẫn cùng một khóa sau khi `Đồng bộ lại`.
+- [x] Khóa rạp (hộp ở Chi tiết rạp, dải ở `cinema-admin`, trang khách)
+  - Khóa thì trang bán vé và quầy ngừng bán ngay, trang quản trị chỉ còn xem. Vẫn dùng được: đơn đang chờ trả (cả khi Back khỏi cổng rồi trả lại), giỏ thu ngân giữ từ trước, soát vé, hoàn tiền, tra cứu vé.
+  - Mở khóa thì công tắc bán online của chủ rạp giữ nguyên như trước lúc khóa. Dải ở `cinema-admin` tự hiện, tự mất trong 60 giây.
+  - Trang khách khi rạp bị khóa không mời ra quầy như khi rạp tự tạm ngưng, vì quầy cũng ngừng bán.
+  - Khách đang chọn ghế, hoặc đang ở màn thanh toán mà chưa có đơn, thì ghế được nhả ngay.
+- [x] Nút vặn sự cố (`payment-mock`, code ở cinema-be)
+  - Mở từ menu của `platform-admin`, có mật khẩu riêng. Tắt bằng `PAYMOCK_CHAOS_ENABLED=false`: trang là 404 và menu mất mục trong 60 giây.
+- [x] Bước 7: kiểm tổng (27/12)
+  - Bốn câu đã chốt theo đề xuất (chi tiết trong kế hoạch bước 7 ở cinema-be). Chưa có tên nền tảng nên còn `«Tên nền tảng»`, đổi ở hằng số `PLATFORM_NAME`.
+  - Vòng demo trên backend thật, chỉ qua giao diện: tạo rạp ⇒ chủ rạp đổi mật khẩu tạm ⇒ thêm cụm, phòng, giá, phim, suất, mở bán ⇒ khách mua online ⇒ Danh sách rạp tăng số vé ⇒ bật gửi trùng ×3 và trễ 4.000 ms, khách khác mua ⇒ đúng một vé, ba lần gửi ⇒ `Tắt hết` ⇒ khóa rạp ⇒ soát vé đã bán ⇒ mở khóa.
+  - Ca biên trên backend thật: dừng từng dịch vụ lúc tạo, khóa, mở rạp và tạo lại khóa; cắt phản hồi ở từng bước rồi đối chiếu DB; hai tab cùng tạo một tên, cùng khóa một rạp; vào nhầm loại tài khoản; hết phiên ở Chi tiết rạp; mất mạng ở ba màn; máy ở Los Angeles; chỉ dùng bàn phím.
+  - Chưa kiểm: Safari, Firefox, trình đọc màn hình, điện thoại thật, trên cụm.
+  - Minor để sau (đủ danh sách trong mô tả PR bước 7):
+    - Trang nền tảng cho máy tính: dưới 900px phần bên phải bị cắt, gồm cả nút tài khoản.
+    - Không có chỗ sửa email chủ rạp; lỡ tạo với email sai thì phải tạo rạp khác.
+    - Trang mở lên đã lỗi, bấm `Thử lại` bằng bàn phím xong thì focus về đầu trang.
+    - Ở quầy, thông báo từ chối che một phần dải `Rạp đang bị khóa` tới khi tự ẩn; bấm nhanh nhiều ghế thì mỗi ghế một thông báo.
+    - Lịch chiếu có thể còn ghi rạp đang khóa tới 60 giây sau khi mở khóa.

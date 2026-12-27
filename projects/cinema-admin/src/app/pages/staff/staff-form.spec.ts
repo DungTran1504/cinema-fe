@@ -3,7 +3,7 @@ import { HttpTestingController, provideHttpClientTesting, TestRequest } from '@a
 import { Component, signal } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 import { AdminCinemaView, IssuedStaff, StaffMember } from '@cinema/api-client';
-import { CINEMAS_URL } from '../../core/session.fixture';
+import { CINEMAS_URL } from '../../core/rap.fixture';
 import { Q1, TD } from '../rooms/rooms.fixture';
 import { StaffFormComponent } from './staff-form';
 import { ANH, DUYEN, issued, member, OWNER, STAFF_URL, VIET } from './staff.fixture';

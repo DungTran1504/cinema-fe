@@ -1,0 +1,9 @@
+/* Đợt 5 — platform-admin: dùng chung bố cục admin.css, đổi màu chủ đạo sang tím của nền tảng
+   (suy ra bằng deriveBrand('#6550d8')) để không nhầm với trang quản trị của một rạp. */
+.pf { --brand: #6550d8; --brand-hover: #5840c7; --on-brand: #ffffff; --brand-soft: #eeeeff; --brand-ink: #6550d8; --focus-ring: 0 0 0 2px #f4f5f8, 0 0 0 4px #6550d8; }
+/* Hình ghế ở màn Đăng nhập tự đặt nền tối nên nhận lại màu mặc định. */
+.pf .lg-art { --brand: #6550d8; }
+.pf-logo { display: grid; place-items: center; width: 36px; height: 36px; flex: none; border-radius: 10px; background: var(--ink); color: var(--surface-raised); font-weight: 800; font-size: 14px; }
+.pf-tenant { display: grid; place-items: center; width: 32px; height: 32px; flex: none; border-radius: 8px; color: #fff; font-weight: 800; font-size: 12px; }
+.pf-secret { display: flex; align-items: center; gap: 8px; min-height: 44px; padding: 0 6px 0 14px; border: 1px solid var(--line-strong); border-radius: var(--radius-md); background: var(--surface-sunken); font-family: var(--font-mono); font-size: 14px; }
+.pf-secret span { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }

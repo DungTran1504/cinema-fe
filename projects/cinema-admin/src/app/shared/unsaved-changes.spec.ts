@@ -4,12 +4,11 @@ import { HttpTestingController, provideHttpClientTesting } from '@angular/common
 import { Component, DestroyRef, inject, signal } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 import { Router } from '@angular/router';
+import { SessionStore, UnsavedChanges, unsavedGuard } from '@cinema/staff';
+import { AUTH, REFUSED, settle, tokens } from '@cinema/staff/testing';
 import { App } from '../app';
 import { appConfig } from '../app.config';
-import { AUTH, REFUSED, settle, tokens } from '../core/session.fixture';
-import { SessionStore } from '../core/session.store';
 import { AdminShell } from '../shell/admin-shell';
-import { UnsavedChanges, unsavedGuard } from './unsaved-changes';
 
 @Component({ template: '<h1>Tổng quan</h1>' })
 class HomePage {}

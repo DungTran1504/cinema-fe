@@ -1,6 +1,7 @@
+import { PRESETS } from '@cinema/staff';
 import { contrast, deriveBrand } from '@cinema/ui';
 import { rapSettings } from './settings.fixture';
-import { applied, brandReport, holdOptions, parseHex, parseSeats, PRESETS, rebaseDraft, sameColor, sameDraft, shopHost, toDraft, toSettingsInput } from './settings.model';
+import { applied, brandReport, holdOptions, parseHex, parseSeats, rebaseDraft, sameColor, sameDraft, toDraft, toSettingsInput } from './settings.model';
 
 const RULE = 'Mã màu gồm 6 ký tự 0–9, A–F';
 const aa = (ratio: string) => `Chữ trên nút đạt ${ratio} : 1, đủ chuẩn AA.`;
@@ -59,19 +60,6 @@ describe('parseHex', () => {
 
   it.each(['rgb(47, 128, 237)', 'xanh dương', 'Màu cam'])('%j: không đoán ra một màu', (text) => {
     expect(brandReport(parseHex(text)).error).toBe(RULE);
-  });
-});
-
-describe('shopHost', () => {
-  it.each([
-    ['admin.rapchieu.vn', 'may-xanh.rapchieu.vn'],
-    ['localhost:4201', 'may-xanh.localhost:4200'],
-    ['admin.localhost:4201', 'may-xanh.localhost:4200'],
-    ['admin.rapchieu.vn:8443', 'may-xanh.rapchieu.vn:8443'],
-    ['127.0.0.1:4201', 'may-xanh'],
-    ['quan-tri.vn', 'may-xanh'],
-  ])('%s ⇒ %s', (host, want) => {
-    expect(shopHost('may-xanh', host)).toBe(want);
   });
 });
 

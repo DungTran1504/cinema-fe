@@ -14,6 +14,7 @@ import {
   shownConnection,
   toSeatType,
 } from '@cinema/seat-map';
+import { pollWhileVisible, SessionStore } from '@cinema/staff';
 import {
   ActionsSlotDirective,
   AgeRatingComponent,
@@ -39,11 +40,10 @@ import {
 } from '@cinema/ui';
 import { firstValueFrom } from 'rxjs';
 import { RapStore } from '../../core/rap.store';
-import { SessionStore } from '../../core/session.store';
 import { CHECKERS, hasRole, MANAGERS, roleName } from '../../core/staff.guard';
 import { DayShow, DayShowsLoader } from '../../shared/day-shows';
+import { LockedBannerComponent } from '../../shared/locked-banner';
 import { moneyText, typeMoney } from '../../shared/money';
-import { pollWhileVisible } from '../../shared/poll';
 import { printTickets } from '../../shared/print-tickets';
 import { PrintService } from '../../shared/print.service';
 import { savedShow } from '../../shared/saved-hold';
@@ -102,6 +102,7 @@ interface Paid {
     FieldSuffixDirective,
     HoldTimerComponent,
     IconDirective,
+    LockedBannerComponent,
     OccupancyBarComponent,
     SeatLegendComponent,
     SeatMapComponent,

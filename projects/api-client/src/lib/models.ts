@@ -7,8 +7,10 @@ export interface TenantInfo {
   brandColor: string | null;
   /** Có từ cinema-be#18; thiếu thì coi như 8. */
   maxSeatsPerHold?: number;
-  /** Thiếu thì coi như true. */
+  /** Thiếu thì coi như true. Rạp bị khóa cũng trả false; công tắc của chủ rạp đọc ở `RapSettings`. */
   onlineSalesEnabled?: boolean;
+  /** Bị chủ nền tảng khóa. Backend trước bước 7 không trả trường này. */
+  locked?: boolean;
 }
 
 export interface CinemaView {
@@ -473,4 +475,64 @@ export interface DayRevenue {
   revenue: number;
   online: number;
   counter: number;
+}
+
+export type TenantStatus = 'ACTIVE' | 'LOCKED';
+
+/** Một rạp ở trang quản trị nền tảng. */
+export interface PlatformTenant {
+  id: string;
+  name: string;
+  slug: string;
+  status: TenantStatus;
+  logoUrl: string | null;
+  brandColor: string | null;
+  cinemaCount: number;
+  /** 0 khi chưa bán vé nào; null khi dịch vụ đặt vé không trả lời. */
+  ticketsThisMonth: number | null;
+  createdAt: string;
+}
+
+/** Dịch vụ nào không trả lời thì phần của nó là null và cờ ở `services` là false. */
+export interface PlatformOverview {
+  tenants: PlatformTenant[];
+  /** Vé mọi rạp của tháng trước, tính tới cùng thời điểm trong tháng. */
+  previousTickets: number | null;
+  /** 24 giờ qua, chỉ tính giao dịch đã xong. */
+  payments: { failed: number; total: number } | null;
+  services: { booking: boolean; payments: boolean };
+  /** null cả khi dịch vụ đặt vé vừa khởi động, chưa đo lần nào. */
+  stuck: { refunds: number; pendingOrders: number; doubleSold: number; missingTickets: number } | null;
+  /** null cả khi nút vặn sự cố đang tắt hẳn. */
+  chaos: { url: string; on: boolean } | null;
+  asOf: string;
+}
+
+export interface PlatformTenantDetail {
+  tenant: PlatformTenant;
+  owners: StaffMember[];
+  /** Tên các cụm. */
+  cinemas: string[];
+  rooms: number;
+  /** Không gồm ghế hỏng; ghế đôi tính một. */
+  seats: number;
+  /** Tài khoản đang mở. */
+  accounts: number;
+  revenueThisMonth: number | null;
+  merchantCode: string;
+  /** Lần gửi webhook trong 24 giờ qua. */
+  webhooks: { sent: number; total: number } | null;
+}
+
+export interface NewTenant {
+  name: string;
+  slug: string;
+  ownerName: string;
+  ownerEmail: string;
+  brandColor: string | null;
+}
+
+/** `owner` có mật khẩu tạm, chỉ trả về lần này. */
+export interface CreatedTenant extends PlatformTenant {
+  owner: IssuedStaff;
 }

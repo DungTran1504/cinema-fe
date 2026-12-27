@@ -1,8 +1,7 @@
 import { signal } from '@angular/core';
 import { ApiError, RoomInput, RoomView, StaffApi } from '@cinema/api-client';
+import { attempt, nameKey, unsure, why } from '@cinema/staff';
 import { map } from 'rxjs';
-import { nameKey } from '../../shared/name-key';
-import { attempt, unsure, why } from '../../shared/unsure';
 
 type RoomBody = Pick<RoomInput, 'name' | 'layout'>;
 

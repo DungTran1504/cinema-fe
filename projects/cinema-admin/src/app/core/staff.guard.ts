@@ -1,8 +1,8 @@
 import { inject } from '@angular/core';
 import { CanActivateFn, RedirectCommand, Router } from '@angular/router';
 import { StaffRole } from '@cinema/api-client';
+import { SessionStore } from '@cinema/staff';
 import { RapStore } from './rap.store';
-import { SessionStore } from './session.store';
 
 export const OWNERS: StaffRole[] = ['TENANT_OWNER'];
 export const MANAGERS: StaffRole[] = ['TENANT_OWNER', 'CINEMA_MANAGER'];
@@ -30,11 +30,6 @@ export function homeOf(roles: StaffRole[]): string {
   return roles.includes('CASHIER') ? '/quay' : '/soat-ve';
 }
 
-/** `tiep` lấy từ địa chỉ: chỉ nhận đường dẫn trong trang (trình duyệt coi "\" là "/" và bỏ qua ký tự điều khiển). */
-export function internalPath(v: unknown): string | null {
-  return typeof v === 'string' && /^\/(?!\/)[^\\\p{Cc}]*$/u.test(v) && !/^\/(dang-nhap|doi-mat-khau)\b/.test(v) ? v : null;
-}
-
 /** Route có `data.roles` thì kiểm vai trò; không có thì chuyển về màn theo vai trò. */
 export const staffGuard: CanActivateFn = async (route, state) => {
   const [session, rap, router] = [inject(SessionStore), inject(RapStore), inject(Router)];
@@ -56,13 +51,4 @@ export const staffGuard: CanActivateFn = async (route, state) => {
     return blocked('/mat-mang');
   }
   return true;
-};
-
-/** Đổi mật khẩu: chỉ cần đã đăng nhập, không tải rạp. Bị chặn thì mang theo `tiep` đang có, vì không quay lại màn này được. */
-export const passwordGuard: CanActivateFn = async (route) => {
-  const [session, router] = [inject(SessionStore), inject(Router)];
-  const to = (path: string) => router.createUrlTree([path], { queryParams: { tiep: internalPath(route.queryParams['tiep']) } });
-  const st = await session.ensure();
-  if (st === 'error') return new RedirectCommand(to('/mat-mang'), { skipLocationChange: true });
-  return st === 'in' || to('/dang-nhap');
 };

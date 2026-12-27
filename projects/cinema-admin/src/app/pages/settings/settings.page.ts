@@ -1,5 +1,6 @@
 import { afterNextRender, ChangeDetectionStrategy, Component, computed, DestroyRef, ElementRef, inject, Injector, linkedSignal, signal } from '@angular/core';
 import { ApiError, RapSettings, StaffApi } from '@cinema/api-client';
+import { attempt, checkImage, IMAGE_ACCEPT, IMAGE_SIZE, loadFailure, LOGO_RULE, PRESETS, SessionStore, shopHost, UnsavedChanges, unsure, why } from '@cinema/staff';
 import {
   ActionsSlotDirective,
   BrandScopeDirective,
@@ -17,12 +18,7 @@ import {
 } from '@cinema/ui';
 import { catchError, from, map, Observable, of, Subscription, switchMap } from 'rxjs';
 import { RapStore } from '../../core/rap.store';
-import { SessionStore } from '../../core/session.store';
-import { checkImage, IMAGE_ACCEPT, IMAGE_SIZE, LOGO_RULE } from '../../shared/image-file';
-import { loadFailure } from '../../shared/load-failure';
-import { UnsavedChanges } from '../../shared/unsaved-changes';
-import { attempt, unsure, why } from '../../shared/unsure';
-import { applied, brandReport, COLOR_RULE, holdOptions, parseHex, parseSeats, PRESETS, rebaseDraft, sameColor, sameDraft, SettingsDraft, shopHost, toDraft, toSettingsInput } from './settings.model';
+import { applied, brandReport, COLOR_RULE, holdOptions, parseHex, parseSeats, rebaseDraft, sameColor, sameDraft, SettingsDraft, toDraft, toSettingsInput } from './settings.model';
 import { ShopPreviewComponent } from './shop-preview';
 
 const EMPTY: RapSettings = { logoUrl: null, brandColor: null, holdMinutes: 0, maxSeatsPerHold: 0, onlineSalesEnabled: true };

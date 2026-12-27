@@ -3,10 +3,11 @@ import { HttpTestingController, provideHttpClientTesting } from '@angular/common
 import { signal } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 import { StaffUser } from '@cinema/api-client';
+import { SessionStore } from '@cinema/staff';
+import { settle, staffUser } from '@cinema/staff/testing';
 import { deriveBrand } from '@cinema/ui';
+import { CINEMAS, CINEMAS_URL, flushRap, TENANT, TENANT_URL } from './rap.fixture';
 import { RapStore } from './rap.store';
-import { CINEMAS, CINEMAS_URL, flushRap, settle, staffUser, TENANT, TENANT_URL } from './session.fixture';
-import { SessionStore } from './session.store';
 
 const SAVED = 'cb-admin-cinema';
 
@@ -173,6 +174,105 @@ describe('RapStore', () => {
         await mine;
         expect([rap.tenant()!.name, brand()]).toEqual(['Mây Xanh Cinema', deriveBrand('#f2542d', 'light')['brand-ink']]);
       }
+    });
+  });
+
+  describe('locked', () => {
+    const MINUTE = 60_000;
+    const LOCKED = { ...TENANT, onlineSalesEnabled: false, locked: true };
+    let visibility: DocumentVisibilityState;
+    beforeEach(() => {
+      visibility = 'visible';
+      Object.defineProperty(document, 'visibilityState', { configurable: true, get: () => visibility });
+    });
+    afterEach(() => {
+      TestBed.resetTestingModule();
+      vi.useRealTimers();
+      Reflect.deleteProperty(document, 'visibilityState');
+    });
+
+    /** Rạp đã khóa từ lúc mở app. */
+    async function opened(first: object = LOCKED) {
+      vi.useFakeTimers({ toFake: ['setInterval', 'clearInterval'] });
+      const s = setup();
+      const p = s.rap.load();
+      s.ctrl.expectOne(TENANT_URL).flush(first);
+      s.ctrl.expectOne(CINEMAS_URL).flush(CINEMAS);
+      await p;
+      TestBed.tick();
+      const wait = async (ms: number) => {
+        await vi.advanceTimersByTimeAsync(ms);
+        TestBed.tick();
+      };
+      const reply = async (t: object) => {
+        s.ctrl.expectOne(TENANT_URL).flush(t);
+        await settle();
+        TestBed.tick();
+      };
+      return { ...s, wait, reply };
+    }
+
+    it('đang khóa thì hỏi lại rạp mỗi 60 giây, mở khóa rồi thì thôi', async () => {
+      const { rap, ctrl, wait, reply } = await opened();
+      expect(rap.locked()).toBe(true);
+      await wait(MINUTE - 1);
+      ctrl.verify();
+      await wait(1);
+      await reply(LOCKED);
+      expect(rap.locked()).toBe(true);
+      await wait(MINUTE);
+      await reply(TENANT);
+      expect([rap.locked(), vi.getTimerCount()]).toEqual([false, 0]);
+      await wait(5 * MINUTE);
+      ctrl.verify();
+    });
+
+    it('không khóa, hoặc backend cũ chưa có cờ: không hỏi lại', async () => {
+      for (const t of [TENANT, { ...TENANT, locked: false }]) {
+        const { rap, ctrl, wait } = await opened(t);
+        expect([rap.locked(), vi.getTimerCount()]).toEqual([false, 0]);
+        await wait(5 * MINUTE);
+        ctrl.verify();
+        TestBed.resetTestingModule();
+      }
+    });
+
+    it('hỏi lỗi thì dải còn nguyên, nhịp sau hỏi tiếp; tab ẩn thì ngừng, hiện lại hỏi ngay', async () => {
+      const { rap, ctrl, wait, reply } = await opened();
+      await wait(MINUTE);
+      ctrl.expectOne(TENANT_URL).error(new ProgressEvent('error'));
+      await settle();
+      expect(rap.locked()).toBe(true);
+      visibility = 'hidden';
+      document.dispatchEvent(new Event('visibilitychange'));
+      await wait(10 * MINUTE);
+      ctrl.verify();
+      visibility = 'visible';
+      document.dispatchEvent(new Event('visibilitychange'));
+      await reply(TENANT);
+      expect(rap.locked()).toBe(false);
+    });
+
+    it('người khác đăng nhập trên tab này, hoặc đã đăng xuất: thôi báo khóa và thôi hỏi ngay', async () => {
+      for (const next of [staffUser({ id: 'u2', roles: [] }), null]) {
+        const { rap, ctrl, user, wait } = await opened();
+        user.set(next);
+        TestBed.tick();
+        expect([rap.locked(), vi.getTimerCount()]).toEqual([false, 0]);
+        await wait(5 * MINUTE);
+        ctrl.verify();
+        TestBed.resetTestingModule();
+      }
+    });
+
+    it('người đăng nhập sau cũng ở rạp bị khóa: tải xong là báo', async () => {
+      const { rap, ctrl, user } = await opened();
+      user.set(staffUser({ id: 'u2' }));
+      const p = rap.load();
+      ctrl.expectOne(TENANT_URL).flush(LOCKED);
+      ctrl.expectOne(CINEMAS_URL).flush(CINEMAS);
+      await p;
+      expect(rap.locked()).toBe(true);
     });
   });
 

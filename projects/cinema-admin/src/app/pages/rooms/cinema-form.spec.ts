@@ -3,10 +3,11 @@ import { HttpTestingController, provideHttpClientTesting, TestRequest } from '@a
 import { Component, signal } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 import { AdminCinemaView, CinemaInput } from '@cinema/api-client';
+import { SessionStore } from '@cinema/staff';
+import { AUTH, tokens } from '@cinema/staff/testing';
 import { ToastService } from '@cinema/ui';
+import { CINEMAS_URL, TENANT, TENANT_URL } from '../../core/rap.fixture';
 import { RapStore } from '../../core/rap.store';
-import { AUTH, CINEMAS_URL, TENANT, TENANT_URL, tokens } from '../../core/session.fixture';
-import { SessionStore } from '../../core/session.store';
 import { CinemaFormComponent } from './cinema-form';
 import { Q1, TD } from './rooms.fixture';
 

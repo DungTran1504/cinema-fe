@@ -3,7 +3,7 @@ import { HttpTestingController, provideHttpClientTesting, TestRequest } from '@a
 import { Component, signal } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 import { MovieView, RoomView, ShowtimeView } from '@cinema/api-client';
-import { CINEMAS } from '../../core/session.fixture';
+import { CINEMAS } from '../../core/rap.fixture';
 import { at, DAY, EVE, MOVIES, ROOMS, show, withSeats } from './schedule.fixture';
 import { ShowtimeSaved } from './schedule.model';
 import { ShowtimeFormComponent } from './showtime-form';

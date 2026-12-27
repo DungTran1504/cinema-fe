@@ -1,10 +1,8 @@
 import { afterNextRender, ChangeDetectionStrategy, Component, computed, DestroyRef, ElementRef, inject, Injector, input, OnInit, output, signal, viewChild, viewChildren } from '@angular/core';
 import { AdminCinemaView, ApiError, IssuedStaff, StaffApi, StaffInput, StaffMember, StaffPatch } from '@cinema/api-client';
+import { attempt, SessionStore, tidy, unsure, why } from '@cinema/staff';
 import { ActionsSlotDirective, ButtonComponent, DialogComponent, FieldComponent, FieldInputDirective, IconDirective, ToastService } from '@cinema/ui';
 import { RapStore } from '../../core/rap.store';
-import { SessionStore } from '../../core/session.store';
-import { tidy } from '../../shared/name-key';
-import { attempt, unsure, why } from '../../shared/unsure';
 import { applied, emailKey, GRANTED, GrantedRole, isEmpty, lateNotice, refusal, ROLES, rolesOf, staffPatch } from './staff.model';
 
 type Key = 'name' | 'email' | 'role' | 'cinemas';

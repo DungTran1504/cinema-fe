@@ -5,13 +5,12 @@ import { TestBed } from '@angular/core/testing';
 import { provideRouter, Router, withComponentInputBinding } from '@angular/router';
 import { RouterTestingHarness } from '@angular/router/testing';
 import { AUTH_SESSION, RapSettings, staffAuthInterceptor, StaffRole, TenantInfo } from '@cinema/api-client';
+import { IMAGE_SIZE, ImageSize, SessionStore, unsavedGuard } from '@cinema/staff';
+import { AUTH, flushStart, tokens } from '@cinema/staff/testing';
 import { deriveBrand, ToastService } from '@cinema/ui';
 import { routes } from '../../app.routes';
+import { CINEMAS, CINEMAS_URL, flushRap, KEY, TENANT, TENANT_URL } from '../../core/rap.fixture';
 import { RapStore } from '../../core/rap.store';
-import { AUTH, CINEMAS, CINEMAS_URL, flushRap, flushStart, KEY, TENANT, TENANT_URL, tokens } from '../../core/session.fixture';
-import { SessionStore } from '../../core/session.store';
-import { IMAGE_SIZE, ImageSize } from '../../shared/image-file';
-import { unsavedGuard } from '../../shared/unsaved-changes';
 import { AdminShell } from '../../shell/admin-shell';
 import { NO_REFUNDS } from '../orders/orders.fixture';
 import { media, MEDIA_URL, rapSettings, SETTINGS_URL } from './settings.fixture';
@@ -335,6 +334,16 @@ describe('SettingsPage', () => {
   });
 
   describe('bán vé online', () => {
+    it.each([true, false])('rạp bị khóa: công tắc vẫn đúng lựa chọn của chủ rạp (%s), không theo trang khách đang ngưng bán', async (on) => {
+      const { ctrl, boot, isOn } = await setup();
+      const rap = TestBed.inject(RapStore);
+      const p = rap.refreshTenant();
+      ctrl.expectOne(TENANT_URL).flush({ ...TENANT, onlineSalesEnabled: false, locked: true });
+      await p;
+      await boot({ onlineSalesEnabled: on });
+      expect([rap.locked(), isOn()]).toEqual([true, on]);
+    });
+
     it('chỉ đổi màu thì không gửi cờ bán online', async () => {
       const { boot, hex, type, press, read, put, stored, isOn, dialog } = await setup();
       await boot();

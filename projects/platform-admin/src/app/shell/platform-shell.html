@@ -1,0 +1,49 @@
+<!-- Không đặt data-theme trên .ad: đặt lại sẽ ghi đè màu tím của .pf ở <html>. -->
+<div class="ad">
+  <a class="ad-skip" href="#noi-dung" (click)="skip($event)">Bỏ qua menu</a>
+  <aside class="ad-side">
+    <div class="ad-logo">
+      <span class="pf-logo" aria-hidden="true">«»</span>
+      <span class="ad-brandname"><b>{{ platform }}</b><span class="ad-cap">{{ role }}</span></span>
+    </div>
+    <nav aria-label="Quản trị nền tảng">
+      <ul class="ad-nav">
+        <!-- Trang của một rạp cũng thuộc mục Rạp. -->
+        <li><a routerLink="/rap" [attr.aria-current]="path() === '/rap/moi' ? null : 'page'"><svg cbIcon name="building-2" [size]="20"></svg>Rạp</a></li>
+        <li><a routerLink="/rap/moi" [attr.aria-current]="path() === '/rap/moi' ? 'page' : null"><svg cbIcon name="plus" [size]="20"></svg>Tạo rạp mới</a></li>
+        @if (chaosUrl(); as url) {
+          <li><a [href]="url" target="_blank" rel="noopener"><svg cbIcon name="webhook" [size]="20"></svg>Nút vặn sự cố<span class="cb-sr">, mở ở thẻ mới</span></a></li>
+        }
+      </ul>
+      @if (grafana) {
+        <div class="ad-navlabel">Theo dõi</div>
+        <ul class="ad-nav">
+          <li><a [href]="grafana" target="_blank" rel="noopener"><svg cbIcon name="trending-up" [size]="20"></svg>Grafana<span class="ad-spacer"></span><svg cbIcon name="arrow-right" [size]="14" label="mở Grafana ở thẻ mới"></svg></a></li>
+        </ul>
+      }
+    </nav>
+    <div class="ad-sidefoot">
+      <span class="ad-cap">Màu tím là của nền tảng, để không nhầm với trang quản trị của một rạp.</span>
+    </div>
+  </aside>
+  <div class="ad-main">
+    <header class="ad-top">
+      <form class="ad-find" role="search" (submit)="submit($event)">
+        <cb-text-field size="sm" prefixIcon="search">
+          <input #q cbInput type="text" aria-label="Tìm rạp" placeholder="Tìm rạp theo tên hoặc tên miền con…" autocomplete="off" spellcheck="false" enterkeyhint="search"
+            [attr.maxlength]="searchMax" [value]="text()" (input)="type(q.value)" />
+        </cb-text-field>
+      </form>
+      <span class="ad-spacer"></span>
+      <span role="status">
+        @if (status(); as s) {
+          <cb-status-badge [tone]="s.tone" [icon]="s.icon">{{ s.text }}</cb-status-badge>
+        }
+      </span>
+      <app-account-menu [name]="userName()" [role]="role" [loggingOut]="loggingOut()" (logout)="logout()" />
+    </header>
+    <main #page class="ad-page" id="noi-dung" (blur)="page.removeAttribute('tabindex')"><router-outlet /></main>
+  </div>
+</div>
+
+<app-unsaved-dialog />

@@ -1,8 +1,8 @@
 import { signal } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 import { ServerClock } from '@cinema/api-client';
-import { staffUser } from '../../core/session.fixture';
-import { SessionStore } from '../../core/session.store';
+import { SessionStore } from '@cinema/staff';
+import { staffUser } from '@cinema/staff/testing';
 import { counterOrder, detail, NOW, order, refunded } from './orders.fixture';
 import { RefundTries } from './refund-tries';
 

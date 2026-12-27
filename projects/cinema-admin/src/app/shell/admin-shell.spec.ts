@@ -4,13 +4,14 @@ import { Component, DestroyRef, signal } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 import { provideRouter, Router, Routes, withComponentInputBinding } from '@angular/router';
 import { RouterTestingHarness } from '@angular/router/testing';
-import { AUTH_SESSION, ServerClock, staffAuthInterceptor, StaffUser } from '@cinema/api-client';
+import { AUTH_SESSION, ServerClock, StaffApi, staffAuthInterceptor, StaffUser, TenantInfo } from '@cinema/api-client';
+import { SessionStore, UnsavedChanges } from '@cinema/staff';
+import { AUTH, settle, tokens } from '@cinema/staff/testing';
 import { routes } from '../app.routes';
+import { lockedInterceptor } from '../core/locked.interceptor';
+import { CINEMAS, CINEMAS_URL, TENANT, TENANT_URL } from '../core/rap.fixture';
 import { RapStore } from '../core/rap.store';
-import { AUTH, CINEMAS, CINEMAS_URL, settle, TENANT, TENANT_URL, tokens } from '../core/session.fixture';
-import { SessionStore } from '../core/session.store';
 import { ORDERS_URL } from '../pages/orders/orders.fixture';
-import { UnsavedChanges } from '../shared/unsaved-changes';
 import { NAV, navFor } from './nav';
 
 const text = (e: Element | null | undefined) => (e?.textContent ?? '').replace(/\s+/g, ' ').trim();
@@ -28,16 +29,17 @@ const shellOnly = routes.map((r) => ({
 interface Options {
   user?: Partial<StaffUser>;
   cinemas?: typeof CINEMAS;
+  tenant?: TenantInfo;
   url?: string;
   /** Header Date của server. */
   date?: string;
 }
 
-async function setup({ user = {}, cinemas = CINEMAS, url = '/tong-quan', date }: Options = {}) {
+async function setup({ user = {}, cinemas = CINEMAS, tenant = TENANT, url = '/tong-quan', date }: Options = {}) {
   TestBed.configureTestingModule({
     providers: [
       provideRouter(shellOnly, withComponentInputBinding()),
-      provideHttpClient(withInterceptors([staffAuthInterceptor])),
+      provideHttpClient(withInterceptors([lockedInterceptor, staffAuthInterceptor])),
       provideHttpClientTesting(),
       { provide: AUTH_SESSION, useExisting: SessionStore },
     ],
@@ -53,7 +55,7 @@ async function setup({ user = {}, cinemas = CINEMAS, url = '/tong-quan', date }:
   if (date) TestBed.inject(ServerClock).observe(date);
   const nav = harness.navigateByUrl(url);
   await settle();
-  ctrl.expectOne(TENANT_URL).flush(TENANT);
+  ctrl.expectOne(TENANT_URL).flush(tenant);
   ctrl.expectOne(CINEMAS_URL).flush(cinemas);
   await nav;
 
@@ -367,6 +369,58 @@ describe('AdminShell', () => {
     await draw();
     ctrl.expectOne(`${AUTH}/logout`);
     expect([$('.cb-dialog'), session.state(), router.url]).toEqual([null, 'out', '/dang-nhap']);
+  });
+
+  describe('rạp bị khóa', () => {
+    const LOCKED = { ...TENANT, onlineSalesEnabled: false, locked: true };
+    const STRIP = 'Rạp đang bị khóa. Bạn vẫn xem được dữ liệu, soát vé và hoàn tiền cho khách; bán vé và sửa dữ liệu thì chưa được. Liên hệ chủ nền tảng để mở lại.';
+
+    it('mở app lúc đã khóa: dải nằm trên nội dung ở mọi trang trong khung, menu vẫn đủ', async () => {
+      const { $, $$, router, draw, links } = await setup({ tenant: LOCKED });
+      const strip = $('.ad-banner--danger')!;
+      expect([text(strip), $$('.ad-banner').length, links().length]).toEqual([STRIP, 1, 10]);
+      // đứng ngoài .ad-page: dải mất mạng của trang tràn lề lên trên sẽ đè vào
+      expect([strip.closest('main'), $('.ad-top')!.nextElementSibling!.contains(strip)]).toEqual([null, true]);
+      await router.navigateByUrl('/don-hang');
+      await draw();
+      expect($('.ad-banner--danger')).toBe(strip);
+    });
+
+    it('không khóa thì không có dải; chủ rạp tự tắt bán online cũng không', async () => {
+      for (const tenant of [TENANT, { ...TENANT, onlineSalesEnabled: false, locked: false }]) {
+        const { $ } = await setup({ tenant });
+        expect($('.ad-banner')).toBeNull();
+        TestBed.resetTestingModule();
+      }
+    });
+
+    it('bị khóa giữa chừng: lần lưu bị từ chối làm dải hiện, trang đang mở không tải lại', async () => {
+      const { $, ctrl, draw, harness } = await setup();
+      const page = $('router-outlet')!.nextElementSibling;
+      TestBed.inject(StaffApi).savePrices('c1', { NORMAL: 1 }).subscribe({ error: () => undefined });
+      ctrl.expectOne((r) => r.method === 'PUT').flush({ code: 'TENANT_LOCKED', message: 'x', details: {} }, { status: 409, statusText: 'x' });
+      ctrl.expectOne(TENANT_URL).flush(LOCKED);
+      await draw();
+      harness.detectChanges();
+      expect([text($('.ad-banner--danger')), $('router-outlet')!.nextElementSibling === page]).toEqual([STRIP, true]);
+    });
+
+    it('mở khóa thì dải tự mất trong 60 giây', async () => {
+      vi.useFakeTimers({ toFake: ['setInterval', 'clearInterval'] });
+      const { $, ctrl, draw } = await setup({ tenant: LOCKED });
+      expect($('.ad-banner--danger')).not.toBeNull();
+      vi.advanceTimersByTime(60_000);
+      ctrl.expectOne(TENANT_URL).flush(TENANT);
+      await draw();
+      expect($('.ad-banner--danger')).toBeNull();
+    });
+
+    it('màn Soát vé không có dải: vẫn làm việc bình thường', async () => {
+      const { $, router, draw } = await setup({ tenant: LOCKED });
+      await router.navigateByUrl('/soat-ve');
+      await draw();
+      expect([!!$('app-gate-page'), $('app-locked-banner'), $('.ad-banner--danger')]).toEqual([true, null, null]);
+    });
   });
 
   describe('số đơn chờ hoàn tiền ở menu Đơn hàng', () => {

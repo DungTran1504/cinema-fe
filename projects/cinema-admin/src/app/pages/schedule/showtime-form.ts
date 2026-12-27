@@ -1,12 +1,11 @@
 import { afterNextRender, ChangeDetectionStrategy, Component, computed, DestroyRef, ElementRef, inject, Injector, input, OnInit, output, signal, viewChild } from '@angular/core';
 import { CinemaView, MovieView, PriceType, RoomView, ServerClock, ShowtimeInput, ShowtimeView, StaffApi, toApiError } from '@cinema/api-client';
+import { pollWhileVisible, unsure } from '@cinema/staff';
 import { ActionsSlotDirective, ButtonComponent, DialogComponent, FieldComponent, FieldInputDirective, FieldSuffixDirective, formatLabel, formatLongDate, formatTime, IconDirective } from '@cinema/ui';
 import { firstValueFrom } from 'rxjs';
 import { DAY_MS } from '../../shared/day';
 import { RapStore } from '../../core/rap.store';
 import { moneyText, PRICE_RANGE, priceOk, typeMoney } from '../../shared/money';
-import { pollWhileVisible } from '../../shared/poll';
-import { unsure } from '../../shared/unsure';
 import { CLEANUP_MIN, findOverlap, isOpened, nextFreeStart, openReason, parseStart, roomRows, sameShow, sameSlot, seatTypes, showTime, ShowtimeSaved, TYPE_LABELS } from './schedule.model';
 
 const MINUTE = 60_000;

@@ -1,8 +1,8 @@
 import { Component, computed, inject, input } from '@angular/core';
 import { Router, RouterLink } from '@angular/router';
+import { internalPath, SessionStore } from '@cinema/staff';
 import { ActionsSlotDirective, ButtonComponent, ErrorStateComponent } from '@cinema/ui';
-import { SessionStore } from '../../core/session.store';
-import { homeOf, internalPath } from '../../core/staff.guard';
+import { homeOf } from '../../core/staff.guard';
 
 const HOME_LABELS: Record<string, string> = { '/tong-quan': 'Về Tổng quan', '/quay': 'Về Bán tại quầy', '/soat-ve': 'Về Soát vé' };
 

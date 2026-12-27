@@ -1,0 +1,83 @@
+@if (offline() && live.at(); as at) {
+  <app-stale-banner [at]="at" (retry)="live.reload()" />
+}
+@if (data(); as d) {
+  @let i = info();
+  <div class="ad-head tn-head">
+    <app-tenant-mark size="lg" [name]="d.tenant.name" [color]="d.tenant.brandColor" />
+    <div class="ad-col tn-title">
+      <a class="ad-link ad-row tn-back" routerLink="/rap"><svg cbIcon name="chevron-left" [size]="16"></svg>Rạp</a>
+      <div class="ad-row ad-wrap tn-name"><h1 class="ad-h1">{{ d.tenant.name }}</h1><cb-status-badge [status]="i.status" /></div>
+      <span class="ad-cap ad-mono">{{ i.about }}</span>
+    </div>
+    @if (live.status() === 'stale') {
+      <cb-live-indicator status="reconnecting" />
+    }
+    @if (i.shopUrl; as url) {
+      <a cbButton icon="globe" [href]="url" target="_blank" rel="noopener">Mở trang bán vé<span class="cb-sr">, mở ở thẻ mới</span></a>
+    }
+    @if (i.status === 'locked') {
+      <button cbButton data-unlock variant="primary" icon="lock-open" [disabled]="offline()" [loading]="job() === 'unlock'" (click)="unlock()">Mở khóa</button>
+    } @else {
+      <button cbButton data-lock variant="danger" icon="lock" [disabled]="offline()" (click)="job.set('lock')">Khóa rạp</button>
+    }
+  </div>
+  @if (i.status === 'locked') {
+    <div class="ad-banner ad-banner--danger tn-locked" tabindex="-1">
+      <svg cbIcon name="lock" [size]="20"></svg>
+      <span><b>Rạp đang bị khóa.</b> Trang bán vé hiện “Rạp tạm ngưng bán vé online”, trang quản trị chỉ còn xem được. Vé đã bán vẫn soát được.</span>
+    </div>
+  }
+  @if (job() === 'lock') {
+    <app-lock-dialog [tenant]="d.tenant" [offline]="offline()" (done)="locked()" (dismiss)="job.set(undefined)" />
+  }
+  <div class="tn-grid">
+    <section class="ad-card" aria-labelledby="tn-info">
+      <div class="ad-cardhead"><h2 id="tn-info" class="ad-h2">Thông tin</h2></div>
+      <dl class="ad-dl tn-dl" [class.is-old]="offline()">
+        <dt>Chủ rạp</dt>
+        <dd class="tn-owners"><app-owner-list [tenantId]="d.tenant.id" [owners]="d.owners" [ask]="ask()" [offline]="offline()" (changed)="live.reload()" /></dd>
+        @for (l of i.lines; track l.label) {
+          <dt>{{ l.label }}</dt>
+          <dd>{{ l.value }}</dd>
+        }
+        <dt>Màu thương hiệu</dt>
+        @if (i.brand; as b) {
+          <dd class="ad-row tn-brand"><span class="ad-swatch" [style.background]="b.color"></span><span class="ad-mono">{{ b.text }}</span></dd>
+        } @else {
+          <dd>—</dd>
+        }
+      </dl>
+    </section>
+    <app-merchant-card [tenantId]="d.tenant.id" [name]="d.tenant.name" [code]="d.merchantCode" [webhooks]="d.webhooks" [offline]="offline()" (changed)="live.reload()" />
+  </div>
+} @else {
+  <div class="ad-head">
+    <div class="ad-col tn-title">
+      <a class="ad-link ad-row tn-back" routerLink="/rap"><svg cbIcon name="chevron-left" [size]="16"></svg>Rạp</a>
+      <h1 class="ad-h1">Chi tiết rạp</h1>
+    </div>
+  </div>
+  @if (live.status() === 'loading') {
+    <div class="tn-grid" aria-busy="true">
+      @for (rows of [7, 4]; track rows) {
+        <div class="ad-card tn-wait">
+          <cb-skeleton width="40%" height="24px" />
+          <cb-skeleton [lines]="rows" />
+        </div>
+      }
+    </div>
+  } @else if (missing()) {
+    <section class="ad-card tn-state">
+      <cb-error-state kind="notfound" title="Không tìm thấy rạp này" description="Địa chỉ có thể bị gõ sai. Bạn chọn lại trong danh sách rạp nhé.">
+        <a cbButton cbActions variant="primary" routerLink="/rap">Về danh sách rạp</a>
+      </cb-error-state>
+    </section>
+  } @else {
+    <section class="ad-card tn-state">
+      <cb-error-state [kind]="failure().kind" [description]="failure().description">
+        <button cbButton cbActions variant="primary" icon="refresh-cw" (click)="live.reload()">Thử lại</button>
+      </cb-error-state>
+    </section>
+  }
+}

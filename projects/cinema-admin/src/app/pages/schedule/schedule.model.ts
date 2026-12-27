@@ -38,6 +38,7 @@ const REASONS: Record<string, string> = {
   SHOWTIME_NOT_DRAFT: 'suất đã hủy',
   NOT_FOUND: 'suất không còn',
   FORBIDDEN: 'không có quyền ở cụm này',
+  TENANT_LOCKED: 'rạp đang bị khóa, bạn liên hệ chủ nền tảng nhé',
   // Suất nháp đã sửa sau một lần mở bán mất phản hồi, mà lần đó khách đã kịp lấy ghế.
   HAS_TICKETS: 'đã có khách giữ hoặc mua ghế',
 };

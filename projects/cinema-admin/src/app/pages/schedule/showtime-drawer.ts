@@ -1,6 +1,7 @@
 import { ChangeDetectionStrategy, Component, computed, DestroyRef, inject, input, output, signal } from '@angular/core';
 import { RouterLink } from '@angular/router';
 import { PriceType, ShowtimeView, StaffApi, toApiError } from '@cinema/api-client';
+import { unsure } from '@cinema/staff';
 import {
   ActionsSlotDirective,
   ButtonComponent,
@@ -15,7 +16,6 @@ import {
   StatusBadgeComponent,
 } from '@cinema/ui';
 import { firstValueFrom } from 'rxjs';
-import { unsure } from '../../shared/unsure';
 import { CLEANUP_MIN, showTime, TYPE_LABELS } from './schedule.model';
 
 const CLEANUP_MS = CLEANUP_MIN * 60_000;

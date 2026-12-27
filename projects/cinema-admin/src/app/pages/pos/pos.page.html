@@ -32,6 +32,7 @@
       <svg cbIcon name="log-out" [size]="18"></svg>
     </button>
   </header>
+  <app-locked-banner [holding]="cart.holding()" />
   <div class="pos-body">
     <nav class="pos-left" aria-label="Suất chiếu hôm nay" [attr.aria-busy]="listState().kind === 'loading' || null">
       <div class="pos-search">

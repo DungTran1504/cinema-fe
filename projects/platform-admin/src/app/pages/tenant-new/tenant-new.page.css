@@ -1,0 +1,46 @@
+/* Phần viết thẳng trong d5-TenantNew; bố cục chung ở styles/admin.css. */
+:host { display: contents; }
+.tn-title { gap: 2px; }
+.tn-back { gap: 4px; align-self: flex-start; font-size: 13px; }
+.tn-split { grid-template-columns: minmax(0, 1fr) 380px; }
+.tn-grid { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 18px; padding: 20px; }
+.tn-wide { grid-column: 1 / -1; }
+.tn-bad { color: var(--danger); }
+
+.tn-slug { gap: 6px; }
+.tn-free { gap: 6px; align-items: flex-start; }
+.tn-free > span { min-width: 0; overflow-wrap: anywhere; }
+.tn-free > svg { flex: none; margin-top: 1px; }
+.tn-free.is-free { color: var(--success); }
+.tn-free b { color: var(--ink); }
+
+.tn-group { gap: 8px; }
+.tn-label { font-weight: 600; }
+/* Nút Xóa logo hiện ra không đẩy ô bên dưới. */
+.tn-logo-head { height: 20px; }
+.ad-drop { width: 100%; min-height: 132px; font: inherit; cursor: pointer; }
+.ad-drop:hover, .ad-drop.is-over { border-color: var(--brand); }
+.ad-drop.is-over { background: var(--brand-soft); }
+.ad-drop:focus-visible { outline: none; box-shadow: var(--focus-ring); }
+.ad-drop:disabled { cursor: not-allowed; }
+/* Kéo ngang qua chữ bên trong không tính là rời ô. */
+.ad-drop > * { pointer-events: none; }
+.ad-drop b { color: var(--ink); }
+.ad-drop img { display: block; width: 64px; height: 64px; object-fit: contain; }
+.tn-file { max-width: 100%; overflow-wrap: anywhere; }
+
+.tn-swatches { gap: 10px; }
+.tn-swatch { width: 36px; height: 36px; padding: 0; border: 3px solid var(--surface-raised); border-radius: 50%; box-shadow: 0 0 0 1px var(--line-strong); cursor: pointer; }
+.tn-swatch[aria-checked='true'] { box-shadow: 0 0 0 2px var(--ink); }
+.tn-swatch:focus-visible { outline: none; box-shadow: var(--focus-ring); }
+.tn-swatch:disabled { cursor: not-allowed; }
+.tn-sample { gap: 10px; margin-top: 4px; }
+.tn-button { display: inline-flex; flex: none; align-items: center; height: 40px; padding: 0 16px; border-radius: var(--radius-md); font-weight: 700; }
+
+.tn-alert { align-items: center; margin: 0 20px 20px; }
+.tn-foot { justify-content: flex-end; padding: 14px 20px; border-top: 1px solid var(--line); }
+.tn-step { gap: 0; }
+
+@media (max-width: 1199px) {
+  .tn-split { grid-template-columns: minmax(0, 1fr); }
+}

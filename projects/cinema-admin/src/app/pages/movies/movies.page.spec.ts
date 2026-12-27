@@ -5,9 +5,10 @@ import { TestBed } from '@angular/core/testing';
 import { provideRouter } from '@angular/router';
 import { RouterTestingHarness } from '@angular/router/testing';
 import { MovieStats, MovieView } from '@cinema/api-client';
+import { SessionStore } from '@cinema/staff';
+import { AUTH, tokens } from '@cinema/staff/testing';
+import { CINEMAS, CINEMAS_URL, TENANT, TENANT_URL } from '../../core/rap.fixture';
 import { RapStore } from '../../core/rap.store';
-import { AUTH, CINEMAS, CINEMAS_URL, TENANT, TENANT_URL, tokens } from '../../core/session.fixture';
-import { SessionStore } from '../../core/session.store';
 import { movie, MOVIES, stat, STATS } from './movies.fixture';
 import { MoviesPage } from './movies.page';
 

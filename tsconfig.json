@@ -18,7 +18,9 @@
       "@cinema/ui": ["./projects/ui/src/public-api.ts"],
       "@cinema/seat-map": ["./projects/seat-map/src/public-api.ts"],
       "@cinema/api-client": ["./projects/api-client/src/public-api.ts"],
-      "@cinema/realtime": ["./projects/realtime/src/public-api.ts"]
+      "@cinema/realtime": ["./projects/realtime/src/public-api.ts"],
+      "@cinema/staff": ["./projects/staff/src/public-api.ts"],
+      "@cinema/staff/testing": ["./projects/staff/src/testing.ts"]
     }
   },
   "angularCompilerOptions": {
@@ -70,6 +72,12 @@
     },
     {
       "path": "./projects/realtime/tsconfig.spec.json"
+    },
+    {
+      "path": "./projects/staff/tsconfig.lib.json"
+    },
+    {
+      "path": "./projects/staff/tsconfig.spec.json"
     }
   ]
 }

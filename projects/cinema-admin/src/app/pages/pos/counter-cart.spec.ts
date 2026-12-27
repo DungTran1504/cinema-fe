@@ -3,9 +3,9 @@ import { HttpTestingController, provideHttpClientTesting, TestRequest } from '@a
 import { createEnvironmentInjector, EnvironmentInjector } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 import { HoldResult, OrderView, serverTimeInterceptor } from '@cinema/api-client';
+import { SessionStore } from '@cinema/staff';
+import { AUTH, tokens } from '@cinema/staff/testing';
 import { ToastService } from '@cinema/ui';
-import { AUTH, tokens } from '../../core/session.fixture';
-import { SessionStore } from '../../core/session.store';
 import { DayShow } from '../../shared/day-shows';
 import { CounterCart } from './counter-cart';
 
@@ -209,6 +209,53 @@ describe('CounterCart: chọn ghế', () => {
     await quiet();
     expect([...cart.taken()]).toEqual(['a1']);
     expect(messages().at(-1)).toBe('Ghế A1 vừa có người khác chọn');
+  });
+
+  describe('rạp bị khóa', () => {
+    const LOCKED: Err = [409, 'TENANT_LOCKED', {}, 'Rạp đang bị khóa'];
+
+    it('chưa giữ ghế nào: báo đúng câu của server, không coi là ghế đã mất, không gửi lại, không để lại bản lưu', async () => {
+      const { cart, mine, req, resync, messages, quiet } = setup();
+      await cart.init('s1', resync);
+      const p = cart.select([A1, A2]);
+      refuse(await req('POST', HOLDS), LOCKED);
+      await p;
+      await quiet();
+      expect([mine(), cart.taken().size, cart.shake(), cart.expired(), cart.salesClosed(), cart.busy(), saved()]).toEqual([[], 0, undefined, false, false, false, null]);
+      expect([messages(), resync.mock.calls.length]).toEqual([['Rạp đang bị khóa'], 0]);
+      // mở khóa thì bán lại được ngay
+      const again = cart.select([A1]);
+      (await req('POST', HOLDS)).flush(hold(['a1']));
+      await again;
+      expect(mine()).toEqual(['a1']);
+    });
+
+    it('đang có giỏ: ghế xin thêm bị từ chối, ghế cũ còn nguyên và thu tiền được', async () => {
+      const { cart, mine, req, holding, messages, quiet } = setup();
+      await holding(A1, A2);
+      const p = cart.select([A3]);
+      refuse(await req('POST', `${H1}/seats`), LOCKED);
+      await p;
+      await quiet();
+      expect([mine(), cart.expired(), cart.locked(), saved(), messages()]).toEqual([['a1', 'a2'], false, false, { showtimeId: 's1', holdId: 'h1' }, ['Rạp đang bị khóa']]);
+      const pay = cart.confirm('CASH');
+      (await req('POST', SELL)).flush(ORDER);
+      expect(await pay).toEqual(ORDER);
+    });
+
+    it('đang chưa rõ đã thu tiền: từ chối vì khóa không làm mất dấu chưa rõ, bấm lại vẫn ra đơn', async () => {
+      const { cart, req, lostReply, quiet } = setup();
+      await lostReply(A1);
+      const before = saved();
+      const p = cart.confirm('CASH');
+      refuse(await req('POST', SELL), LOCKED);
+      expect(await p).toBeNull();
+      await quiet();
+      expect([cart.unsure(), saved()]).toEqual([true, before]);
+      const pay = cart.confirm('CASH');
+      (await req('POST', SELL)).flush(ORDER);
+      expect(await pay).toEqual(ORDER);
+    });
   });
 
   it('realtime đã báo ghế 409 thì thôi đánh dấu', async () => {

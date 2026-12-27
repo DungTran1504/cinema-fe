@@ -34,16 +34,33 @@ describe('TenantStore', () => {
     expect(store.tenant()!.name).toBe('Rạp Mây Xanh');
   });
 
-  it('404 TENANT_NOT_FOUND, 403 TENANT_LOCKED', async () => {
-    let s = setup();
-    let p = s.store.ensure();
-    s.ctrl.expectOne(URL).flush({ code: 'TENANT_NOT_FOUND', message: 'x', details: {} }, { status: 404, statusText: 'Not Found' });
+  it('404 TENANT_NOT_FOUND', async () => {
+    const { store, ctrl } = setup();
+    const p = store.ensure();
+    ctrl.expectOne(URL).flush({ code: 'TENANT_NOT_FOUND', message: 'x', details: {} }, { status: 404, statusText: 'Not Found' });
     expect(await p).toBe('notfound');
-    TestBed.resetTestingModule();
-    s = setup();
-    p = s.store.ensure();
-    s.ctrl.expectOne(URL).flush({ code: 'TENANT_LOCKED', message: 'x', details: {} }, { status: 403, statusText: 'Forbidden' });
-    expect(await p).toBe('locked');
+  });
+
+  it('rạp bị khóa: vẫn có tên và màu, chỉ ngưng bán online', async () => {
+    const { store, ctrl } = setup();
+    const p = store.ensure();
+    ctrl.expectOne(URL).flush({ name: 'Rạp Mây Xanh', slug: 'may-xanh', logoUrl: null, brandColor: '#2f80ed', onlineSalesEnabled: false, locked: true });
+    expect([await p, store.tenant()!.name, store.onlineSales()]).toEqual(['ready', 'Rạp Mây Xanh', false]);
+  });
+
+  it('backend cũ trả 403 TENANT_LOCKED: ngưng bán, lần sau hỏi lại; lỗi khác thì không coi là ngưng', async () => {
+    const { store, ctrl } = setup();
+    const ask = async (status: number, code: string) => {
+      const p = store.ensure();
+      ctrl.expectOne(URL).flush({ code, message: 'x', details: {} }, { status, statusText: 'x' });
+      return [await p, store.onlineSales()];
+    };
+    expect(await ask(403, 'TENANT_LOCKED')).toEqual(['error', false]);
+    expect(await ask(502, 'HTTP_502')).toEqual(['error', true]);
+    expect(await ask(403, 'TENANT_LOCKED')).toEqual(['error', false]);
+    const p = store.ensure();
+    ctrl.expectOne(URL).flush({ name: 'R', slug: 'may-xanh', logoUrl: null, brandColor: null });
+    expect([await p, store.onlineSales()]).toEqual(['ready', true]);
   });
 
   it('gọi 2 lần chỉ 1 request; lỗi khác thì gọi lại', async () => {

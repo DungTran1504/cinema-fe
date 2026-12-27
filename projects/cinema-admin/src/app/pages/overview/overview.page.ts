@@ -2,6 +2,7 @@ import { ChangeDetectionStrategy, Component, computed, DestroyRef, effect, injec
 import { RouterLink } from '@angular/router';
 import { DayRevenue, ReportApi, ReportShowtime, ReportSummary, RoomView, ServerClock, ShowtimeView, StaffApi } from '@cinema/api-client';
 import { LiveIndicatorComponent } from '@cinema/seat-map';
+import { LiveData, loadFailure, pollWhileVisible, SessionStore, StaleBannerComponent } from '@cinema/staff';
 import {
   ActionsSlotDirective,
   AgeRatingComponent,
@@ -28,13 +29,8 @@ import {
 } from '@cinema/ui';
 import { firstValueFrom } from 'rxjs';
 import { RapStore } from '../../core/rap.store';
-import { SessionStore } from '../../core/session.store';
 import { saveCsv } from '../../shared/csv';
 import { DAY_MS, shiftDay } from '../../shared/day';
-import { LiveData } from '../../shared/live-data';
-import { loadFailure } from '../../shared/load-failure';
-import { pollWhileVisible } from '../../shared/poll';
-import { StaleBannerComponent } from '../../shared/stale-banner';
 import { attention, chartData, kpis, showFormat, showStatus, sortShows, toCsv } from './overview.model';
 
 const POLL_MS = 15_000;

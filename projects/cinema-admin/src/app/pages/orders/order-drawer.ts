@@ -1,6 +1,7 @@
 import { afterNextRender, ChangeDetectionStrategy, Component, computed, DestroyRef, effect, ElementRef, inject, Injector, input, linkedSignal, output, signal, untracked, viewChild } from '@angular/core';
 import { OrderAdminApi, OrderDetail, OrderView, ServerClock } from '@cinema/api-client';
 import { SEAT_TYPES, toSeatType } from '@cinema/seat-map';
+import { LiveData, loadFailure, pollWhileVisible, SessionStore } from '@cinema/staff';
 import {
   ActionsSlotDirective,
   ButtonComponent,
@@ -21,11 +22,7 @@ import {
 } from '@cinema/ui';
 import { firstValueFrom } from 'rxjs';
 import { RapStore } from '../../core/rap.store';
-import { SessionStore } from '../../core/session.store';
 import { hasRole, MANAGERS } from '../../core/staff.guard';
-import { LiveData } from '../../shared/live-data';
-import { loadFailure } from '../../shared/load-failure';
-import { pollWhileVisible } from '../../shared/poll';
 import { printTickets } from '../../shared/print-tickets';
 import { PrintService } from '../../shared/print.service';
 import { isCancelled, isCounter, Notice, orderBadge, orderSteps, payerText, phoneText, refundBlock, refundNotice, refundUnsure, sortedSeats } from './orders.model';
