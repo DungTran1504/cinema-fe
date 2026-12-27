@@ -1,0 +1,38 @@
+#!/usr/bin/env bash
+# deploy.sh <app> <tag> <env> [tham số helm thêm] — helm upgrade một app; CI và máy local dùng chung.
+# IMAGE_REGISTRY có (CI: ghcr.io/<owner>) ⇒ image <registry>/cinema-fe-<app>; không có ⇒ image local cinema-fe/<app>.
+set -euo pipefail
+app=${1:?app}; tag=${2:?tag}; env=${3:?env}; shift 3
+D=$(cd "$(dirname "$0")" && pwd)
+case $env in
+  # Cụm k3d luôn là k3d-cinema; KUBE_CONTEXT khác (vd cinema-gcp còn sót trong shell) ⇒ dừng thay vì deploy nhầm cụm.
+  k3d)
+    ctx=k3d-cinema
+    [ -z "${KUBE_CONTEXT:-}" ] || [ "$KUBE_CONTEXT" = "$ctx" ] || { echo "KUBE_CONTEXT=$KUBE_CONTEXT không phải cụm k3d ($ctx)" >&2; exit 2; }
+    ;;
+  *) ctx=${KUBE_CONTEXT:?cần KUBE_CONTEXT cho môi trường $env} ;;
+esac
+if [ -n "${IMAGE_REGISTRY:-}" ]; then
+  repo="$(printf '%s' "$IMAGE_REGISTRY" | tr '[:upper:]' '[:lower:]')/cinema-fe-$app"
+else
+  repo="cinema-fe/$app"
+fi
+# SKIP_IF_OLDER=1 (deploy "bản mới nhất"): không ghi đè bản mới hơn đang chạy. Chỉ định tag cũ = quay về chủ động.
+cur=""
+[ "${SKIP_IF_OLDER:-0}" = 1 ] && cur=$(helm get values "$app" --kube-context "$ctx" -n cinema -o json 2>/dev/null | jq -r '.image.tag? // empty' 2>/dev/null || true)
+if [ -n "$cur" ] && [ "$cur" != "$tag" ] \
+  && git -C "$D" rev-parse -q --verify "$tag^{commit}" >/dev/null 2>&1 \
+  && git -C "$D" rev-parse -q --verify "$cur^{commit}" >/dev/null 2>&1 \
+  && git -C "$D" merge-base --is-ancestor "$tag" "$cur"; then
+  echo "$app: đang chạy $cur (mới hơn $tag) — bỏ qua"; exit 0
+fi
+# Deploy hỏng ⇒ tự quay về bản trước (Helm 4: --rollback-on-failure, Helm 3: --atomic); chọn theo số phiên bản.
+# Helm 4 dùng server-side apply: trường bị sửa tay (vd kubectl patch hpa) gây xung đột ⇒ --force-conflicts để chart thắng.
+case $(helm version --short) in
+  v3.*) upgrade_flags=(--atomic) ;;
+  *) upgrade_flags=(--rollback-on-failure --force-conflicts) ;;
+esac
+helm upgrade --install "$app" "$D/helm/cinema-web" --kube-context "$ctx" -n cinema \
+  -f "$D/values/$app.yaml" -f "$D/values/$env/$app.yaml" \
+  --set image.repository="$repo" --set image.tag="$tag" \
+  --wait --timeout "${DEPLOY_TIMEOUT:-10m}" --history-max 10 "${upgrade_flags[@]}" "$@"

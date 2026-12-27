@@ -1,0 +1,4 @@
+replicas: 2
+tolerationSeconds: 30
+ingress:
+  hosts: ["*.DOMAIN", DOMAIN]

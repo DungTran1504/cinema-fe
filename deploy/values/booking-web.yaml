@@ -1,0 +1,4 @@
+name: booking-web
+ingress:
+  # Nhận *.<miền> nên phải nhường admin.<miền> và platform.<miền>.
+  priority: 1
