@@ -1,4 +1,4 @@
 replicas: 2
 tolerationSeconds: 30
 ingress:
-  hosts: ["*.DOMAIN", DOMAIN]
+  hosts: ["*.dungttt.dpdns.org", dungttt.dpdns.org]

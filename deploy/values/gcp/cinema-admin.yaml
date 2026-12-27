@@ -1,4 +1,4 @@
 replicas: 2
 tolerationSeconds: 30
 ingress:
-  hosts: [admin.DOMAIN]
+  hosts: [admin.dungttt.dpdns.org]
