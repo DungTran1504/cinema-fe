@@ -73,9 +73,12 @@ describe('TicketCard', () => {
   it('chấm khi tách vé', () => {
     const { f, el } = render();
     expect(el.querySelector('.cb-ticket__dots')).toBeNull();
+    expect(el.textContent).not.toContain('Mã vé');
     f.componentInstance.page.set(1);
     f.componentInstance.pages.set(2);
     f.detectChanges();
+    expect(el.textContent).toContain('Mã vé MX-7K3Q9P');
+    expect(el.textContent).not.toContain('Mã đơn');
     const dots = el.querySelector('.cb-ticket__dots')!;
     expect(dots.getAttribute('aria-label')).toBe('Vé 1 trên 2');
     expect(dots.getAttribute('role')).toBe('img');

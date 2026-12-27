@@ -17,6 +17,12 @@ describe('ticketImageLines', () => {
     ]);
   });
 
+  it('thẻ tách ghi mã vé', () => {
+    const o = paidOrder();
+    const [, b] = ticketCards({ ...o, tickets: o.tickets.map((t, i) => ({ ...t, code: `5PUQTS2K-${i + 1}` })) }, 'Rạp Mây Xanh', true);
+    expect(ticketImageLines(b).at(-1)).toBe('Mã vé 5PUQTS2K-2');
+  });
+
   it('không có định dạng thì bỏ dòng đó', () => {
     const [c] = ticketCards(legacyOrder(), 'Rạp Mây Xanh', false);
     const lines = ticketImageLines(c);

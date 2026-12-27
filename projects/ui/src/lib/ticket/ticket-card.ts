@@ -61,7 +61,7 @@ export interface TicketCardData {
       </div>
     }
     <div class="cb-ticket__foot">
-      <span class="cb-ticket__meta">Mã đơn <b class="cb-mono">{{ code() }}</b></span>
+      <span class="cb-ticket__meta">{{ (pages() ?? 0) > 1 ? 'Mã vé' : 'Mã đơn' }} <b class="cb-mono">{{ code() }}</b></span>
       <button cbButton variant="secondary" size="sm" icon="download" (click)="save.emit()">Lưu vé</button>
     </div>
   `,
