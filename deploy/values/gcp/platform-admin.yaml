@@ -1,4 +1,4 @@
 replicas: 2
 tolerationSeconds: 30
 ingress:
-  hosts: [platform.DOMAIN]
+  hosts: [platform.dungttt.dpdns.org]
