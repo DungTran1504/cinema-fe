@@ -72,7 +72,9 @@ export class TenantStore {
       return 'ready';
     } catch (e) {
       const code = e instanceof ApiError ? e.code : '';
-      const next = code === 'TENANT_NOT_FOUND' ? 'notfound' : 'error';
+      // 404 không mã: tên miền gốc không có API. Đã từng tải được rạp thì là ingress hỏng, không phải gõ sai.
+      const unknown = code === 'TENANT_NOT_FOUND' || (code === 'HTTP_404' && !this.tenantSig());
+      const next = unknown ? 'notfound' : 'error';
       this.refused.set(code === 'TENANT_LOCKED');
       if (next === 'notfound' || !this.tenantSig()) this.stateSig.set(next);
       return next;

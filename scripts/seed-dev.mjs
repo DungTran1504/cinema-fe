@@ -15,6 +15,7 @@ import {
   needsSampleSale,
   pickSeats,
   roomLayout,
+  shopUrl,
   vnDateKeys,
 } from './seed-data.mjs';
 
@@ -312,9 +313,7 @@ async function main() {
       `Suất mẫu ${other.name} (${otherOwn.seeded[0].name} · ${s.room} ${hhmm(otherRoom.startsAt)} ngày mai): ${otherRoom.id}`,
     );
   }
-  console.log(
-    `Trang rạp: http://${TENANTS[0].slug}.localhost:4200  http://${TENANTS[1].slug}.localhost:4200`,
-  );
+  console.log(`Trang rạp: ${TENANTS.map((t) => shopUrl(CORE_URL, t.slug)).join('  ')}`);
   console.log(
     `Tài khoản: chu-rap@, quan-ly@, thu-ngan@, soat-ve@<slug>.example.com (mật khẩu SEED_STAFF_PASSWORD)`,
   );

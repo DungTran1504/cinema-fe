@@ -41,6 +41,24 @@ describe('TenantStore', () => {
     expect(await p).toBe('notfound');
   });
 
+  it('404 không có mã (tên miền gốc không có API) cũng là không tìm thấy rạp', async () => {
+    const { store, ctrl } = setup();
+    const p = store.ensure();
+    ctrl.expectOne(URL).flush('<html>404 Not Found</html>', { status: 404, statusText: 'Not Found' });
+    expect([await p, store.state()]).toEqual(['notfound', 'notfound']);
+  });
+
+  it('đã tải được rạp mà sau đó 404 không có mã thì vẫn giữ rạp đang có', async () => {
+    const { store, ctrl } = setup();
+    const p = store.ensure();
+    ctrl.expectOne(URL).flush({ name: 'R', slug: 'may-xanh', logoUrl: null, brandColor: null });
+    await p;
+    store.pauseOnlineSales();
+    ctrl.expectOne(URL).flush('x', { status: 404, statusText: 'Not Found' });
+    await new Promise((r) => setTimeout(r));
+    expect([store.state(), store.tenant()!.name]).toEqual(['ready', 'R']);
+  });
+
   it('rạp bị khóa: vẫn có tên và màu, chỉ ngưng bán online', async () => {
     const { store, ctrl } = setup();
     const p = store.ensure();

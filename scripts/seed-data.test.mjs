@@ -13,6 +13,7 @@ import {
   needsSampleSale,
   pickSeats,
   roomLayout,
+  shopUrl,
   vnDateKeys,
 } from './seed-data.mjs';
 
@@ -141,4 +142,11 @@ test('seed-dev dừng trước lời gọi API đầu tiên khi mật khẩu m�
   assert.equal(run.status, 1);
   assert.match(run.stderr, /mật khẩu mẫu/);
   assert.ok(!run.stderr.includes(sample));
+});
+
+test('địa chỉ trang rạp theo nơi đã nạp', () => {
+  assert.equal(shopUrl('http://admin.cinema.localhost:8088', 'may-xanh'), 'http://may-xanh.cinema.localhost:8088');
+  assert.equal(shopUrl('https://admin.rapviet.vn', 'hai-dang'), 'https://hai-dang.rapviet.vn');
+  for (const url of ['http://localhost:18081', 'http://127.0.0.1:18081', 'https://api.rapviet.vn'])
+    assert.equal(shopUrl(url, 'may-xanh'), 'http://may-xanh.localhost:4200');
 });

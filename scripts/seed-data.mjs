@@ -277,3 +277,11 @@ export function assertSeedTarget(coreUrl, staffPassword, examplePassword) {
   if (!local && staffPassword === examplePassword)
     throw new Error(`${host} không phải máy mình: không nạp bằng mật khẩu mẫu, hãy đặt SEED_STAFF_PASSWORD khác`);
 }
+
+/** Trang của rạp, suy từ nơi đã nạp: admin.<miền> là cụm, còn lại là máy dev. */
+export function shopUrl(coreUrl, slug) {
+  const { protocol, hostname, port } = new URL(coreUrl);
+  const domain = /^admin\.(.+)$/.exec(hostname)?.[1];
+  if (!domain) return `http://${slug}.localhost:4200`;
+  return `${protocol}//${slug}.${domain}${port ? `:${port}` : ''}`;
+}
