@@ -45,7 +45,8 @@ export function timelineAxis(shows: TimelineShow[], cleanup = 15): { startHour: 
   imports: [IconDirective],
   styles: `
     :host { display: contents; }
-    /* Khung rộng hơn 24 giờ thì lưới giãn cho kín, không hở nền bên phải. */
+    /* Khung rộng hơn trục giờ thì lưới giãn cho kín; phần dư không bấm tạo suất được nên không vẽ vạch, không đổi con trỏ. */
+    .cb-tl__lane::after { content: ''; position: absolute; inset: 0 0 0 calc(var(--hours) * var(--hour) + 1px); background: var(--surface-raised); cursor: default; }
     .cb-tl__grid { min-width: 100%; grid-template-columns: var(--rooms) minmax(calc(var(--hours) * var(--hour)), 1fr); }
     /* Suất đang focus không nằm dưới cột phòng dính trái. */
     .cb-tl__scroll { scroll-padding: 0 6px 0 calc(var(--rooms) + 6px); }
