@@ -19,10 +19,13 @@ export function pageLoadFailed(e: NavigationError): void {
 }
 
 async function reloadOrTell(url: string, router: Router, redirect: (url: string) => void, toast: ToastService): Promise<void> {
-  const shown = router.lastSuccessfulNavigation();
+  const page = () => router.url.split('?')[0];
+  const shown = page();
+  const failed = router.currentNavigation()?.id;
   const can = navigator.onLine && !reloadedRecently(url) && (await reachable());
-  // Trong lúc chờ khách đã sang màn khác thì thôi.
-  if (router.lastSuccessfulNavigation() !== shown) return;
+  // Trong lúc chờ khách đã sang, hoặc đang sang màn khác thì thôi.
+  const next = router.currentNavigation()?.id ?? failed;
+  if (page() !== shown || next !== failed) return;
   if (can && markReload(url)) return redirect(url);
   toast.show({
     tone: 'warning',

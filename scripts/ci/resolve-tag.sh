@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # resolve-tag.sh <app> — tag image GHCR để deploy. TAG có ⇒ kiểm dạng và kiểm tồn tại rồi dùng (cho phép quay về bản cũ);
-# TAG trống ⇒ commit mới nhất trong lịch sử HEAD có image.
-# env: OWNER, TOKEN (GITHUB_TOKEN quyền packages: read), TAG. Chạy trong repo git đủ lịch sử.
+# TAG trống ⇒ image của đúng commit HEAD.
+# env: OWNER, TOKEN (GITHUB_TOKEN quyền packages: read), TAG.
 set -euo pipefail
 app=${1:?app}
 # CI chỉ đẩy tag 12 ký tự SHA; kiểm trước vì TAG do người bấm gõ, còn đi tiếp sang grep và helm --set.
@@ -15,8 +15,7 @@ if [ -n "${TAG:-}" ]; then
   grep -qx -- "$TAG" <<< "$tags" || { echo "ghcr.io/$repo không có image tag $TAG" >&2; exit 1; }
   echo "$TAG"; exit 0
 fi
-for sha in $(git log --first-parent --format=%H -n 500 HEAD); do
-  t=${sha::12}
-  grep -qx -- "$t" <<< "$tags" && { echo "$t"; exit 0; }
-done
-echo "$app chưa có image nào khớp 500 commit gần nhất của nhánh" >&2; exit 1
+# CI đóng image ở mọi commit của main: commit mới nhất chưa có nghĩa là CI còn chạy hoặc đỏ. Dừng, không lặng lẽ lấy bản cũ.
+t=$(git rev-parse HEAD); t=${t::12}
+grep -qx -- "$t" <<< "$tags" || { echo "$app: commit $t chưa có image (CI còn chạy hoặc đỏ). Chờ CI xanh, hoặc điền tag muốn dùng." >&2; exit 1; }
+echo "$t"

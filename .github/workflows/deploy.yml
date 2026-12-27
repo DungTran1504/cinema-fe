@@ -1,7 +1,7 @@
 name: deploy
 
 # Deploy bấm tay từng app: Actions → deploy → Run workflow, chọn môi trường, tick app,
-# để trống tag = image mới nhất của nhánh đã chọn.
+# để trống tag = image của commit mới nhất ở nhánh đã chọn (chưa có image thì dừng).
 # Repo công khai + runner tự host: chỉ được thêm sự kiện bấm tay, không bao giờ push/pull_request.
 on:
   workflow_dispatch:
@@ -24,7 +24,7 @@ on:
         type: boolean
         default: false
       tag:
-        description: Tag image (12 ký tự SHA) — để trống = bản mới nhất; điền tag cũ = quay về
+        description: Tag image (12 ký tự SHA) — để trống = commit mới nhất; điền tag cũ = quay về
         type: string
         required: false
         default: ''

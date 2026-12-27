@@ -17,7 +17,7 @@ runs() {
   awk '{ match($0, /^ */); n = RLENGTH }
     on && NF && n <= ind { on = 0 }
     on { print; next }
-    /^ *(- )?run:/ { ind = n + ($1 == "-" ? 2 : 0); if ($NF == "|" || $NF == ">") on = 1; else print }' "$1" 2>/dev/null
+    /^ *(- )?run:/ { ind = n + ($1 == "-" ? 2 : 0); if ($NF ~ /^[|>][-+0-9]*$/) on = 1; else print }' "$1" 2>/dev/null
 }
 CI=$(job "$W" ci); IMG=$(job "$W" image); PLAN=$(job "$DEP" plan); RUN=$(job "$DEP" deploy)
 
@@ -25,7 +25,7 @@ check "ci: chạy khi có PR và khi push main" 'top "$W" on | grep -q "^  pull_
 check "ci: không có sự kiện nào khác" '[ "$(top "$W" on | grep -E "^  [a-z_]+:" | tr -d " " | sort | tr -d "\n")" = "pull_request:push:" ]'
 check "ci: quyền mặc định chỉ contents: read" '[ "$(top "$W" permissions | tr -d " \n")" = "permissions:contents:read" ]'
 check "ci: PR mới huỷ bản cũ, push main không chung nhóm" 'top "$W" concurrency | grep -q "github.run_id" && top "$W" concurrency | grep -q "cancel-in-progress: \${{ github.event_name == .pull_request. }}"'
-check "ci: không chạy gì trên runner tự host" '! grep -q "self-hosted" "$W"'
+check "ngoài deploy.yml, không workflow nào nhắc tới runner tự host" '[ -f "$W" ] && ! find "$ROOT/.github/workflows" -type f ! -name deploy.yml -exec grep -lE "self-hosted|cinema-(gcp|k3d)" {} + | grep -q .'
 check "ci: chỉ job image có packages: write" '[ "$(grep -c ": write" "$W")" = 1 ] && grep -q "packages: write" <<< "$IMG" && ! grep -q "write-all" "$W"'
 check "ci: job image chỉ khi push main, sau job ci" 'grep -qF "if: github.event_name == '\''push'\'' && github.ref == '\''refs/heads/main'\''" <<< "$IMG" && grep -q "^    needs: ci$" <<< "$IMG"'
 check "ci: giữ các bước cũ, timeout 20 phút" '(for s in "npm ci" "npm run lint" "npm test" "npm run test:tz" "npm run build"; do grep -qx "      - run: $s" <<< "$CI" || exit 1; done) && grep -q "timeout-minutes: 20$" <<< "$CI"'

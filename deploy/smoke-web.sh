@@ -31,7 +31,7 @@ received() {
 check() { if eval "$2"; then echo "OK   $url ⇒ $1"; else echo "SAI  $url ⇒ cần $1; nhận $(received)${note:-}"; fail=1; fi; }
 # behind <mô tả khi không có Access> <điều kiện>: có Access thì phải bị chặn trước khi tới cụm.
 behind() {
-  if [ "$ACCESS" != 1 ]; then check "$1" "$2"; return; fi
+  if [ "$ACCESS" = 0 ]; then check "$1" "$2"; return; fi
   local note=
   case $code in 200|401) note=' — KHÔNG qua Access, đang mở ra internet: DỪNG LẠI' ;; esac
   check "302 về Cloudflare Access" on_access
@@ -46,7 +46,7 @@ for path in / /don/x/ve; do
   [ -n "$js" ] || js=$(grep -oE '(src|href)="[^"]+\.js"' "$TMP/body" | sed -n '1{s/^[^"]*"//;s/"$//;p;}')
 done
 get "$web/"
-check "cookie giữ khách ở một pod" 'hdr set-cookie | grep -q "^cb-web="'
+check "cookie giữ khách ở một pod" 'grep -qi "^set-cookie: *cb-web=" "$TMP/head"'
 get "$admin/"
 check "200, trang quản trị rạp" '[ "$code" = 200 ] && title "Quản trị rạp"'
 get "$platform/"
@@ -66,7 +66,7 @@ get "$web/api/v1/core/public/tenant" -H "X-Tenant: $slug"
 check "200, JSON" '[ "$code" = 200 ] && json'
 get "$admin/api/v1/core/admin/cinemas"
 check "401, không phải HTML" '[ "$code" = 401 ] && ! html'
-if [ "$ACCESS" != 1 ]; then
+if [ "$ACCESS" = 0 ]; then
   get "$platform/api/v1/core/platform/tenants"
   check "401, không phải HTML" '[ "$code" = 401 ] && ! html'
 fi

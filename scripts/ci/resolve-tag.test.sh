@@ -21,7 +21,9 @@ export CURL_LOG="$TMP/curl.log"
 fail=0
 run() { : > "$CURL_LOG"; (cd "$G" && PATH="$TMP:$PATH" OWNER=O TOKEN=x "$@" bash "$DIR/resolve-tag.sh" booking-web 2>&1); }
 check() { if [ "$2" = "$3" ]; then echo "OK   $1"; else echo "SAI  $1: muốn '$3', nhận '$2'"; fail=1; fi; }
-check "để trống ⇒ image mới nhất có trong lịch sử nhánh" "$(run env FAKE_TAGS="[\"$c1\",\"$c2\",\"dev\"]" TAG=)" "$c2"
+check "để trống ⇒ image của đúng commit mới nhất" "$(run env FAKE_TAGS="[\"$c1\",\"$c2\",\"$c3\",\"dev\"]" TAG=)" "$c3"
+out=$(run env FAKE_TAGS="[\"$c1\",\"$c2\"]" TAG=); rc=$?
+check "để trống mà commit mới nhất chưa có image (CI đang chạy hoặc đỏ) ⇒ dừng, không lấy bản cũ" "$rc:$(grep -c "$c3 chưa có image" <<< "$out"):$(grep -cx "$c2" <<< "$out")" "1:1:0"
 check "tag chỉ định có trên GHCR ⇒ dùng (kể cả cũ hơn để quay về)" "$(run env FAKE_TAGS="[\"$c1\",\"$c2\"]" TAG="$c1")" "$c1"
 out=$(run env FAKE_TAGS="[\"$c1\"]" TAG="$c3"); rc=$?
 check "tag chỉ định không có trên GHCR ⇒ lỗi" "$rc:$(grep -c 'không có image' <<< "$out")" "1:1"

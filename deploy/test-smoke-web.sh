@@ -46,6 +46,8 @@ class Ingress(BaseHTTPRequestHandler):
             headers['Content_Security_Policy'] = CSP
         if bad != 'thieu-cookie':
             headers['Set_Cookie'] = 'cb-web=abc; Path=/; HttpOnly; SameSite=Lax'
+        if bad == 'them-cookie':
+            headers['Set-Cookie'] = '__cf_bm=xyz; Path=/'
         self.reply(200, page(app), 'text/html', **headers)
 
     def not_found(self):
@@ -159,6 +161,8 @@ go thieu-csp http $K
 check "thiếu CSP ⇒ SAI hai trang khách" 'only "$T/ " "$T/don/x/ve"'
 go thieu-cookie http $K
 check "không có cookie giữ khách ở một pod ⇒ SAI" 'only "$T/ "'
+go them-cookie http $K
+check "Cloudflare thêm cookie riêng phía sau ⇒ vẫn đạt" '[ $rc = 0 ] && [ -z "$sai" ]'
 go cloudflare-nho-index http $K
 check "index.html không no-cache ⇒ SAI hai trang khách" 'only "$T/ " "$T/don/x/ve"'
 go nham-app http $K
@@ -181,6 +185,8 @@ go lo-noi-bo http $K
 check "/internal, /actuator không 404 ⇒ SAI" 'only "$Y/internal/x" "$Y/actuator/health"'
 ACCESS=0 go thieu-mien-goc http $G
 check "miền gốc không ra trang khách ⇒ SAI" 'only "//$G:$PORT/ "'
+ACCESS=true go xong http $G
+check "ACCESS=true ⇒ vẫn kiểm Access, trang đang mở là SAI" 'only "platform.$G:$PORT/ " "pay.$G:$PORT/admin/chaos"'
 ACCESS=1 go nen-tang-mo http $G
 check "ACCESS=1 mà trang nền tảng trả 200 ⇒ SAI, nói rõ đang mở" 'only "platform.$G:$PORT/ " && grep -q "KHÔNG qua Access" <<< "$sai"'
 ACCESS=1 go nut-van-mo http $G

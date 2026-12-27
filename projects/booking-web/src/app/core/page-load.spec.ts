@@ -17,6 +17,7 @@ const PAY = '/suat/1/thanh-toan';
 
 describe('không tải được mã của màn', () => {
   let error: Error;
+  let loaded: () => void;
   const redirect = vi.fn<(url: string) => void>();
   const probe = vi.fn<typeof fetch>();
 
@@ -30,6 +31,7 @@ describe('không tải được mã của màn', () => {
     router.resetConfig([
       { path: '', component: SeenPage },
       { path: 'dang-xem', component: SeenPage },
+      { path: 'tai-cham', loadComponent: () => new Promise<typeof SeenPage>((ok) => (loaded = () => ok(SeenPage))) },
       { path: 'rap-tam-ngung', loadComponent: broken },
       { path: 'suat/:id/thanh-toan', loadComponent: broken },
       { path: 've', loadComponent: broken },
@@ -151,6 +153,34 @@ describe('không tải được mã của màn', () => {
     expect(redirect).not.toHaveBeenCalled();
     expect(toast()).toBeNull();
     expect(sessionStorage.getItem('cb-reload')).toBeNull();
+  });
+
+  it('đang hỏi thử mà khách bấm sang màn khác đang tải dở thì không kéo ngược', async () => {
+    let answer!: (r: Response) => void;
+    probe.mockImplementation(() => new Promise((ok) => (answer = ok)));
+    const { start, go, toast } = app();
+    await go('/dang-xem');
+    await go(PAY);
+    const slow = start('/tai-cham');
+    await new Promise((r) => setTimeout(r));
+    answer(new Response(null, { status: 200 }));
+    await new Promise((r) => setTimeout(r));
+    expect(redirect).not.toHaveBeenCalled();
+    expect(toast()).toBeNull();
+    loaded();
+    expect(await slow).toBeNull();
+  });
+
+  it('đang hỏi thử mà chỉ đổi tham số trên màn cũ thì vẫn tải lại', async () => {
+    let answer!: (r: Response) => void;
+    probe.mockImplementation(() => new Promise((ok) => (answer = ok)));
+    const { go } = app();
+    await go('/dang-xem');
+    await go(PAY);
+    await go('/dang-xem?ngay=2026-12-28');
+    answer(new Response(null, { status: 200 }));
+    await go('/dang-xem?ngay=2026-12-28');
+    expect(redirect.mock.calls).toEqual([[PAY]]);
   });
 
   it('chưa có màn nào hiện thì thông báo không tự tắt', async () => {
