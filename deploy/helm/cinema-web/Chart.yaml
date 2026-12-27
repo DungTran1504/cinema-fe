@@ -1,0 +1,5 @@
+apiVersion: v2
+name: cinema-web
+description: Chart chung cho một app Angular của hệ thống đặt vé (nginx, file tĩnh; mỗi app một release riêng).
+type: application
+version: 0.1.0

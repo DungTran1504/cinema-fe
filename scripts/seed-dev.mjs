@@ -1,4 +1,5 @@
 // Nạp dữ liệu mẫu brief §12 vào backend local qua API thật. Chạy lại được: tìm theo slug, tên cụm, tên phòng, tên phim, email.
+import { readFileSync } from 'node:fs';
 import {
   MOVIES,
   PRICES,
@@ -7,16 +8,19 @@ import {
   STAFF,
   TENANTS,
   addDays,
+  assertSeedTarget,
   daySchedule,
   isMonday,
   missingShowtimes,
   needsSampleSale,
   pickSeats,
   roomLayout,
+  shopUrl,
   vnDateKeys,
 } from './seed-data.mjs';
 
-const CORE = (process.env.CORE_URL ?? 'http://localhost:18081') + '/api/v1/core';
+const CORE_URL = process.env.CORE_URL ?? 'http://localhost:18081';
+const CORE = CORE_URL + '/api/v1/core';
 const BOOKING = (process.env.BOOKING_URL ?? 'http://localhost:18082') + '/api/v1/booking';
 const ADMIN_EMAIL = process.env.SEED_ADMIN_EMAIL;
 const ADMIN_PASSWORD = process.env.SEED_ADMIN_PASSWORD;
@@ -236,6 +240,10 @@ async function main() {
       `Thiếu biến môi trường: ${missing.join(', ')} (xem scripts/seed-dev.example.env)`,
     );
   if (STAFF_PASSWORD.length < 8) throw new Error('SEED_STAFF_PASSWORD phải từ 8 ký tự');
+  const example = readFileSync(new URL('./seed-dev.example.env', import.meta.url), 'utf8');
+  const examplePassword = /^SEED_STAFF_PASSWORD=(.*)$/m.exec(example)?.[1].trim();
+  if (!examplePassword) throw new Error('seed-dev.example.env thiếu SEED_STAFF_PASSWORD');
+  assertSeedTarget(CORE_URL, STAFF_PASSWORD, examplePassword);
 
   const days = vnDateKeys(7, new Date());
   const tomorrow = days[1];
@@ -305,9 +313,7 @@ async function main() {
       `Suất mẫu ${other.name} (${otherOwn.seeded[0].name} · ${s.room} ${hhmm(otherRoom.startsAt)} ngày mai): ${otherRoom.id}`,
     );
   }
-  console.log(
-    `Trang rạp: http://${TENANTS[0].slug}.localhost:4200  http://${TENANTS[1].slug}.localhost:4200`,
-  );
+  console.log(`Trang rạp: ${TENANTS.map((t) => shopUrl(CORE_URL, t.slug)).join('  ')}`);
   console.log(
     `Tài khoản: chu-rap@, quan-ly@, thu-ngan@, soat-ve@<slug>.example.com (mật khẩu SEED_STAFF_PASSWORD)`,
   );

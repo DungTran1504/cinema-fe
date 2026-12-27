@@ -87,6 +87,16 @@ Thư viện dùng **dạng mã nguồn** qua `paths` trong `tsconfig.json`, khô
 - `session.user()` là object mới sau mỗi lần phiên tự làm mới (15 phút), dù vẫn là một người. `linkedSignal`, `effect` theo người đăng nhập phải đọc `id` qua `computed()`, nếu không hộp đang mở sẽ tự mất.
 - Dữ liệu dựng phiên cho spec ở `@cinema/staff/testing`. Spec không phải khai `STAFF_APP`: `src/test-providers.ts` của project khai sẵn (`providersFile` trong `angular.json`).
 
+## Triển khai
+
+Chart `deploy/helm/cinema-web` dùng chung cho ba app, values ở `deploy/values/`.
+
+- CI: PR kiểm script, chart, image; push `main` đẩy `ghcr.io/dungtran1504/cinema-fe-<app>:<12 ký tự SHA>` cho cả ba app.
+- Cụm: Actions → `deploy` → Run workflow, chọn `gcp` hoặc `k3d`, tick app; `tag` trống là bản mới nhất, điền tag cũ là quay về. Chạy trên runner tự host nhãn `cinema-<env>`.
+- Repo công khai: workflow chạy trên runner tự host chỉ được `workflow_dispatch`.
+- Máy mình (k3d): `deploy/dev-deploy.sh`; nạp rạp mẫu `deploy/seed-cluster.sh k3d`; kiểm qua ingress `deploy/smoke-web.sh http cinema.localhost:8088 may-xanh`.
+- Sửa script, chart, workflow: chạy `scripts/ci/test-workflow.sh`, `scripts/ci/*.test.sh`, `deploy/test-*.sh` (render: `ENV=k3d` và `ENV=gcp`), `actionlint`.
+
 ## Quy trình git
 
 - Nhánh + PR, base luôn `main`, không mở PR chồng. Claude tự commit, push nhánh, mở PR; **chỉ merge khi người dùng nói "duyệt" hoặc "merge"**.

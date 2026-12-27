@@ -4,11 +4,11 @@ import { inject, InjectionToken } from '@angular/core';
 const SLUG = /^[a-z0-9][a-z0-9-]{1,30}[a-z0-9]$/;
 const RESERVED = new Set(['admin', 'platform', 'pay', 'api', 'ws', 'www', 'grafana', 'mail']);
 
-/** Slug rạp từ tên miền: "may-xanh.localhost" hoặc "may-xanh.<domain>"; không hợp lệ ⇒ null. */
+/** Slug rạp từ tên miền: "may-xanh.localhost" hoặc "may-xanh.<domain>" (cả cinema.localhost của k3d); không hợp lệ ⇒ null. */
 export function slugFromHost(hostname: string): string | null {
   const parts = hostname.toLowerCase().split('.');
   const isLocal = parts.length === 2 && parts[1] === 'localhost';
-  if (!isLocal && (parts.length < 3 || parts[parts.length - 1] === 'localhost')) return null;
+  if (!isLocal && parts.length < 3) return null;
   if (parts.every((p) => /^\d+$/.test(p))) return null;
   const slug = parts[0];
   return SLUG.test(slug) && !RESERVED.has(slug) ? slug : null;

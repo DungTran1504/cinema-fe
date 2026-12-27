@@ -1,0 +1,23 @@
+# Tên app (bắt buộc): booking-web, cinema-admin, platform-admin.
+name: ""
+image:
+  repository: ""
+  tag: ""
+  pullPolicy: IfNotPresent
+imagePullSecrets:
+  - ghcr-pull
+replicas: 1
+resources:
+  requests:
+    cpu: 10m
+    memory: 16Mi
+  limits:
+    memory: 64Mi
+ingress:
+  className: traefik
+  hosts: []
+  # Độ ưu tiên router của Traefik (bắt buộc). Phải nhỏ hơn 30 để thua mọi route API (mặc định = độ dài luật).
+  priority: null
+podAnnotations: {}
+# Giây trước khi pod rời nút NotReady/Unreachable (mặc định k8s 300). Để trống = mặc định.
+tolerationSeconds: null

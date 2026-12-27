@@ -1,14 +1,19 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
+import { spawnSync } from 'node:child_process';
+import { readFileSync } from 'node:fs';
+import { fileURLToPath } from 'node:url';
 import {
   MOVIES,
   ROOM_SPECS,
+  assertSeedTarget,
   daySchedule,
   isMonday,
   missingShowtimes,
   needsSampleSale,
   pickSeats,
   roomLayout,
+  shopUrl,
   vnDateKeys,
 } from './seed-data.mjs';
 
@@ -110,4 +115,38 @@ test('bán mẫu: chỉ suất chưa có ghế nào bán hay đang giữ', () =>
   assert.equal(needsSampleSale(seats('AVAILABLE', 'SOLD')), false);
   assert.equal(needsSampleSale(seats('AVAILABLE', 'HELD')), false);
   assert.equal(needsSampleSale(seats('PENDING_PAYMENT', 'AVAILABLE')), false);
+});
+
+test('mật khẩu mẫu chỉ dùng cho máy mình', () => {
+  const sample = 'mat-khau-mau';
+  for (const url of ['https://admin.x.vn', 'http://localhost.x.vn', 'http://127.0.0.1.x.vn'])
+    assert.throws(() => assertSeedTarget(url, sample, sample), /mật khẩu mẫu/);
+  assert.doesNotThrow(() => assertSeedTarget('https://admin.x.vn', 'mat-khau-khac', sample));
+  for (const url of ['http://localhost:18081', 'http://127.0.0.1:18081', 'http://admin.cinema.localhost:8088'])
+    assert.doesNotThrow(() => assertSeedTarget(url, sample, sample));
+});
+
+test('seed-dev dừng trước lời gọi API đầu tiên khi mật khẩu mẫu trỏ ra ngoài', () => {
+  const env = readFileSync(new URL('./seed-dev.example.env', import.meta.url), 'utf8');
+  const sample = /^SEED_STAFF_PASSWORD=(.*)$/m.exec(env)[1].trim();
+  // .invalid không bao giờ phân giải được: lỡ gọi API thì cũng không ra ngoài
+  const run = spawnSync(process.execPath, [fileURLToPath(new URL('./seed-dev.mjs', import.meta.url))], {
+    encoding: 'utf8',
+    env: {
+      CORE_URL: 'https://admin.cinema.invalid',
+      SEED_ADMIN_EMAIL: 'a@cinema.invalid',
+      SEED_ADMIN_PASSWORD: 'khong-dung-toi',
+      SEED_STAFF_PASSWORD: sample,
+    },
+  });
+  assert.equal(run.status, 1);
+  assert.match(run.stderr, /mật khẩu mẫu/);
+  assert.ok(!run.stderr.includes(sample));
+});
+
+test('địa chỉ trang rạp theo nơi đã nạp', () => {
+  assert.equal(shopUrl('http://admin.cinema.localhost:8088', 'may-xanh'), 'http://may-xanh.cinema.localhost:8088');
+  assert.equal(shopUrl('https://admin.rapviet.vn', 'hai-dang'), 'https://hai-dang.rapviet.vn');
+  for (const url of ['http://localhost:18081', 'http://127.0.0.1:18081', 'https://api.rapviet.vn'])
+    assert.equal(shopUrl(url, 'may-xanh'), 'http://may-xanh.localhost:4200');
 });

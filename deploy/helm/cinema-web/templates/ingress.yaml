@@ -1,0 +1,26 @@
+{{- if .Values.ingress.hosts }}
+apiVersion: networking.k8s.io/v1
+kind: Ingress
+metadata:
+  name: {{ include "cinema-web.name" . }}
+  labels:
+    {{- include "cinema-web.labels" . | nindent 4 }}
+  annotations:
+    # Path "/" trùm cả /api và /ws của backend trên cùng host, nên phải ghi rõ độ ưu tiên thấp.
+    traefik.ingress.kubernetes.io/router.priority: {{ required "ingress.priority là bắt buộc" .Values.ingress.priority | quote }}
+spec:
+  ingressClassName: {{ .Values.ingress.className }}
+  rules:
+    {{- range $host := .Values.ingress.hosts }}
+    - host: {{ $host | quote }}
+      http:
+        paths:
+          - path: /
+            pathType: Prefix
+            backend:
+              service:
+                name: {{ include "cinema-web.name" $ }}
+                port:
+                  name: http
+    {{- end }}
+{{- end }}

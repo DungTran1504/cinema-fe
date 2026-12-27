@@ -1,0 +1,25 @@
+# Vào: chỉ từ Traefik (thăm dò của kubelet đi từ chính nút đó, k3s luôn cho qua). Ra: không đâu cả, pod chỉ trả file tĩnh.
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: {{ include "cinema-web.name" . }}
+  labels:
+    {{- include "cinema-web.labels" . | nindent 4 }}
+spec:
+  podSelector:
+    matchLabels:
+      {{- include "cinema-web.selector" . | nindent 6 }}
+  policyTypes:
+    - Ingress
+    - Egress
+  ingress:
+    - from:
+        - namespaceSelector:
+            matchLabels:
+              kubernetes.io/metadata.name: kube-system
+          podSelector:
+            matchLabels:
+              app.kubernetes.io/name: traefik
+      ports:
+        - port: 8080
+          protocol: TCP

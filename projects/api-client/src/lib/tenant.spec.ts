@@ -19,6 +19,15 @@ describe('tenant', () => {
       expect(slugFromHost(h)).toBeNull();
   });
 
+  it('slugFromHost: tên miền của cụm k3d', () => {
+    expect(slugFromHost('may-xanh.cinema.localhost')).toBe('may-xanh');
+    for (const h of ['admin.cinema.localhost', 'platform.cinema.localhost', 'pay.cinema.localhost', 'a.b.localhost']) expect(slugFromHost(h)).toBeNull();
+  });
+
+  it('slugFromHost: máy mình, tên ba nhãn đuôi .localhost lấy nhãn đầu', () => {
+    expect(slugFromHost('abc.b.localhost')).toBe('abc');
+  });
+
   it('gắn X-Tenant cho lời gọi công khai', () => {
     const { http, ctrl } = setup('may-xanh');
     http.get('/api/v1/core/public/cinemas').subscribe();

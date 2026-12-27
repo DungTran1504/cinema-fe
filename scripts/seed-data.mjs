@@ -269,3 +269,19 @@ export function pickSeats(layout, mode) {
   if (count === undefined) throw new Error(`Cách chọn ghế không hợp lệ: ${mode}`);
   return labels.slice(0, count);
 }
+
+/** Mật khẩu mẫu nằm công khai trong repo nên chỉ được nạp vào máy mình. */
+export function assertSeedTarget(coreUrl, staffPassword, examplePassword) {
+  const host = new URL(coreUrl).hostname;
+  const local = host === 'localhost' || host === '127.0.0.1' || host.endsWith('.localhost');
+  if (!local && staffPassword === examplePassword)
+    throw new Error(`${host} không phải máy mình: không nạp bằng mật khẩu mẫu, hãy đặt SEED_STAFF_PASSWORD khác`);
+}
+
+/** Trang của rạp, suy từ nơi đã nạp: admin.<miền> là cụm, còn lại là máy dev. */
+export function shopUrl(coreUrl, slug) {
+  const { protocol, hostname, port } = new URL(coreUrl);
+  const domain = /^admin\.(.+)$/.exec(hostname)?.[1];
+  if (!domain) return `http://${slug}.localhost:4200`;
+  return `${protocol}//${slug}.${domain}${port ? `:${port}` : ''}`;
+}
