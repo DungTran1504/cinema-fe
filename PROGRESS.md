@@ -536,3 +536,10 @@
     - Trang mở lên đã lỗi, bấm `Thử lại` bằng bàn phím xong thì focus về đầu trang.
     - Ở quầy, thông báo từ chối che một phần dải `Rạp đang bị khóa` tới khi tự ẩn; bấm nhanh nhiều ghế thì mỗi ghế một thông báo.
     - Lịch chiếu có thể còn ghi rạp đang khóa tới 60 giây sau khi mở khóa.
+
+## Lên cụm — image, chart, triển khai (chưa chạy trên cụm nào)
+
+- Có: image nginx cho ba app, chart `deploy/helm/cinema-web`, `deploy/deploy.sh`, `dev-deploy.sh`, `seed-cluster.sh`, `smoke-web.sh`.
+- CI kiểm script, chart và image ở mỗi PR; push `main` đẩy `ghcr.io/dungtran1504/cinema-fe-<app>:<12 ký tự SHA>`.
+- Workflow `deploy` bấm tay: chọn môi trường, tick app, ô `tag` để trống là bản mới nhất, điền tag cũ là quay về.
+- Chưa chạy: trên k3d hay GCP; workflow trên GitHub (job `image`, `deploy`); runner tự host cho `cinema-fe` chưa đăng ký.
