@@ -303,7 +303,7 @@ export class CheckoutPage {
     }
   }
 
-  /** Đóng bán khi chưa có đơn: nhả ghế ngay cho quầy bán; lỗi thì server tự nhả khi hết hạn. */
+  /** Đóng bán hoặc tạm ngưng bán online khi chưa có đơn: nhả ghế ngay cho quầy bán; lỗi thì server tự nhả khi hết hạn. */
   private async releaseHold(): Promise<void> {
     const id = this.id();
     const h = this.saved;
@@ -332,6 +332,7 @@ export class CheckoutPage {
       if (this.focusFirstError(this.serverErrors())) return;
     }
     if (e.code === 'ONLINE_SALES_PAUSED') {
+      if (this.hold()?.unsold) void this.releaseHold();
       this.tenantStore.pauseOnlineSales();
       void this.tenantStore.showPaused();
       return;

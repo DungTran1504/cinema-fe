@@ -247,6 +247,11 @@ describe('CheckoutPage', () => {
     await settle();
     expect(TestBed.inject(TenantStore).onlineSales()).toBe(false);
     expect(nav).toHaveBeenCalledWith(['/rap-tam-ngung'], { skipLocationChange: true });
+    // Khách không mua tiếp được: nhả ghế ngay để quầy bán, không đợi hết hạn giữ.
+    const release = ctrl.expectOne((r) => r.method === 'DELETE' && r.url === `${B}/holds/h1`);
+    release.flush(null);
+    await settle();
+    expect(loadHold('s1')).toBeNull();
   });
 
   it('server báo lỗi không thuộc ô nào ⇒ toast, bấm lại được', async () => {
