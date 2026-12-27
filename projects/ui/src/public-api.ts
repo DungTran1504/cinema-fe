@@ -5,6 +5,7 @@ export * from './lib/format/format.pipes';
 export * from './lib/format/today';
 export * from './lib/types';
 export * from './lib/platform-name';
+export * from './lib/chunk-error';
 export * from './lib/icon/icons-data';
 export * from './lib/icon/icon';
 export * from './lib/button/button';
