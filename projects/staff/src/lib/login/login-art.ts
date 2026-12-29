@@ -1,5 +1,5 @@
 import { ChangeDetectionStrategy, Component, inject } from '@angular/core';
-import { PLATFORM_NAME } from '@cinema/ui';
+import { PLATFORM_MARK, PLATFORM_NAME } from '@cinema/ui';
 import { STAFF_APP } from '../staff-app';
 
 /** Hình ghế trang trí: 6 hàng × 14 cột, chừa 2 lối đi. */
@@ -18,7 +18,7 @@ const SEATS = Array.from({ length: 84 }, (_, i) => {
   template: `
     <section class="lg-art" data-theme="dark" aria-hidden="true">
       <div class="ad-row">
-        <span class="lg-mark">«»</span>
+        <span class="lg-mark">{{ mark }}</span>
         <b class="lg-platform">{{ platform }}</b>
       </div>
       <div class="lg-seats">
@@ -36,6 +36,7 @@ const SEATS = Array.from({ length: 84 }, (_, i) => {
 })
 export class LoginArtComponent {
   protected readonly platform = PLATFORM_NAME;
+  protected readonly mark = PLATFORM_MARK;
   protected readonly about = inject(STAFF_APP).loginAbout;
   protected readonly seats = SEATS;
 }

@@ -56,6 +56,11 @@ describe('LoginPage', () => {
     expect(el.querySelector('.lg-art .lg-pitch__sub')!.textContent).toBe(TEST_APP.loginAbout);
   });
 
+  it('cột trái có ô chữ và tên nền tảng', () => {
+    const { el } = setup();
+    expect([el.querySelector('.lg-mark')!.textContent, el.querySelector('.lg-platform')!.textContent]).toEqual(['CO', 'CineOn']);
+  });
+
   it('trống thì báo lỗi, focus email', async () => {
     const { el, ctrl, input, submit } = setup();
     await submit('  ', '');

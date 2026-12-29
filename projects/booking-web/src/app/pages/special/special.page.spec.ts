@@ -16,7 +16,7 @@ describe('SpecialPage', () => {
   it('không tìm thấy rạp', () => {
     const el = render('notfound', provideFakeTenant({}, 'notfound'));
     expect(el.querySelector('.fl')!.hasAttribute('data-theme')).toBe(false);
-    expect(el.querySelector('.fl-head')!.textContent).toContain('«Tên nền tảng»');
+    expect(el.querySelector('.fl-head')!.textContent).toContain('CineOn');
     expect(el.querySelector('.cb-logo')).toBeNull();
     expect(el.textContent).toContain('Không tìm thấy rạp');
     expect(el.textContent).toContain('Địa chỉ này không khớp với rạp nào. Kiểm tra lại tên rạp trong đường dẫn, ví dụ mayxanh.«tên-miền».');
@@ -44,7 +44,7 @@ describe('SpecialPage', () => {
     const el = render('paused', provideFakeTenant(null, 'error'));
     expect(el.textContent).toContain('Rạp đang tạm dừng bán vé trên trang này.');
     expect(el.textContent).not.toContain('tại quầy');
-    expect(el.querySelector('.fl-head')!.textContent).toContain('«Tên nền tảng»');
+    expect(el.querySelector('.fl-head')!.textContent).toContain('CineOn');
     expect(el.querySelector('a[href="/tra-cuu"]')).not.toBeNull();
   });
 });

@@ -526,7 +526,7 @@
 - [x] Nút vặn sự cố (`payment-mock`, code ở cinema-be)
   - Mở từ menu của `platform-admin`, có mật khẩu riêng. Tắt bằng `PAYMOCK_CHAOS_ENABLED=false`: trang là 404 và menu mất mục trong 60 giây.
 - [x] Bước 7: kiểm tổng (27/12)
-  - Bốn câu đã chốt theo đề xuất (chi tiết trong kế hoạch bước 7 ở cinema-be). Chưa có tên nền tảng nên còn `«Tên nền tảng»`, đổi ở hằng số `PLATFORM_NAME`.
+  - Bốn câu đã chốt theo đề xuất (chi tiết trong kế hoạch bước 7 ở cinema-be). Tên nền tảng chốt ngày 29/12 là `CineOn`, ô chữ `CO`, đặt ở `projects/ui/src/lib/platform-name.ts`.
   - Vòng demo trên backend thật, chỉ qua giao diện: tạo rạp ⇒ chủ rạp đổi mật khẩu tạm ⇒ thêm cụm, phòng, giá, phim, suất, mở bán ⇒ khách mua online ⇒ Danh sách rạp tăng số vé ⇒ bật gửi trùng ×3 và trễ 4.000 ms, khách khác mua ⇒ đúng một vé, ba lần gửi ⇒ `Tắt hết` ⇒ khóa rạp ⇒ soát vé đã bán ⇒ mở khóa.
   - Ca biên trên backend thật: dừng từng dịch vụ lúc tạo, khóa, mở rạp và tạo lại khóa; cắt phản hồi ở từng bước rồi đối chiếu DB; hai tab cùng tạo một tên, cùng khóa một rạp; vào nhầm loại tài khoản; hết phiên ở Chi tiết rạp; mất mạng ở ba màn; máy ở Los Angeles; chỉ dùng bàn phím.
   - Chưa kiểm: Safari, Firefox, trình đọc màn hình, điện thoại thật, trên cụm.

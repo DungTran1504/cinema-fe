@@ -1,2 +1,4 @@
-/** Chưa có tên thì giữ chữ giữ chỗ của bản thiết kế; có tên thì chỉ sửa ở đây. */
-export const PLATFORM_NAME = '«Tên nền tảng»';
+/** Đổi tên thì sửa cả hai dòng này và `pay.html` của payment-mock (cinema-be). */
+export const PLATFORM_NAME = 'CineOn';
+/** Chữ trong ô vuông thay cho logo. */
+export const PLATFORM_MARK = 'CO';

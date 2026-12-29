@@ -73,7 +73,7 @@ describe('PLATFORM_APP', () => {
     harness.detectChanges();
     const el = harness.fixture.nativeElement as HTMLElement;
     expect(el.querySelector('.lg-intro .ad-sub')?.textContent).toBe('Dành cho chủ nền tảng.');
-    expect(el.querySelector('.lg-pitch__sub')?.textContent).toBe('Tạo rạp, theo dõi và khóa rạp trên «Tên nền tảng».');
+    expect(el.querySelector('.lg-pitch__sub')?.textContent).toBe('Tạo rạp, theo dõi và khóa rạp trên CineOn.');
     expect(el.querySelector('.lg-roles')).toBeNull();
   });
 });

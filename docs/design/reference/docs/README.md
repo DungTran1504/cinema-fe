@@ -26,7 +26,7 @@ Ba điều quyết định mọi màn hình:
 | Phân loại tuổi | `P`, `K`, `T13`, `T16`, `T18` — luôn bằng `AgeRating` | — |
 | Mã đơn, mã vé | `MX-7K3Q9P`, chữ `t-code` (JetBrains Mono) | — |
 
-- Tên rạp, phim, poster đều giả tưởng (Rạp Mây Xanh, Rạp Hải Đăng; *Hành Tinh Cuối Cùng*…). Không bắt chước thương hiệu có thật (CGV, Lotte, Galaxy, BHD, Beta, VNPay, MoMo…). Tên nền tảng chưa có: viết **«Tên nền tảng»** bằng chữ thường, không dựng logo.
+- Tên rạp, phim, poster đều giả tưởng (Rạp Mây Xanh, Rạp Hải Đăng; *Hành Tinh Cuối Cùng*…). Không bắt chước thương hiệu có thật (CGV, Lotte, Galaxy, BHD, Beta, VNPay, MoMo…). Tên nền tảng là **CineOn** (chốt 29/12/2026): viết bằng chữ thường, không dựng logo; bản vẽ cũ còn ghi «Tên nền tảng».
 
 ## Nền tảng hình ảnh
 
