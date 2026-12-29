@@ -2,7 +2,7 @@ import { ChangeDetectionStrategy, Component, computed, ElementRef, inject, signa
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { NavigationEnd, Router, RouterLink, RouterOutlet } from '@angular/router';
 import { AccountMenuComponent, SessionStore, UnsavedChanges, UnsavedDialogComponent } from '@cinema/staff';
-import { FieldComponent, FieldInputDirective, IconDirective, PLATFORM_NAME, StatusBadgeComponent } from '@cinema/ui';
+import { FieldComponent, FieldInputDirective, IconDirective, PLATFORM_MARK, PLATFORM_NAME, StatusBadgeComponent } from '@cinema/ui';
 import { filter } from 'rxjs';
 import { GRAFANA_URL } from '../core/platform-app';
 import { PlatformData } from '../core/platform-data';
@@ -27,6 +27,7 @@ export class PlatformShell {
   private readonly data = inject(PlatformData);
 
   protected readonly platform = PLATFORM_NAME;
+  protected readonly mark = PLATFORM_MARK;
   protected readonly role = 'Chủ nền tảng';
   protected readonly grafana = inject(GRAFANA_URL);
   protected readonly chaosUrl = this.data.chaosUrl;

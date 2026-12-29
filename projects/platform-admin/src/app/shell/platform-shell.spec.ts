@@ -138,7 +138,7 @@ describe('PlatformShell', () => {
 
   it('tên nền tảng, lời nhắc màu tím, tài khoản; không đặt data-theme', async () => {
     const { $ } = await setup();
-    expect([text($('.pf-logo')), text($('.ad-logo b')), text($('.ad-logo .ad-cap'))]).toEqual(['«»', '«Tên nền tảng»', 'Chủ nền tảng']);
+    expect([text($('.pf-logo')), text($('.ad-logo b')), text($('.ad-logo .ad-cap'))]).toEqual(['CO', 'CineOn', 'Chủ nền tảng']);
     expect(text($('.ad-sidefoot'))).toBe('Màu tím là của nền tảng, để không nhầm với trang quản trị của một rạp.');
     expect(text($('.ad-top button[aria-expanded]'))).toBe('MKMinh KhoaChủ nền tảng');
     // data-theme khai lại --brand, che màu tím đặt ở <html>
