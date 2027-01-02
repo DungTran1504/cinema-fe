@@ -69,6 +69,9 @@
                   }
                 </div>
               </div>
+              @if (picture(); as p) {
+                <app-save-ticket [picture]="p" (dismiss)="picture.set(undefined)" />
+              }
             }
           }
           @case ('noaccess') {

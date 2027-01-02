@@ -44,10 +44,32 @@ export function ticketQrBox(modules: number): { cell: number; size: number; x: n
   return { cell, size, x: Math.floor((W - size) / 2) };
 }
 
-/** Lưu vé thành ảnh PNG nền trắng chữ đen (in hoặc đưa soát vé khi mất mạng). */
+/** Cách đưa ảnh vé vào máy. `direct` tải luôn; ba cách kia hiện ảnh trước, kèm nút tải, nút chia sẻ, hoặc không nút nào. */
+export type SaveWay = 'direct' | 'download' | 'share' | 'hold';
+
+/**
+ * iPhone tải về thì ảnh nằm trong ứng dụng Tệp, chỉ bảng chia sẻ mới đưa được vào Ảnh.
+ * Trang mở bên trong Zalo, Facebook trên Android bấm tải không ra gì và cũng không báo lỗi.
+ */
+export function saveWay(ua: string, touch: { points: number; primary: boolean }, canShare: boolean): SaveWay {
+  const apple = /iPhone|iPad|iPod/.test(ua) || (ua.includes('Macintosh') && touch.points > 1);
+  if (apple) return canShare ? 'share' : 'hold';
+  if (/; wv\)|Version\/[\d.]+ Chrome\/|Zalo|FBA[NV]|Instagram|Line\//.test(ua)) return 'hold';
+  return touch.primary ? 'download' : 'direct';
+}
+
+export interface TicketPicture {
+  file: File;
+  /** Địa chỉ `data:` để hiện ảnh: nhấn giữ để lưu chạy được cả trong app khác, địa chỉ `blob:` thì không. */
+  src: string;
+  alt: string;
+  way: SaveWay;
+}
+
+/** Vé thành ảnh PNG nền trắng chữ đen (in hoặc đưa soát vé khi mất mạng). */
 @Injectable({ providedIn: 'root' })
 export class TicketImage {
-  async save(d: TicketCardData, fileName: string): Promise<void> {
+  async make(d: TicketCardData, fileName: string): Promise<TicketPicture> {
     const lines = ticketImageLines(d);
     const text = lines.join(' ');
     await Promise.all([document.fonts.load(TITLE, text), document.fonts.load(BODY, text)]);
@@ -91,13 +113,31 @@ export class TicketImage {
 
     const blob = await new Promise<Blob | null>((res) => canvas.toBlob(res, 'image/png'));
     if (!blob) throw new Error('Không tạo được ảnh');
-    const url = URL.createObjectURL(blob);
+    const file = new File([blob], fileName, { type: 'image/png' });
+    const touch = { points: navigator.maxTouchPoints, primary: matchMedia('(pointer: coarse)').matches };
+    const way = saveWay(navigator.userAgent, touch, !!navigator.canShare?.({ files: [file] }));
+    return { file, way, src: canvas.toDataURL('image/png'), alt: `Ảnh vé ${d.code}, ghế ${d.seats.join(', ')}` };
+  }
+
+  download(file: File): void {
+    const url = URL.createObjectURL(file);
     const a = document.createElement('a');
     a.href = url;
-    a.download = fileName;
+    a.download = file.name;
     document.body.appendChild(a);
     a.click();
     a.remove();
-    setTimeout(() => URL.revokeObjectURL(url), 1000);
+    // Có máy hỏi khách rồi mới đọc file: thu hồi sớm là tải hỏng.
+    setTimeout(() => URL.revokeObjectURL(url), 60_000);
+  }
+
+  /** false: máy không mở được bảng chia sẻ. Khách tự đóng bảng thì không tính. */
+  async share(file: File): Promise<boolean> {
+    try {
+      await navigator.share({ files: [file] });
+      return true;
+    } catch (e) {
+      return (e as Error).name === 'AbortError';
+    }
   }
 }
