@@ -173,6 +173,7 @@
   - Kiểm bằng Playwright (390 + 1440, Mây Xanh, đơn thật đã trả): khớp `09-tra-cuu-ve.phone/.desktop` (chỉ khác dữ liệu); mã gõ thường có dấu cách + SĐT có dấu cách/`+84`/dấu chấm đều tra được; Enter trong ô SĐT gửi form; Back từ vé về kết quả; context mới mở `?ma=` ⇒ tra rồi `Mở vé` được. Quá giới hạn thật (11 lần/phút) ⇒ `Bạn tra cứu quá nhiều lần`; 404 và mất mạng bằng route giả. Tương phản mọi chữ phụ ≥ 4,5, không tràn ngang ở 390.
 - [x] 10 · Trạng thái đặc biệt (ngừng bán, hết vé, tạm ngưng online, không tìm thấy rạp, lỗi mạng)
   - [x] Phần rạp: không tìm thấy rạp, tạm ngưng bán online (`SpecialPage`, 390 và 1440 khớp ảnh thiết kế).
+    - Từ cinema-fe#21, câu "không tìm thấy rạp" bỏ ví dụ `mayxanh.«tên-miền»` nên ngắn hơn ảnh thiết kế.
     - Tắt bán online ⇒ màn 1–4 (route `data.sales`) hiện trang tạm ngưng, giữ nguyên địa chỉ; `tra-cuu`, `don/:id/*` không bị chặn. Giữ ghế / tạo đơn bị `ONLINE_SALES_PAUSED` ⇒ ngưng ngay + chuyển trang, rồi hỏi lại rạp vì sao; chưa biết chắc rạp không bị khóa thì không mời ra quầy. Đang tạm ngưng mà vào lại màn mua vé thì hỏi lại, rạp mở lại là vào được, không phải tải lại trang.
     - Trang tạm ngưng bỏ nút về (trang chủ cũng đang tạm ngưng); rạp bị nền tảng khóa dùng chung trang này, bỏ câu mời ra quầy vì quầy cũng ngừng bán.
   - [x] Ngừng bán, hết vé, lỗi mạng (màn chọn ghế, thanh toán, vé; 390 khớp ảnh thiết kế).
@@ -530,7 +531,7 @@
   - Bốn câu đã chốt theo đề xuất (chi tiết trong kế hoạch bước 7 ở cinema-be). Tên nền tảng chốt ngày 29/12 là `CineOn`, ô chữ `CO`, đặt ở `projects/ui/src/lib/platform-name.ts`.
   - Vòng demo trên backend thật, chỉ qua giao diện: tạo rạp ⇒ chủ rạp đổi mật khẩu tạm ⇒ thêm cụm, phòng, giá, phim, suất, mở bán ⇒ khách mua online ⇒ Danh sách rạp tăng số vé ⇒ bật gửi trùng ×3 và trễ 4.000 ms, khách khác mua ⇒ đúng một vé, ba lần gửi ⇒ `Tắt hết` ⇒ khóa rạp ⇒ soát vé đã bán ⇒ mở khóa.
   - Ca biên trên backend thật: dừng từng dịch vụ lúc tạo, khóa, mở rạp và tạo lại khóa; cắt phản hồi ở từng bước rồi đối chiếu DB; hai tab cùng tạo một tên, cùng khóa một rạp; vào nhầm loại tài khoản; hết phiên ở Chi tiết rạp; mất mạng ở ba màn; máy ở Los Angeles; chỉ dùng bàn phím.
-  - Chưa kiểm: Safari, Firefox, trình đọc màn hình, điện thoại thật, trên cụm.
+  - Chưa kiểm: Safari, Firefox, trình đọc màn hình, điện thoại thật.
   - Minor để sau (đủ danh sách trong mô tả PR bước 7):
     - Trang nền tảng cho máy tính: dưới 900px phần bên phải bị cắt, gồm cả nút tài khoản.
     - Không có chỗ sửa email chủ rạp; lỡ tạo với email sai thì phải tạo rạp khác.
@@ -538,9 +539,12 @@
     - Ở quầy, thông báo từ chối che một phần dải `Rạp đang bị khóa` tới khi tự ẩn; bấm nhanh nhiều ghế thì mỗi ghế một thông báo.
     - Lịch chiếu có thể còn ghi rạp đang khóa tới 60 giây sau khi mở khóa.
 
-## Lên cụm — image, chart, triển khai (chưa chạy trên cụm nào)
+## Lên cụm — image, chart, triển khai (chạy trên cụm GCP từ 02/01/2027)
 
 - Có: image nginx cho ba app, chart `deploy/helm/cinema-web`, `deploy/deploy.sh`, `dev-deploy.sh`, `seed-cluster.sh`, `smoke-web.sh`.
 - CI kiểm script, chart và image ở mỗi PR; push `main` đẩy `ghcr.io/dungtran1504/cinema-fe-<app>:<12 ký tự SHA>`.
 - Workflow `deploy` bấm tay: chọn môi trường, tick app, ô `tag` để trống là bản mới nhất, điền tag cũ là quay về.
-- Chưa chạy: trên k3d hay GCP; workflow trên GitHub (job `image`, `deploy`); runner tự host cho `cinema-fe` chưa đăng ký.
+- Đã chạy: diễn tập k3d 27/12, cụm GCP 02/01/2027. Cả ba app lên bằng workflow `deploy` qua runner trong cụm, riêng job `deploy` mỗi app 15–20 giây; `booking-web` về bản cũ mất 29 giây từ lúc bấm.
+- Bản đang chạy, số đo, lỗi tìm ra và cách bật lại cụm: `cinema-be/docs/superpowers/cinema-len-cum-STATUS.md`.
+- Lỗi của giao diện tìm ra khi lên cụm: cinema-fe#18 (k3d), cinema-fe#21 (chữ giữ chỗ), cinema-fe#22 (Lưu vé trên điện thoại).
+- Chưa kiểm: Lưu vé trên iPhone, Zalo, Telegram thật; máy in nhiệt thật.
