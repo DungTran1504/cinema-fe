@@ -49,18 +49,20 @@ export type SaveWay = 'direct' | 'download' | 'share' | 'hold';
 
 /**
  * iPhone tải về thì ảnh nằm trong ứng dụng Tệp, chỉ bảng chia sẻ mới đưa được vào Ảnh.
- * Trang mở bên trong Zalo, Facebook trên Android bấm tải không ra gì và cũng không báo lỗi.
+ * Trang mở bên trong Zalo, Facebook, Telegram trên Android bấm tải không ra gì và cũng không báo lỗi.
  */
-export function saveWay(ua: string, touch: { points: number; primary: boolean }, canShare: boolean): SaveWay {
+export function saveWay(ua: string, touch: { points: number; primary: boolean }, share: { any: boolean; file: boolean }): SaveWay {
   const apple = /iPhone|iPad|iPod/.test(ua) || (ua.includes('Macintosh') && touch.points > 1);
-  if (apple) return canShare ? 'share' : 'hold';
+  if (apple) return share.file ? 'share' : 'hold';
   if (/; wv\)|Version\/[\d.]+ Chrome\/|Zalo|FBA[NV]|Instagram|Line\//.test(ua)) return 'hold';
+  // Telegram giả tên y hệt Chrome, chỉ lộ ở chỗ không có `navigator.share`.
+  if (ua.includes('Android') && !share.any) return 'hold';
   return touch.primary ? 'download' : 'direct';
 }
 
 export interface TicketPicture {
   file: File;
-  /** Địa chỉ `data:` để hiện ảnh: nhấn giữ để lưu chạy được cả trong app khác, địa chỉ `blob:` thì không. */
+  /** Địa chỉ `data:` để hiện ảnh, khỏi phải thu hồi như `blob:`. */
   src: string;
   alt: string;
   way: SaveWay;
@@ -115,7 +117,8 @@ export class TicketImage {
     if (!blob) throw new Error('Không tạo được ảnh');
     const file = new File([blob], fileName, { type: 'image/png' });
     const touch = { points: navigator.maxTouchPoints, primary: matchMedia('(pointer: coarse)').matches };
-    const way = saveWay(navigator.userAgent, touch, !!navigator.canShare?.({ files: [file] }));
+    const share = { any: typeof navigator.share === 'function', file: !!navigator.canShare?.({ files: [file] }) };
+    const way = saveWay(navigator.userAgent, touch, share);
     return { file, way, src: canvas.toDataURL('image/png'), alt: `Ảnh vé ${d.code}, ghế ${d.seats.join(', ')}` };
   }
 

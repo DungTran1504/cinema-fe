@@ -134,6 +134,8 @@ describe('TicketPage', () => {
     await saveCard(0);
     expect(image.download).not.toHaveBeenCalled();
     expect(sheet()!.querySelector('img')!.alt).toBe('Ảnh vé');
+    // iPhone trước iOS 18.4 ghim theo khung .fl thay vì theo màn hình.
+    expect(sheet()!.closest('.fl')).toBeNull();
     el.querySelector<HTMLButtonElement>('.cb-sheet [aria-label="Đóng"]')!.click();
     await settle();
     expect(sheet()).toBeNull();
@@ -267,6 +269,28 @@ describe('TicketPage', () => {
       await settle();
       expect([el.querySelector('app-no-seat h1')?.textContent, cards().length, lastLookup()?.status]).toEqual(['Rạp đã hủy đơn vé này', 0, 'REFUND_PENDING']);
       ctrl.expectNone(LOOKUP);
+    });
+
+    it('rạp hủy đơn lúc khách đang mở ảnh: ảnh vé mất theo', async () => {
+      const { ctrl, image, picture, saveCard, sheet, settle } = await start();
+      image.make.mockResolvedValue(picture('share'));
+      await saveCard(0);
+      expect(sheet()).not.toBeNull();
+      ctrl.expectOne(LOOKUP).flush(cancelled);
+      await settle();
+      expect(sheet()).toBeNull();
+    });
+
+    it('rạp hủy đơn lúc máy đang tạo ảnh: không tải vé đã hủy', async () => {
+      const { ctrl, image, picture, saveCard, settle } = await start();
+      let done!: (p: ReturnType<typeof picture>) => void;
+      image.make.mockReturnValue(new Promise((r) => (done = r)));
+      await saveCard(0);
+      ctrl.expectOne(LOOKUP).flush(cancelled);
+      await settle();
+      done(picture('direct'));
+      await settle();
+      expect(image.download).not.toHaveBeenCalled();
     });
 
     it('đơn đang hoàn tiền nay đã hoàn: đổi chữ tại chỗ, không tải lại suất', async () => {

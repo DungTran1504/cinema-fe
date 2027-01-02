@@ -110,7 +110,8 @@ export class TicketPage {
     const id = this.id();
     try {
       const picture = await this.image.make(card, name);
-      if (this.id() !== id) return;
+      // Trong lúc tạo ảnh, khách đã sang vé khác hoặc rạp đã hủy đơn.
+      if (this.id() !== id || !this.order()) return;
       if (picture.way === 'direct') this.image.download(picture.file);
       else this.picture.set(picture);
     } catch {

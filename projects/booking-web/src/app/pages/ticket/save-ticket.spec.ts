@@ -58,8 +58,9 @@ describe('SaveTicketComponent', () => {
     image.share.mockResolvedValueOnce(false);
     action()!.click();
     await f.whenStable();
-    expect(el.querySelector('[role=status]')!.textContent).toContain('Máy không mở được bảng lưu ảnh');
-    expect(el.querySelector('img')).not.toBeNull();
+    // Nằm trên ảnh: ở dưới thì màn nhỏ không thấy, khách tưởng bấm không ra gì.
+    expect(text()).toMatch(/^Máy không mở được bảng lưu ảnh\. Bạn nhấn giữ vào ảnh hoặc chụp màn hình/);
+    expect(el.querySelector('[role=status]')!.nextElementSibling!.tagName).toBe('IMG');
     // Có bản iOS mở được bảng nhưng lời gọi không bao giờ trả về.
     image.share.mockReturnValueOnce(new Promise(() => undefined));
     action()!.click();

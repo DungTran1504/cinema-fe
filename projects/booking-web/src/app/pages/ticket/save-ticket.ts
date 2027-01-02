@@ -11,14 +11,17 @@ import { TicketImage, TicketPicture } from './ticket-image';
     .st { display: flex; flex-direction: column; gap: var(--space-3); text-align: center; }
     .st p { margin: 0; }
     .st-else { color: var(--ink-muted); font-size: 14px; line-height: 20px; }
-    .st-img { display: block; width: min(100%, 260px); margin: 0 auto; border-radius: var(--radius-md); }
+    /* 28vh: màn thấp vẫn thấy cả ảnh lẫn câu dặn bên dưới. */
+    .st-img { display: block; width: min(100%, 260px, 28vh); margin: 0 auto; border-radius: var(--radius-md); }
   `,
   template: `
     <cb-bottom-sheet title="Ảnh vé" (dismiss)="dismiss.emit()">
       <div class="st">
-        <p>{{ how() }}</p>
+        <p role="status">{{ how() }}</p>
         <img class="st-img" [src]="picture().src" [alt]="picture().alt" />
-        <p class="st-else" role="status">{{ otherwise() }}</p>
+        @if (!failed()) {
+          <p class="st-else">Không lưu được thì bạn {{ picture().way === 'hold' ? '' : 'nhấn giữ vào ảnh hoặc ' }}chụp màn hình, mã vẫn soát vé được.</p>
+        }
       </div>
       @if (picture().way !== 'hold') {
         <button cbButton cbFooter variant="primary" size="lg" icon="download" [block]="true" (click)="save()">{{ picture().way === 'share' ? 'Lưu ảnh' : 'Tải ảnh' }}</button>
@@ -31,9 +34,10 @@ export class SaveTicketComponent {
   readonly dismiss = output<void>();
 
   private readonly image = inject(TicketImage);
-  private readonly failed = signal(false);
+  protected readonly failed = signal(false);
 
   protected readonly how = computed(() => {
+    if (this.failed()) return 'Máy không mở được bảng lưu ảnh. Bạn nhấn giữ vào ảnh hoặc chụp màn hình, mã vẫn soát vé được.';
     switch (this.picture().way) {
       case 'share':
         return 'Bấm Lưu ảnh rồi chọn “Lưu hình ảnh”, vé sẽ nằm trong ứng dụng Ảnh.';
@@ -42,10 +46,6 @@ export class SaveTicketComponent {
       default:
         return 'Bấm Tải ảnh, vé sẽ nằm trong thư mục Tải xuống.';
     }
-  });
-  protected readonly otherwise = computed(() => {
-    if (this.picture().way === 'hold') return 'Không lưu được thì bạn chụp màn hình, mã vẫn soát vé được.';
-    return `${this.failed() ? 'Máy không mở được bảng lưu ảnh. Bạn' : 'Không lưu được thì bạn'} nhấn giữ vào ảnh hoặc chụp màn hình, mã vẫn soát vé được.`;
   });
 
   protected async save(): Promise<void> {
