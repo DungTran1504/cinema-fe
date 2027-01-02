@@ -22,7 +22,7 @@ export function specialText(kind: SpecialKind, c: Context): { icon: IconName; ti
       return {
         icon: 'map-pin',
         title: 'Không tìm thấy rạp',
-        description: 'Địa chỉ này không khớp với rạp nào. Kiểm tra lại tên rạp trong đường dẫn, ví dụ mayxanh.«tên-miền».',
+        description: 'Địa chỉ này không khớp với rạp nào. Kiểm tra lại tên rạp trong đường dẫn.',
       };
   }
 }

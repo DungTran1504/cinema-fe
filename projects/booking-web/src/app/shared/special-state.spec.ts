@@ -26,7 +26,7 @@ describe('specialText', () => {
     expect(specialText('notfound', {})).toEqual({
       icon: 'map-pin',
       title: 'Không tìm thấy rạp',
-      description: 'Địa chỉ này không khớp với rạp nào. Kiểm tra lại tên rạp trong đường dẫn, ví dụ mayxanh.«tên-miền».',
+      description: 'Địa chỉ này không khớp với rạp nào. Kiểm tra lại tên rạp trong đường dẫn.',
     });
   });
 });

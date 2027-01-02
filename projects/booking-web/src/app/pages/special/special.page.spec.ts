@@ -19,7 +19,7 @@ describe('SpecialPage', () => {
     expect(el.querySelector('.fl-head')!.textContent).toContain('CineOn');
     expect(el.querySelector('.cb-logo')).toBeNull();
     expect(el.textContent).toContain('Không tìm thấy rạp');
-    expect(el.textContent).toContain('Địa chỉ này không khớp với rạp nào. Kiểm tra lại tên rạp trong đường dẫn, ví dụ mayxanh.«tên-miền».');
+    expect(el.textContent).toContain('Địa chỉ này không khớp với rạp nào. Kiểm tra lại tên rạp trong đường dẫn.');
   });
 
   it('tạm ngưng', () => {
