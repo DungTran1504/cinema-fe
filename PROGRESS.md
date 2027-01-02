@@ -531,7 +531,7 @@
   - Bốn câu đã chốt theo đề xuất (chi tiết trong kế hoạch bước 7 ở cinema-be). Tên nền tảng chốt ngày 29/12 là `CineOn`, ô chữ `CO`, đặt ở `projects/ui/src/lib/platform-name.ts`.
   - Vòng demo trên backend thật, chỉ qua giao diện: tạo rạp ⇒ chủ rạp đổi mật khẩu tạm ⇒ thêm cụm, phòng, giá, phim, suất, mở bán ⇒ khách mua online ⇒ Danh sách rạp tăng số vé ⇒ bật gửi trùng ×3 và trễ 4.000 ms, khách khác mua ⇒ đúng một vé, ba lần gửi ⇒ `Tắt hết` ⇒ khóa rạp ⇒ soát vé đã bán ⇒ mở khóa.
   - Ca biên trên backend thật: dừng từng dịch vụ lúc tạo, khóa, mở rạp và tạo lại khóa; cắt phản hồi ở từng bước rồi đối chiếu DB; hai tab cùng tạo một tên, cùng khóa một rạp; vào nhầm loại tài khoản; hết phiên ở Chi tiết rạp; mất mạng ở ba màn; máy ở Los Angeles; chỉ dùng bàn phím.
-  - Chưa kiểm: Safari, Firefox, trình đọc màn hình, điện thoại thật, trên cụm.
+  - Chưa kiểm: Safari, Firefox, trình đọc màn hình, điện thoại thật.
   - Minor để sau (đủ danh sách trong mô tả PR bước 7):
     - Trang nền tảng cho máy tính: dưới 900px phần bên phải bị cắt, gồm cả nút tài khoản.
     - Không có chỗ sửa email chủ rạp; lỡ tạo với email sai thì phải tạo rạp khác.
@@ -544,7 +544,7 @@
 - Có: image nginx cho ba app, chart `deploy/helm/cinema-web`, `deploy/deploy.sh`, `dev-deploy.sh`, `seed-cluster.sh`, `smoke-web.sh`.
 - CI kiểm script, chart và image ở mỗi PR; push `main` đẩy `ghcr.io/dungtran1504/cinema-fe-<app>:<12 ký tự SHA>`.
 - Workflow `deploy` bấm tay: chọn môi trường, tick app, ô `tag` để trống là bản mới nhất, điền tag cũ là quay về.
-- Đã chạy: diễn tập k3d 27/12, cụm GCP 02/01/2027. Cả ba app lên bằng workflow `deploy` qua runner trong cụm, mỗi app 17–20 giây; đưa về bản cũ khoảng 40 giây.
+- Đã chạy: diễn tập k3d 27/12, cụm GCP 02/01/2027. Cả ba app lên bằng workflow `deploy` qua runner trong cụm, riêng job `deploy` mỗi app 15–20 giây; `booking-web` về bản cũ mất 29 giây từ lúc bấm.
 - Bản đang chạy, số đo, lỗi tìm ra và cách bật lại cụm: `cinema-be/docs/superpowers/cinema-len-cum-STATUS.md`.
 - Lỗi của giao diện tìm ra khi lên cụm: cinema-fe#18 (k3d), cinema-fe#21 (chữ giữ chỗ), cinema-fe#22 (Lưu vé trên điện thoại).
 - Chưa kiểm: Lưu vé trên iPhone, Zalo, Telegram thật; máy in nhiệt thật.
