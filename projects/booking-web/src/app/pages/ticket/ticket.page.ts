@@ -21,7 +21,8 @@ import { NO_ACCESS, orderLink, orderStep } from '../../shared/order-step';
 import { lastLookup, saveLookup } from '../../shared/lookup.store';
 import { loadOrder } from '../../shared/order.store';
 import { NoSeatComponent } from './no-seat';
-import { TicketImage } from './ticket-image';
+import { SaveTicketComponent } from './save-ticket';
+import { TicketImage, TicketPicture } from './ticket-image';
 import { ticketCards } from './ticket.model';
 
 type View =
@@ -48,6 +49,7 @@ type View =
     SkeletonComponent,
     TicketCardComponent,
     NoSeatComponent,
+    SaveTicketComponent,
   ],
   templateUrl: './ticket.page.html',
   styleUrl: './ticket.page.css',
@@ -65,6 +67,8 @@ export class TicketPage {
 
   protected readonly view = signal<View>({ kind: 'loading' });
   protected readonly split = signal(false);
+  /** Ảnh vé đang mở cho khách lưu (điện thoại). */
+  protected readonly picture = signal<TicketPicture | undefined>(undefined);
   private seq = 0;
 
   protected readonly order = computed(() => {
@@ -87,6 +91,7 @@ export class TicketPage {
       const id = this.id();
       untracked(() => {
         this.split.set(false);
+        this.picture.set(undefined);
         void this.load(id);
       });
     });
@@ -102,8 +107,13 @@ export class TicketPage {
 
   protected async save(card: TicketCardData): Promise<void> {
     const name = card.page ? `ve-${card.code}-${card.seats[0]}.png` : `ve-${card.code}.png`;
+    const id = this.id();
     try {
-      await this.image.save(card, name);
+      const picture = await this.image.make(card, name);
+      // Trong lúc tạo ảnh, khách đã sang vé khác hoặc rạp đã hủy đơn.
+      if (this.id() !== id || !this.order()) return;
+      if (picture.way === 'direct') this.image.download(picture.file);
+      else this.picture.set(picture);
     } catch {
       this.toast.show({ tone: 'danger', message: 'Không lưu được vé. Bạn chụp màn hình vé thay thế nhé.' });
     }

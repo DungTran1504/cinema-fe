@@ -7,7 +7,7 @@ import { ToastService } from '@cinema/ui';
 import { provideFakeTenant } from '../../core/tenant.store.fake';
 import { lastLookup, saveLookup } from '../../shared/lookup.store';
 import { saveOrder } from '../../shared/order.store';
-import { TicketImage } from './ticket-image';
+import { SaveWay, TicketImage } from './ticket-image';
 import { legacyOrder, paidOrder } from './ticket.fixture';
 import { TicketPage } from './ticket.page';
 
@@ -23,9 +23,11 @@ describe('TicketPage', () => {
 
   function setup(stored = true) {
     if (stored) saveOrder({ orderId: 'o1', holdId: 'h1', holdToken: 't1', showtimeId: 's1', startsAt: '2026-12-12T12:30:00Z' });
-    const save = vi.fn().mockResolvedValue(undefined);
+    const file = new File(['x'], 've.png', { type: 'image/png' });
+    const picture = (way: SaveWay) => ({ file, way, src: 'data:image/png;base64,AA==', alt: 'Ảnh vé' });
+    const image = { make: vi.fn().mockResolvedValue(picture('direct')), download: vi.fn(), share: vi.fn() };
     TestBed.configureTestingModule({
-      providers: [provideRouter([]), provideHttpClient(), provideHttpClientTesting(), provideFakeTenant(), { provide: TicketImage, useValue: { save } }],
+      providers: [provideRouter([]), provideHttpClient(), provideHttpClientTesting(), provideFakeTenant(), { provide: TicketImage, useValue: image }],
     });
     const nav = vi.spyOn(TestBed.inject(Router), 'navigate').mockResolvedValue(true);
     const ctrl = TestBed.inject(HttpTestingController);
@@ -47,7 +49,12 @@ describe('TicketPage', () => {
     const button = (text: string) => [...el.querySelectorAll('button')].find((b) => b.textContent!.trim() === text);
     const link = (text: string) => [...el.querySelectorAll('a')].find((a) => a.textContent!.trim() === text);
     const cards = () => el.querySelectorAll('cb-ticket-card');
-    return { f, el, ctrl, nav, save, toast, settle, open, button, link, cards };
+    const saveCard = async (i: number) => {
+      [...cards()[i].querySelectorAll('button')].find((b) => b.textContent!.includes('Lưu vé'))!.click();
+      await settle();
+    };
+    const sheet = () => el.querySelector('.cb-sheet');
+    return { f, el, ctrl, nav, image, picture, file, saveCard, sheet, toast, settle, open, button, link, cards };
   }
 
   it('đang tải thì giữ khung vé', async () => {
@@ -98,23 +105,70 @@ describe('TicketPage', () => {
     expect(el.textContent).not.toContain('Một mã dùng cho cả');
   });
 
-  it('Lưu vé', async () => {
-    const { open, button, cards, save, f, toast } = setup();
+  it('Lưu vé trên máy tính: tải thẳng, không hỏi thêm', async () => {
+    const { open, button, image, file, saveCard, sheet, f } = setup();
     await open();
-    (cards()[0].querySelector('button') as HTMLButtonElement).click();
-    await f.whenStable();
-    expect(save).toHaveBeenCalledWith(expect.objectContaining({ seats: ['F7', 'F8'], code: 'MX-7K3Q9P' }), 've-MX-7K3Q9P.png');
+    await saveCard(0);
+    expect(image.make).toHaveBeenCalledWith(expect.objectContaining({ seats: ['F7', 'F8'], code: 'MX-7K3Q9P' }), 've-MX-7K3Q9P.png');
+    expect(image.download).toHaveBeenCalledExactlyOnceWith(file);
+    expect(sheet()).toBeNull();
 
     button('Tách thành 2 vé')!.click();
     await f.whenStable();
-    [...cards()[1].querySelectorAll('button')].find((b) => b.textContent!.includes('Lưu vé'))!.click();
-    await f.whenStable();
-    expect(save).toHaveBeenLastCalledWith(expect.objectContaining({ seats: ['F8'] }), 've-MX-7K3Q9P-F8.png');
+    await saveCard(1);
+    expect(image.make).toHaveBeenLastCalledWith(expect.objectContaining({ seats: ['F8'] }), 've-MX-7K3Q9P-F8.png');
+  });
 
-    save.mockRejectedValueOnce(new Error('canvas'));
-    [...cards()[0].querySelectorAll('button')].find((b) => b.textContent!.includes('Lưu vé'))!.click();
-    await wait(0);
+  it('không tạo được ảnh thì báo chụp màn hình', async () => {
+    const { open, image, saveCard, toast } = setup();
+    await open();
+    image.make.mockRejectedValueOnce(new Error('canvas'));
+    await saveCard(0);
     expect(toast.toasts()).toEqual([expect.objectContaining({ tone: 'danger', message: 'Không lưu được vé. Bạn chụp màn hình vé thay thế nhé.' })]);
+  });
+
+  it('Lưu vé trên điện thoại: hiện ảnh để khách tự lưu, đóng được', async () => {
+    const { open, el, image, picture, saveCard, sheet, settle } = setup();
+    await open();
+    image.make.mockResolvedValue(picture('share'));
+    await saveCard(0);
+    expect(image.download).not.toHaveBeenCalled();
+    expect(sheet()!.querySelector('img')!.alt).toBe('Ảnh vé');
+    // iPhone trước iOS 18.4 ghim theo khung .fl thay vì theo màn hình.
+    expect(sheet()!.closest('.fl')).toBeNull();
+    el.querySelector<HTMLButtonElement>('.cb-sheet [aria-label="Đóng"]')!.click();
+    await settle();
+    expect(sheet()).toBeNull();
+  });
+
+  it('đang mở ảnh mà sang vé khác thì ảnh cũ mất', async () => {
+    const { open, f, ctrl, image, picture, saveCard, sheet, settle } = setup();
+    await open();
+    image.make.mockResolvedValue(picture('hold'));
+    await saveCard(0);
+    expect(sheet()).not.toBeNull();
+    saveOrder({ orderId: 'o2', holdId: 'h2', holdToken: 't2', showtimeId: 's1', startsAt: '2026-12-12T12:30:00Z' });
+    f.componentRef.setInput('id', 'o2');
+    await settle();
+    ctrl.expectOne('/api/v1/booking/orders/o2').flush(paidOrder({ id: 'o2' }));
+    await settle();
+    expect(sheet()).toBeNull();
+  });
+
+  it('chưa tạo xong ảnh đã sang vé khác thì bỏ ảnh đó', async () => {
+    const { open, f, ctrl, image, picture, saveCard, sheet, settle } = setup();
+    await open();
+    let done!: (p: ReturnType<typeof picture>) => void;
+    image.make.mockReturnValue(new Promise((r) => (done = r)));
+    await saveCard(0);
+    saveOrder({ orderId: 'o2', holdId: 'h2', holdToken: 't2', showtimeId: 's1', startsAt: '2026-12-12T12:30:00Z' });
+    f.componentRef.setInput('id', 'o2');
+    await settle();
+    ctrl.expectOne('/api/v1/booking/orders/o2').flush(paidOrder({ id: 'o2' }));
+    await settle();
+    done(picture('share'));
+    await settle();
+    expect(sheet()).toBeNull();
   });
 
   it('đơn chưa trả thì sang xác nhận', async () => {
@@ -215,6 +269,28 @@ describe('TicketPage', () => {
       await settle();
       expect([el.querySelector('app-no-seat h1')?.textContent, cards().length, lastLookup()?.status]).toEqual(['Rạp đã hủy đơn vé này', 0, 'REFUND_PENDING']);
       ctrl.expectNone(LOOKUP);
+    });
+
+    it('rạp hủy đơn lúc khách đang mở ảnh: ảnh vé mất theo', async () => {
+      const { ctrl, image, picture, saveCard, sheet, settle } = await start();
+      image.make.mockResolvedValue(picture('share'));
+      await saveCard(0);
+      expect(sheet()).not.toBeNull();
+      ctrl.expectOne(LOOKUP).flush(cancelled);
+      await settle();
+      expect(sheet()).toBeNull();
+    });
+
+    it('rạp hủy đơn lúc máy đang tạo ảnh: không tải vé đã hủy', async () => {
+      const { ctrl, image, picture, saveCard, settle } = await start();
+      let done!: (p: ReturnType<typeof picture>) => void;
+      image.make.mockReturnValue(new Promise((r) => (done = r)));
+      await saveCard(0);
+      ctrl.expectOne(LOOKUP).flush(cancelled);
+      await settle();
+      done(picture('direct'));
+      await settle();
+      expect(image.download).not.toHaveBeenCalled();
     });
 
     it('đơn đang hoàn tiền nay đã hoàn: đổi chữ tại chỗ, không tải lại suất', async () => {
